@@ -77,6 +77,22 @@ const guardRevenueCatUsage = async <T>(
   }
 };
 
+/**
+ * Asks the already-linked RevenueCat iOS SDK to collect the Apple Search Ads
+ * AdServices token. iOS only. A failure is logged and does not block startup.
+ */
+function enableAppleSearchAdsAttribution(): void {
+  if (Platform.OS !== "ios") return;
+  try {
+    const pending = Purchases.enableAdServicesAttributionTokenCollection();
+    void pending.catch((error: unknown) => {
+      console.log(`${LOG_PREFIX} Apple Search Ads attribution failed:`, error);
+    });
+  } catch (error) {
+    console.log(`${LOG_PREFIX} Apple Search Ads attribution failed:`, error);
+  }
+}
+
 // Initialize RevenueCat if key exists
 if (isEnabled) {
   try {
@@ -91,6 +107,7 @@ if (isEnabled) {
     });
 
     Purchases.configure({ apiKey: apiKey! });
+    enableAppleSearchAdsAttribution();
     console.log(`${LOG_PREFIX} SDK initialized successfully`);
   } catch (error) {
     console.error(`${LOG_PREFIX} Failed to initialize:`, error);
