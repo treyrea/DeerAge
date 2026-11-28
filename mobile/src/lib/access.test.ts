@@ -17,8 +17,9 @@ describe("credits and access", () => {
     expect(canStartScan({ entitled: true, scanCredits: 0, lifetimeAnalysesUsed: 3 })).toBe(true);
   });
 
-  it("spends a credit before the free scans are gone", () => {
+  it("lets a hunter with an existing pack balance scan after free analyses are used", () => {
     expect(canStartScan({ entitled: false, scanCredits: 2, lifetimeAnalysesUsed: 3 })).toBe(true);
+    expect(canStartScan({ entitled: false, scanCredits: 1, lifetimeAnalysesUsed: 3 })).toBe(true);
   });
 
   it("blocks a hunter with no credit and no free scans", () => {

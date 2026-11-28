@@ -47,7 +47,7 @@ export function isLegacyProduct(productId: string | null | undefined): boolean {
 
 export const FREE_LIFETIME_ANALYSES = 3;
 
-/** Consumables. Fetched by product id, not from an offering. */
+/** Consumables. The paywall does not sell these. A balance already granted is still spent. */
 export const SCAN_PACK_10_ID = "deerage_scans_10";
 export const SCAN_PACK_30_ID = "deerage_scans_30";
 export const SCAN_PACK_IDS = [SCAN_PACK_10_ID, SCAN_PACK_30_ID] as const;

@@ -16,20 +16,14 @@ import type { PurchasesPackage } from "react-native-purchases";
 import {
   addCustomerInfoUpdateListener,
   getOfferings,
-  getStoreProducts,
   isRevenueCatEnabled,
   purchasePackage,
-  purchaseStoreProduct,
   trackPaywallImpression,
 } from "../lib/revenuecatClient";
-import {
-  SCAN_PACK_IDS,
-  type PaywallResultSummary,
-} from "../lib/products";
-import { claimScanPack, restoreScanPacks } from "../api/scan-credits";
+import { type PaywallResultSummary } from "../lib/products";
+import { restoreScanPacks } from "../api/scan-credits";
 import { purchaseNotice } from "../lib/access";
 import { APPROVED_PRICES } from "../lib/approved-prices";
-import { scanPackOffers } from "../lib/fair-use-limit";
 import { MOMENT_VALUE_PROP, paywallOffer } from "../lib/paywall-offer";
 import { e2eEnabled } from "../e2e/flags";
 import { useSubscriptionStore } from "../state/subscriptionStore";
@@ -41,13 +35,6 @@ type NavigationProp = NativeStackNavigationProp<Record<string, object | undefine
 type PaywallRoute = RouteProp<{
   TierPaywall: { reason?: string; resultSummary?: PaywallResultSummary };
 }, "TierPaywall">;
-
-type PackOffer = {
-  id: string;
-  scans: number;
-  priceLabel: string;
-  product: Parameters<typeof purchaseStoreProduct>[0];
-};
 
 interface PlanCard {
   id: "season" | "monthly";
@@ -90,8 +77,6 @@ export const TierPaywallScreen = () => {
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [packs, setPacks] = useState<PackOffer[]>([]);
-  const [buyingPack, setBuyingPack] = useState(false);
 
   const close = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -118,10 +103,6 @@ export const TierPaywallScreen = () => {
         setSeason(seasonPlan ? { ...seasonPlan, trialLabel: null, package: null } : null);
         setMonthly(monthlyPlan ? { ...monthlyPlan, trialLabel: null, package: null } : null);
         setSelected(offer.selected);
-        setPacks([
-          { id: "deerage_scans_10", scans: 10, priceLabel: APPROVED_PRICES.scans10, product: undefined as never },
-          { id: "deerage_scans_30", scans: 30, priceLabel: APPROVED_PRICES.scans30, product: undefined as never },
-        ]);
         setLoading(false);
         return;
       }
@@ -166,9 +147,6 @@ export const TierPaywallScreen = () => {
         package: monthlyPackage,
       } : null);
       setSelected(offer.selected);
-      const storeProducts = await getStoreProducts([...SCAN_PACK_IDS]);
-      if (!active) return;
-      if (storeProducts.ok) setPacks(scanPackOffers(storeProducts.data));
       setLoading(false);
     };
     void load();
@@ -201,26 +179,6 @@ export const TierPaywallScreen = () => {
     const entitled = applyCustomerInfo(result.data);
     if (!entitled) {
       setError("The App Store finished, but no active plan came back. Use Restore if you were charged.");
-      return;
-    }
-    softPulse();
-    close();
-  };
-
-  const buyPack = async (offer: PackOffer) => {
-    setBuyingPack(true);
-    setError(null);
-    const result = await purchaseStoreProduct(offer.product);
-    if (!result.ok) {
-      setBuyingPack(false);
-      setError("No scans were added.");
-      return;
-    }
-    const transactionId = result.data.transaction?.transactionIdentifier ?? "";
-    const claimed = await claimScanPack(result.data.productIdentifier || offer.id, transactionId);
-    setBuyingPack(false);
-    if (!claimed.ok) {
-      setError("The App Store finished, but the scans haven't been added yet. Tap Restore when you have a signal.");
       return;
     }
     softPulse();
@@ -343,26 +301,6 @@ export const TierPaywallScreen = () => {
               </Text>
             )}
           </Pressable>
-
-          {packs.length > 0 ? (
-            <View style={{ marginTop: 18 }}>
-              <Text style={{ color: "#C9B48F", textAlign: "center", fontSize: 13 }}>Or a few scans, no plan</Text>
-              {packs.map((offer) => (
-                <Pressable
-                  key={offer.id}
-                  onPress={() => void buyPack(offer)}
-                  disabled={buyingPack || purchasing}
-                  style={{ marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: "#24301c" }}
-                >
-                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={{ color: "#E5D4B8", fontWeight: "600" }}>{offer.scans} scans</Text>
-                    <Text style={{ color: "#D4AF37", fontWeight: "700" }}>{offer.priceLabel}</Text>
-                  </View>
-                </Pressable>
-              ))}
-              {buyingPack ? <ActivityIndicator color="#D4AF37" style={{ marginTop: 8 }} /> : null}
-            </View>
-          ) : null}
 
           {/* Old Scout / Hunter / Trophy / Outfitter plans stay on sale and
               restorable, but they are no longer merchandised on this paywall. */}

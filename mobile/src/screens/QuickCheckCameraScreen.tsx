@@ -55,7 +55,7 @@ export const QuickCheckCameraScreen = () => {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [fairUse, setFairUse] = useState<{ message: string; limit: "daily" | "monthly" | null; offerPacks: boolean } | null>(null);
+  const [fairUse, setFairUse] = useState<{ message: string; limit: "daily" | "monthly" | null } | null>(null);
 
   const propertyRules = useDeerScoringStore((s) => s.propertyRules);
   const markFirstScanTipSeen = useHunterProfile((s) => s.markFirstScanTipSeen);
@@ -135,7 +135,7 @@ export const QuickCheckCameraScreen = () => {
       setIsAnalyzing(false);
       const message = isAnalysisError(error) ? error.message : "Quick Check didn't finish. Check your connection and try again.";
       if (isAnalysisError(error) && error.code === "fair_use") {
-        setFairUse({ message, limit: error.limit, offerPacks: error.creditsBypass });
+        setFairUse({ message, limit: error.limit });
         softPulse();
         return;
       }
@@ -153,9 +153,7 @@ export const QuickCheckCameraScreen = () => {
       <FairUseLimitView
         message={fairUse.message}
         limit={fairUse.limit}
-        offerPacks={fairUse.offerPacks}
         onHome={() => navigation.popToTop()}
-        onAdded={() => setFairUse(null)}
       />
     );
   }

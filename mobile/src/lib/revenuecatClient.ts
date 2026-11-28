@@ -237,7 +237,7 @@ export const purchasePackage = (
   });
 };
 
-/** Scan packs are consumables, so they are loaded by product id rather than from an offering. */
+/** Consumables are loaded by product id. The paywall does not sell scan packs. This stays so a pack can still be purchased and claimed. */
 export const getStoreProducts = (
   productIds: string[],
 ): Promise<RevenueCatResult<StoreProduct[]>> => {
