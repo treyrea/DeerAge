@@ -24,6 +24,7 @@ import Purchases, {
   type PurchasesPackage,
   type MakePurchaseResult,
 } from "react-native-purchases";
+import { linkMetaAttribution } from "./metaAttribution";
 
 type StoreProduct = Awaited<ReturnType<typeof Purchases.getProducts>>[number];
 
@@ -77,6 +78,17 @@ const guardRevenueCatUsage = async <T>(
   }
 };
 
+/** Logs Meta activation and sets $fbAnonId. A failure does not block startup. */
+function startMetaAttribution(): void {
+  try {
+    void linkMetaAttribution().catch((error: unknown) => {
+      console.log(`${LOG_PREFIX} Meta attribution failed:`, error);
+    });
+  } catch (error) {
+    console.log(`${LOG_PREFIX} Meta attribution failed:`, error);
+  }
+}
+
 /**
  * Asks the already-linked RevenueCat iOS SDK to collect the Apple Search Ads
  * AdServices token. iOS only. A failure is logged and does not block startup.
@@ -108,6 +120,7 @@ if (isEnabled) {
 
     Purchases.configure({ apiKey: apiKey! });
     enableAppleSearchAdsAttribution();
+    startMetaAttribution();
     console.log(`${LOG_PREFIX} SDK initialized successfully`);
   } catch (error) {
     console.error(`${LOG_PREFIX} Failed to initialize:`, error);
