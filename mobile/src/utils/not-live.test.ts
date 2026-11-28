@@ -30,6 +30,10 @@ describe("not a live deer", () => {
     expect(notLiveTips(HARVESTED)).toEqual(["Check the teeth on the lower jawbone."]);
   });
 
+  it("titles a no-antlers photo on its own", () => {
+    expect(quickCheckRejectionTitle({ reason: "no_antlers", message: "No antlers are visible." })).toBe("NO ANTLERS VISIBLE");
+  });
+
   it("keeps a true non-deer as NOT A DEER", () => {
     expect(isNotLiveRejection("not_deer", NOT_A_DEER)).toBe(false);
     expect(quickCheckRejectionTitle({ reason: "not_deer", message: NOT_A_DEER })).toBe("NOT A DEER");

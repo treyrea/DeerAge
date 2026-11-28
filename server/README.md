@@ -27,6 +27,7 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `GET` | `/api/verify-record?id=rec_…` | Confirms a pre-shot record's signature and server time. `?json=1` returns JSON. No photos. |
 | `GET` | `/api/admin/harvests` | Admin. CSV of harvest checks. |
 | `GET` `PATCH` | `/api/admin/config` | Admin. Versions, feature flags, and remote copy. |
+| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts. No per-user rows. `days` is 1 to 30, default 14. |
 
 `POST /api/analyze` body:
 
@@ -179,6 +180,8 @@ Access is granted when the RevenueCat subscriber has an unexpired entitlement na
 `deerage_pro`, `scout`, `hunter`, `trophy`, `outfitter`, `pro`.
 
 Anyone else gets 3 lifetime analyses, shared across Quick Check, Age, and Score. The count is the subscriber attribute `deerage_free_uses`, keyed by the RevenueCat app user id. Missing keys fail closed: the route returns `not_configured` and does not call OpenAI.
+
+A finished scan can be followed once, within 6 hours, by Score this rack or a full age read of that same photo. The server keeps a ticket on the scan id with a coarse photo fingerprint. A different photo, another hunter, a second try, or an expired ticket spends a free analysis as usual. Subscribers do not use the ticket. Their fair-use count is unchanged. `npm run admin -- metrics` prints the daily totals.
 
 Rate limit: `RATE_LIMIT_PER_MINUTE` (default 8) per app user id, stored in Redis so every instance shares it. Eval tokens use `EVAL_RATE_LIMIT_PER_MINUTE` (default 120).
 

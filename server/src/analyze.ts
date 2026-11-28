@@ -31,7 +31,9 @@ import { loadRemoteConfig } from "./remote-config.js";
 import { leaseRulesOf, quickReserveUsd, runQuickHydrogen, toQuickShape, type QuickConfig, type QuickEngine } from "./quick-engine.js";
 import { runScoreCall } from "./score-pipeline.js";
 import { consumeCredit, readCredits, returnCredit } from "./scan-credits.js";
-import { claimRescoreWaiver, isScoreJobId, releaseRescoreWaiver, saveRescoreTicket } from "./rescore-waiver.js";
+import { fingerprintsOf } from "./image-fingerprint.js";
+import { recordScanMetric } from "./metrics.js";
+import { claimFollowUpWaiver, isScoreJobId, releaseFollowUpWaiver, saveFollowUpTicket } from "./rescore-waiver.js";
 import { keepAlive, loadJob, newJobId, saveJob, saveProgress, type ScanJob } from "./jobs.js";
 import { ageProgress, initialProgress } from "./progress.js";
 import { prepareScanImages } from "./vignette-crop.js";
@@ -66,7 +68,7 @@ export interface AnalyzeBody {
   leaseRules?: boolean;
   /** Angle names, one per image, when the hunter added sides of the same rack. */
   angles?: unknown;
-  /** Finished score job this follow-up continues. One free pass, same hunter. */
+  /** Finished scan this follow-up continues. One free pass, same hunter, same photo. */
   rescoreOf?: unknown;
 }
 
@@ -204,11 +206,8 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
   let creditHeld = false;
   let freeHeld = false;
   let waivedJob: string | null = null;
-  if (!isEval && mode === "score" && isScoreJobId(body.rescoreOf)) {
-    const claimed = await claimRescoreWaiver({ jobId: body.rescoreOf, appUserId, imageCount: images.length });
-    if (claimed) waivedJob = body.rescoreOf;
-  }
-  if (!isEval && !waivedJob) {
+  const imageHashes = isEval ? [] : await fingerprintsOf(images);
+  if (!isEval) {
     if (!revenueCatConfigured()) {
       return fail(503, "not_configured", "Entitlement checks are not configured.");
     }
@@ -217,7 +216,13 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
     } catch {
       return fail(502, "upstream", "Could not verify the subscription. Try again.");
     }
-    if (!access.entitled) {
+    // A subscriber still uses a fair-use slot. The free pass is only for someone who would spend a free scan or a credit.
+    const followUpId = (mode === "score" || mode === "age") && isScoreJobId(body.rescoreOf) ? body.rescoreOf : null;
+    if (followUpId && !access.entitled) {
+      const claimed = await claimFollowUpWaiver({ jobId: followUpId, appUserId, imageHashes });
+      if (claimed) waivedJob = followUpId;
+    }
+    if (!waivedJob && !access.entitled) {
       let spentCredit = false;
       try {
         spentCredit = await consumeCredit(appUserId);
@@ -227,6 +232,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
       if (spentCredit) {
         creditHeld = true;
       } else if (access.freeUsesRemaining === 0) {
+        await recordScanMetric("quota");
         return fail(402, "quota", "You've used your 3 free analyses.");
       } else {
         try {
@@ -243,7 +249,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
     if (waivedJob) {
       const id = waivedJob;
       waivedJob = null;
-      await releaseRescoreWaiver(id).catch(() => undefined);
+      await releaseFollowUpWaiver(id).catch(() => undefined);
     }
     if (creditHeld) {
       creditHeld = false;
@@ -268,7 +274,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
   const usage = emptyUsage();
 
   try {
-    if (access?.entitled && !waivedJob) {
+    if (access?.entitled) {
       const fair = await reserveFairUse(appUserId);
       if (fair === "ok") {
         fairUseHeld = true;
@@ -327,7 +333,10 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
       engine,
       quick: quickHydrogen && quickConfig ? { config: quickConfig, engine: quickEngine as Exclude<QuickEngine, "gateway">, leaseRules } : null,
       angles: body.angles,
-      issueRescoreTicket: mode === "score" && !waivedJob,
+      issueFollowUp: !isEval && !waivedJob,
+      countRescore: Boolean(waivedJob),
+      imageHashes,
+      recordMetrics: !isEval,
       refund,
       releaseFairUse: async () => {
         if (fairUseHeld) await releaseFairUse(appUserId);
@@ -338,6 +347,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
         console.log(JSON.stringify({ event: "contribution_failed", message: error instanceof Error ? error.message.slice(0, 120) : "failed" }));
       }))
       : finished);
+    if (!isEval) await recordScanMetric("started");
     const scanCredits = await readCredits(appUserId);
     const freeUsesRemaining = !access || access.entitled || isEval
       ? null
@@ -390,6 +400,32 @@ function subjectWireError(mode: "quick" | "age", kind: SubjectStop, message: str
   return error;
 }
 
+interface CountedJob {
+  job: { id: string };
+  appUserId: string;
+  issueFollowUp?: boolean;
+  countRescore?: boolean;
+  imageHashes?: string[];
+  recordMetrics?: boolean;
+}
+
+async function noteFinished(input: CountedJob): Promise<void> {
+  if (input.issueFollowUp) {
+    await saveFollowUpTicket({
+      jobId: input.job.id,
+      appUserId: input.appUserId,
+      imageHashes: input.imageHashes ?? [],
+    });
+  }
+  if (!input.recordMetrics) return;
+  await recordScanMetric("completed");
+  if (input.countRescore) await recordScanMetric("rescore");
+}
+
+async function noteRejected(input: { recordMetrics?: boolean }, reason: string): Promise<void> {
+  if (input.recordMetrics) await recordScanMetric("rejected", reason);
+}
+
 const STOP_MESSAGE = {
   not_deer: "This photo doesn't show a deer.",
   no_antlers: "No antlers are visible in this photo.",
@@ -407,7 +443,10 @@ async function finishJob(input: {
   engine: AgingEngine;
   quick?: { config: QuickConfig; engine: Exclude<QuickEngine, "gateway">; leaseRules: boolean | undefined } | null;
   angles?: unknown;
-  issueRescoreTicket?: boolean;
+  issueFollowUp?: boolean;
+  countRescore?: boolean;
+  imageHashes?: string[];
+  recordMetrics?: boolean;
   refund: () => Promise<void>;
   releaseFairUse: () => Promise<void>;
 }): Promise<void> {
@@ -424,6 +463,7 @@ async function finishJob(input: {
         await input.refund();
         await input.releaseFairUse();
         const remote = await loadRemoteConfig().catch(() => null);
+        await noteRejected(input, "no_deer");
         await saveJob({
           ...input.job,
           status: "error",
@@ -439,9 +479,7 @@ async function finishJob(input: {
         result: score.result,
         minimum: input.minimum,
       });
-      if (input.issueRescoreTicket) {
-        await saveRescoreTicket(input.job.id, input.appUserId, input.images.length);
-      }
+      await noteFinished(input);
       await saveJob({
         ...input.job,
         status: "done",
@@ -500,6 +538,14 @@ async function finishJob(input: {
             : resolved.kind === "retake"
               ? { code: "retake", message: resolved.message }
               : { code: "upstream", message: "DeerAge couldn't finish this photo. Try it once more." };
+        const reason = resolved.kind === "no_deer"
+          ? "no_deer"
+          : gated
+            ? gated.kind
+            : resolved.kind === "retake"
+              ? "retake"
+              : "upstream";
+        await noteRejected(input, reason);
         await saveJob({
           ...input.job,
           status: "error",
@@ -527,6 +573,7 @@ async function finishJob(input: {
         result,
         minimum: input.minimum,
       });
+      await noteFinished(input);
       await saveJob({
         ...input.job,
         status: "done",
@@ -553,6 +600,7 @@ async function finishJob(input: {
       await input.refund();
       await input.releaseFairUse();
       console.log(JSON.stringify({ event: "analysis_failed", mode: input.mode, reason: "no_reading", calls: age.costs.length }));
+      await noteRejected(input, "upstream");
       await saveJob({
         ...input.job,
         status: "error",
@@ -569,6 +617,7 @@ async function finishJob(input: {
       const code = age.stop ?? "unreadable";
       const remote = code === "not_deer" ? await loadRemoteConfig().catch(() => null) : null;
       const stopped = code === "harvested" || code === "no_antlers";
+      await noteRejected(input, code === "not_deer" && input.mode !== "quick" ? "no_deer" : code);
       await saveJob({
         ...input.job,
         status: "error",
@@ -589,6 +638,7 @@ async function finishJob(input: {
       result: age.result,
       minimum: input.minimum,
     });
+    await noteFinished(input);
     await saveJob({
       ...input.job,
       status: "done",
@@ -611,6 +661,7 @@ async function finishJob(input: {
     }));
     await input.refund().catch(() => undefined);
     await input.releaseFairUse().catch(() => undefined);
+    await noteRejected(input, "upstream");
     await saveJob({
       ...input.job,
       status: "error",
@@ -681,18 +732,21 @@ async function finishQuickHydrogen(
   if (outcome.kind === "no_deer") {
     await input.refund();
     await input.releaseFairUse();
+    await noteRejected(input, "not_deer");
     await saveJob({ ...input.job, status: "error", provisional: null, error: noDeerJobForMode("quick", noDeerCopy(remote.copy)) });
     return true;
   }
   if (outcome.kind === "harvested" || outcome.kind === "no_antlers" || outcome.kind === "not_live" || outcome.kind === "no_body") {
     await input.refund();
     await input.releaseFairUse();
+    await noteRejected(input, outcome.kind);
     await saveJob({ ...input.job, status: "error", provisional: null, error: subjectWireError("quick", outcome.kind, outcome.message) });
     return true;
   }
   if (outcome.kind === "retake") {
     await input.refund();
     await input.releaseFairUse();
+    await noteRejected(input, "retake");
     await saveJob({ ...input.job, status: "error", provisional: null, error: { code: "retake", message: outcome.message } });
     return true;
   }
@@ -700,6 +754,7 @@ async function finishQuickHydrogen(
     await input.refund();
     await input.releaseFairUse();
     console.log(JSON.stringify({ event: "analysis_failed", mode: input.mode, reason: outcome.reason }));
+    await noteRejected(input, "upstream");
     await saveJob({ ...input.job, status: "error", error: { code: "upstream", message: "Analysis failed. Try again in a moment." } });
     return true;
   }
@@ -711,6 +766,7 @@ async function finishQuickHydrogen(
     result,
     minimum: input.minimum,
   });
+  await noteFinished(input);
   await saveJob({
     ...input.job,
     status: "done",

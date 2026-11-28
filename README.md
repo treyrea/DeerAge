@@ -73,7 +73,7 @@ Approved App Store prices to create and attach in RevenueCat. The app does not c
 
 Existing subscribers keep access through `scout`, `hunter`, `trophy`, `outfitter`, or `pro`. Those products (`scout_monthly`, `hunter_monthly`, `trophy_monthly`, `outfitter_monthly` in the `tiers` offering) show under More plans only when the offering still contains them.
 
-Free hunters get 3 lifetime analyses, shared by Quick Check, Age, and Score. The count lives on the RevenueCat subscriber as `deerage_free_uses`. The server checks it. A missing key fails closed.
+Free hunters get 3 lifetime analyses, shared by Quick Check, Age, and Score. The count lives on the RevenueCat subscriber as `deerage_free_uses`. The server checks it. A missing key fails closed. Scoring the rack, or running the full age read, on a deer that was just scanned does not spend a second one. That follow-up is one use, the same photo, and it expires after 6 hours.
 
 ## Secrets
 

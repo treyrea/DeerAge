@@ -25,6 +25,7 @@ import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { offerRackScore } from "../lib/score-angles";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
+import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
 import { fittedPhotoHeight } from "../lib/photo-fit";
@@ -80,6 +81,7 @@ export const HistoryDetailScreen = () => {
     if (scoringRack.current) return;
     scoringRack.current = true;
     try {
+      beginScanFollowUp(explainableAge?.scanJobId);
       const start = await prepareRackScore(capturedFrames);
       if (!start) return;
       const processPromise = start();

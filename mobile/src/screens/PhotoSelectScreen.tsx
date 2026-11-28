@@ -3,7 +3,7 @@
  */
 
 import React, { useState } from "react";
-import { View, Text, Pressable, Image } from "react-native";
+import { Linking, View, Text, Pressable, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -24,6 +24,8 @@ export const PhotoSelectScreen = () => {
   const insets = useSafeAreaInsets();
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [libraryBlocked, setLibraryBlocked] = useState(false);
+  const analysisMode = useDeerScoringStore((s) => s.analysisMode);
 
   // Use individual selectors to avoid unnecessary re-renders
   const startCapture = useDeerScoringStore((s) => s.startCapture);
@@ -38,9 +40,10 @@ export const PhotoSelectScreen = () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (status !== "granted") {
-      alert("Sorry, we need camera roll permissions to upload photos!");
+      setLibraryBlocked(true);
       return;
     }
+    setLibraryBlocked(false);
 
     // Launch image picker
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -137,7 +140,7 @@ export const PhotoSelectScreen = () => {
                 style={{ backgroundColor: "#14532D", borderRadius: 12, paddingVertical: 16, alignItems: "center", minHeight: 56 }}
               >
                 <Text className="text-lg font-bold" style={{ color: "#F5F5DC" }}>Analyze Photo</Text>
-                <Text className="text-sm mt-1" style={{ color: "#E5D4B8" }}>Score this deer</Text>
+                <Text className="text-sm mt-1" style={{ color: "#E5D4B8" }}>{analysisMode === "age" ? "Age this deer" : "Score this rack"}</Text>
               </Pressable>
 
               <Pressable
@@ -157,8 +160,25 @@ export const PhotoSelectScreen = () => {
 
             <Text className="text-white text-2xl font-bold mb-3">Select a Photo</Text>
             <Text className="text-gray-400 text-center mb-8 px-8">
-              Choose a photo of a deer with visible antlers from your gallery
+              {analysisMode === "age"
+                ? "One live buck, side view, whole body in the frame. A mount, a doe, or a head-only photo will not get an age."
+                : "One live buck, rack in frame from the side. A mount will not get a score."}
             </Text>
+            {libraryBlocked ? (
+              <View style={{ marginBottom: 16, paddingHorizontal: 16 }}>
+                <Text style={{ color: "#F5F5DC", textAlign: "center", marginBottom: 10 }}>
+                  Photo access is off. Turn it on in Settings, then choose the photo.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Settings"
+                  onPress={() => { void Linking.openSettings(); }}
+                  style={{ backgroundColor: "#D4AF37", borderRadius: 12, minHeight: 48, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Text style={{ color: "#1a1f16", fontWeight: "800" }}>Open Settings</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             <Pressable
               onPress={handlePickImage}

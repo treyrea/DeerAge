@@ -26,6 +26,8 @@ import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import type { ShotDraft } from "../types/shot-record";
 import { bulletsFrom, normalizeFieldCall } from "../utils/field-call";
 import { notLiveTips, quickCheckRejectionTitle } from "../utils/not-live";
+import { rejectionTips, SCAN_NOT_USED, scanWasRefunded } from "../utils/rejection-guidance";
+import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
@@ -84,6 +86,7 @@ export const QuickCheckResultScreen = () => {
 
   const handleFullAnalysis = () => {
     followUp.markRescan();
+    beginScanFollowUp(result.scanJobId);
     softPulse();
     // Set up for full age analysis with the same image
     setAnalysisMode("age");
@@ -159,21 +162,22 @@ export const QuickCheckResultScreen = () => {
             </Text>
 
             {/* Tips */}
-            <View className="bg-white/10 rounded-xl p-4 mb-8 mx-4">
-              <Text className="text-amber-400 font-semibold mb-2">For accurate results:</Text>
-              {harvestedTips ? (
-                harvestedTips.map((tip) => (
-                  <Text key={tip} className="text-white/70 text-sm">• {tip}</Text>
-                ))
-              ) : (
-                <>
-                  <Text className="text-white/70 text-sm mb-1">• Use a photo of a live deer</Text>
-                  <Text className="text-white/70 text-sm mb-1">• Show full body in broadside view</Text>
-                  <Text className="text-white/70 text-sm mb-1">• Ensure good lighting conditions</Text>
-                  <Text className="text-white/70 text-sm">• Avoid mounted heads or antlers only</Text>
-                </>
-              )}
-            </View>
+            {(() => {
+              const retryTips = harvestedTips ?? rejectionTips(result.invalidImageReason, result.invalidImageMessage);
+              const refunded = scanWasRefunded(result.invalidImageReason) || missingAge;
+              if (retryTips.length === 0 && !refunded) return null;
+              return (
+                <View className="bg-white/10 rounded-xl p-4 mb-8 mx-4">
+                  {retryTips.length > 0 ? <Text className="text-amber-400 font-semibold mb-2">Try this next:</Text> : null}
+                  {retryTips.map((tip) => (
+                    <Text key={tip} className="text-white/70 text-sm mb-1">• {tip}</Text>
+                  ))}
+                  {refunded ? (
+                    <Text className="text-white text-sm mt-2">{SCAN_NOT_USED}</Text>
+                  ) : null}
+                </View>
+              );
+            })()}
 
           </View>
           </ScrollView>

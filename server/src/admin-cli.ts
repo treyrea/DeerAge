@@ -122,6 +122,7 @@ Commands
   emails
   harvests
   config:get
+  metrics [--days 14]
   config:set [--min-supported 1.0.8] [--recommended 1.0.9] [--banner "The rut is on"]
              [--paywall-headline "..."] [--paywall-subhead "..."] [--home-tip "..."]
              [--region-note "Hunting {hunt}. Home is {home}. {sourced}"]
@@ -199,6 +200,11 @@ async function main() {
   if (command === "emails") return call("GET", "/api/admin/emails");
   if (command === "harvests") return call("GET", "/api/admin/harvests");
   if (command === "config:get") return call("GET", "/api/admin/config");
+  if (command === "metrics") {
+    const days = one(flags, "days");
+    const query = days ? `?days=${encodeURIComponent(days)}` : "";
+    return call("GET", `/api/admin/metrics${query}`);
+  }
   if (command === "config:set") {
     const body: Record<string, unknown> = {};
     if (one(flags, "min-supported")) body.minSupportedVersion = one(flags, "min-supported");

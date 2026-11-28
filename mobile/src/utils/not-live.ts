@@ -50,6 +50,7 @@ export function quickCheckRejectionTitle(input: {
 }): string {
   if (input.missingAge) return "NO AGE READ";
   const reason = input.reason ?? "";
+  if (reason === "no_antlers") return "NO ANTLERS VISIBLE";
   return rejectionTitle(reason, input.message, quickFallback(reason));
 }
 

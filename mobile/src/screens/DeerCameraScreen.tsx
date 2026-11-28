@@ -16,6 +16,9 @@ import Slider from "@react-native-community/slider";
 import { softPulse } from "../lib/haptics";
 import { tapSquare } from "../theme/tap";
 import { FramingGuide } from "../components/FramingGuide";
+import { CameraAccessPrompt } from "../components/CameraAccessPrompt";
+import { FirstScanNote } from "../components/FirstScanNote";
+import { useSubscriptionStore } from "../state/subscriptionStore";
 import { HuntRegionSheet } from "../components/HuntRegionSheet";
 import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -44,7 +47,7 @@ export const DeerCameraScreen = () => {
   const insets = useSafeAreaInsets();
 
   const cameraRef = useRef<Camera>(null);
-  const { hasPermission, requestPermission } = useCameraPermission();
+  const { hasPermission } = useCameraPermission();
   const device = useCameraDevice("back");
   const [isActive, setIsActive] = useState(true);
 
@@ -64,6 +67,11 @@ export const DeerCameraScreen = () => {
   const analysisMode = useDeerScoringStore((s) => s.analysisMode);
   const burstFrames = burstFrameCount(analysisMode);
   const huntReady = useHunterProfile((s) => huntConfirmedToday(s));
+  const markFirstScanTipSeen = useHunterProfile((s) => s.markFirstScanTipSeen);
+  const showFirstScan = useHunterProfile((s) => !s.firstScanTipSeen);
+  const scansUsed = useSubscriptionStore((s) => s.lifetimeAnalysesUsed);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
+  const firstScanTip = showFirstScan && scansUsed === 0 && scanCredits === 0;
   const frameBodyHint = frameBodyHintFromCopy(useRemoteConfig((s) => s.copy.frameBodyHint));
   const frameBodyGoodHint = frameBodyGoodHintFromCopy(useRemoteConfig((s) => s.copy.frameBodyGoodHint));
   const previewLayout = useWindowBox();
@@ -94,12 +102,6 @@ export const DeerCameraScreen = () => {
   const minZoom = device?.minZoom ?? 1;
   const maxZoom = Math.min(device?.maxZoom ?? 10, 10); // Cap at 10x for usability
 
-  // Request camera permissions
-  useEffect(() => {
-    if (!huntReady || hasPermission) return;
-    requestPermission();
-  }, [huntReady, hasPermission, requestPermission]);
-
   useEffect(() => {
     return () => {
       setIsActive(false);
@@ -111,6 +113,7 @@ export const DeerCameraScreen = () => {
     if (!cameraRef.current || isBurstCapturing || isCountingDown) return;
 
     setIsCountingDown(true);
+    markFirstScanTipSeen();
     setCountdownValue(3);
 
     // Haptic for countdown start
@@ -255,26 +258,7 @@ export const DeerCameraScreen = () => {
   if (!huntReady) return <HuntRegionSheet />;
 
   if (!hasPermission) {
-    return (
-      <View className="flex-1 bg-black" style={{ paddingTop: insets.top }}>
-        <Pressable
-          testID="camera-close"
-          accessibilityLabel="Close"
-          onPress={() => navigation.goBack()}
-          hitSlop={8}
-          style={[tapSquare, { marginLeft: 24, marginTop: 16 }]}
-        >
-          <Ionicons name="close" size={26} color="white" />
-        </Pressable>
-        <View className="flex-1 items-center justify-center">
-          <Ionicons name="camera-outline" size={64} color="#666" />
-          <Text className="text-white text-lg mt-4">Camera permission required</Text>
-          <Text className="text-gray-400 text-sm mt-2 text-center px-8">
-            Please enable camera access to use the Deer Age scoring feature.
-          </Text>
-        </View>
-      </View>
-    );
+    return <CameraAccessPrompt onClose={() => navigation.goBack()} />;
   }
 
   if (!device) {
@@ -384,6 +368,11 @@ export const DeerCameraScreen = () => {
 
         {/* Bottom Controls */}
         <View className="items-center pb-8">
+          {firstScanTip && !isBurstCapturing && !isCountingDown ? (
+            <View style={{ paddingHorizontal: 24, width: "100%" }}>
+              <FirstScanNote onDismiss={markFirstScanTipSeen} />
+            </View>
+          ) : null}
           {/* Horizontal Zoom Slider - Easy one-handed operation */}
           {!isBurstCapturing && !isCountingDown && (
             <View className="mb-4 px-6 w-full">
