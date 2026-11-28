@@ -179,6 +179,8 @@ Access is granted when the RevenueCat subscriber has an unexpired entitlement na
 
 `deerage_pro`, `scout`, `hunter`, `trophy`, `outfitter`, `pro`.
 
+`deerage_season_2026` (Season Pass, non-renewing) grants `deerage_pro` until `2027-01-31T23:59:59-06:00`. RevenueCat may leave that entitlement expiry null. The server uses the non-subscription purchase date and that hard end, and the same daily and monthly fair-use caps as Monthly. A hunt region is optional and is not required by the age or score prompts.
+
 Anyone else gets 3 lifetime analyses, shared across Quick Check, Age, and Score. The count is the subscriber attribute `deerage_free_uses`, keyed by the RevenueCat app user id. Missing keys fail closed: the route returns `not_configured` and does not call OpenAI.
 
 A finished scan can be followed once, within 6 hours, by Score this rack or a full age read of that same photo. The server keeps a ticket on the scan id with a coarse photo fingerprint. A different photo, another hunter, a second try, or an expired ticket spends a free analysis as usual. Subscribers do not use the ticket. Their fair-use count is unchanged. `npm run admin -- metrics` prints the daily totals.

@@ -19,8 +19,7 @@ import { FramingGuide } from "../components/FramingGuide";
 import { CameraAccessPrompt } from "../components/CameraAccessPrompt";
 import { FirstScanNote } from "../components/FirstScanNote";
 import { useSubscriptionStore } from "../state/subscriptionStore";
-import { HuntRegionSheet } from "../components/HuntRegionSheet";
-import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
+import { useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { useSubjectFill } from "../hooks/useSubjectFill";
 import { useWindowBox } from "../hooks/useWindowBox";
@@ -66,7 +65,6 @@ export const DeerCameraScreen = () => {
   const isProcessing = useDeerScoringStore((s) => s.isProcessing);
   const analysisMode = useDeerScoringStore((s) => s.analysisMode);
   const burstFrames = burstFrameCount(analysisMode);
-  const huntReady = useHunterProfile((s) => huntConfirmedToday(s));
   const markFirstScanTipSeen = useHunterProfile((s) => s.markFirstScanTipSeen);
   const showFirstScan = useHunterProfile((s) => !s.firstScanTipSeen);
   const scansUsed = useSubscriptionStore((s) => s.lifetimeAnalysesUsed);
@@ -254,8 +252,6 @@ export const DeerCameraScreen = () => {
     }
   };
 
-
-  if (!huntReady) return <HuntRegionSheet />;
 
   if (!hasPermission) {
     return <CameraAccessPrompt onClose={() => navigation.goBack()} />;

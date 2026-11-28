@@ -36,6 +36,7 @@ import { recordScanMetric } from "./metrics.js";
 import { claimFollowUpWaiver, isScoreJobId, releaseFollowUpWaiver, saveFollowUpTicket } from "./rescore-waiver.js";
 import { keepAlive, loadJob, newJobId, saveJob, saveProgress, type ScanJob } from "./jobs.js";
 import { ageProgress, initialProgress } from "./progress.js";
+import { optionalHuntRegion } from "./hunt-context.js";
 import { prepareScanImages } from "./vignette-crop.js";
 import type { ModelCall } from "./gateway.js";
 interface HuntContext {
@@ -115,8 +116,14 @@ function imagesOf(body: AnalyzeBody): string[] | null {
 
 function contextOf(body: AnalyzeBody): HuntContext {
   const context = body.context ?? {};
+  // Region is optional. Empty strings are the default when the hunter skipped it.
+  const region = optionalHuntRegion(context);
   return {
     ...context,
+    state: region.state,
+    ecoregion: region.ecoregion,
+    homeState: region.homeState,
+    homeEcoregion: region.homeEcoregion,
     minimumShooterAge: body.minimumShooterAge ?? context.minimumShooterAge ?? 4.5,
     month: context.month ?? new Date().getMonth() + 1,
   };

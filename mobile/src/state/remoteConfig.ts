@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { apiBaseUrl } from "../api/proxy";
+import { canonicalSeasonProductId, SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
 
 export interface AppFlags {
   feed: boolean;
@@ -59,7 +60,7 @@ const FLAGS: AppFlags = {
 
 export const DEFAULT_PRODUCTS: ProductConfig = {
   offeringId: "default",
-  seasonPassId: "deerage_season",
+  seasonPassId: SEASON_PASS_PRODUCT_ID,
   monthlyId: "deerage_monthly",
   winBackOfferId: "",
 };
@@ -103,7 +104,10 @@ export const useRemoteConfig = create<RemoteConfigState>()(
         const products = (body.products ?? {}) as Record<string, unknown>;
         const nextProducts = { ...DEFAULT_PRODUCTS };
         (Object.keys(nextProducts) as (keyof ProductConfig)[]).forEach((name) => {
-          if (typeof products[name] === "string") nextProducts[name] = products[name] as string;
+          if (typeof products[name] === "string") {
+            const value = products[name] as string;
+            nextProducts[name] = name === "seasonPassId" ? canonicalSeasonProductId(value) : value;
+          }
         });
         set({
           loaded: true,

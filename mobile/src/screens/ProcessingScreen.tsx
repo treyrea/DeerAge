@@ -18,6 +18,7 @@ import { isNotLiveRejection, notLiveTips, rejectionTitle } from "../utils/not-li
 import { rejectionTips, SCAN_NOT_USED, scanWasRefunded } from "../utils/rejection-guidance";
 import { type AnalysisErrorCode, messageForCode } from "../api/errors";
 import { shouldAdvanceToResult } from "../lib/result-navigation";
+import { freeLimitParams } from "../lib/paywall-moment";
 import { FairUseLimitView } from "../components/FairUseLimit";
 import { ScanProgressView } from "../components/ScanProgressView";
 import { useScanProgress } from "../state/scanProgress";
@@ -349,7 +350,7 @@ export const ProcessingScreen = () => {
           <View style={{ paddingHorizontal: 24, paddingBottom: 16 }}>
             {errorInfo.category === "quota" ? (
               <Pressable
-                onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit" })}
+                onPress={() => navigation.navigate("TierPaywall", freeLimitParams())}
                 style={{ backgroundColor: "#D4AF37", borderRadius: 12, paddingVertical: 16, alignItems: "center", marginBottom: 12 }}
               >
                 <Text style={{ color: "#1a1f16", fontWeight: "bold" }}>See plans</Text>

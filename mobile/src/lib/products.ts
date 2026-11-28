@@ -8,7 +8,10 @@
  * See the pull request description for the full setup.
  */
 
-export const SEASON_PASS_PRODUCT_ID = "deerage_season";
+import { PREVIOUS_SEASON_PRODUCT_ID, SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
+
+export { PREVIOUS_SEASON_PRODUCT_ID, SEASON_PASS_PRODUCT_ID };
+
 export const MONTHLY_PRODUCT_ID = "deerage_monthly";
 
 export const LEGACY_PRODUCT_IDS = [
@@ -20,7 +23,7 @@ export const LEGACY_PRODUCT_IDS = [
 
 export const LEGACY_OFFERING_ID = "tiers";
 
-/** Offering that holds deerage_season and deerage_monthly. */
+/** Offering that holds deerage_season_2026 and deerage_monthly. */
 export const DEFAULT_OFFERING_ID = "default";
 
 /** Entitlement both new products should grant. Legacy entitlements still unlock the app. */
@@ -73,7 +76,11 @@ export function planLabelFor(entitlementIds: string[], productId?: string | null
   if (entitlementIds.includes(SEASON_ENTITLEMENT_ID)) {
     if (productId === MONTHLY_PRODUCT_ID) return "Monthly";
     // season_annual is no longer sold. A purchase that already used it still reads as Season Pass.
-    if (productId === SEASON_PASS_PRODUCT_ID || productId === "season_annual") return "Season Pass";
+    if (
+      productId === SEASON_PASS_PRODUCT_ID
+      || productId === PREVIOUS_SEASON_PRODUCT_ID
+      || productId === "season_annual"
+    ) return "Season Pass";
     return "Member";
   }
   if (entitlementIds.length > 0) return "Member";

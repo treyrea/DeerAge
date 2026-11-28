@@ -29,6 +29,7 @@ import { HomeBannerStack, useBannerShown, useHomeBanner } from "../components/Ho
 import { useRemoteConfig } from "../state/remoteConfig";
 import { pendingHarvestCount, useHarvestStore } from "../state/harvestStore";
 import { softPulse } from "../lib/haptics";
+import { freeLimitParams } from "../lib/paywall-moment";
 import { HOME_BANNER_PRIORITY } from "../lib/home-banners";
 import { BUTTON_BROWN, BUTTON_BROWN_DEEP, CREAM, GOLD, GOLD_DEEP, INK, SECONDARY } from "../theme/contrast";
 
@@ -95,7 +96,7 @@ export const HomeScreen = () => {
   const openQuickCheck = () => {
     softPulse();
     if (!canStartAnalysis()) {
-      navigation.navigate("TierPaywall", { reason: "free_limit" });
+      navigation.navigate("TierPaywall", freeLimitParams());
       return;
     }
     navigation.navigate("QuickCheckCamera");

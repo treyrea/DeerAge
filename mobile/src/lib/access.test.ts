@@ -29,6 +29,8 @@ describe("credits and access", () => {
     expect(isLegacyProduct("scout_monthly")).toBe(true);
     expect(isLegacyProduct("deerage_season")).toBe(false);
     expect(planLabelFor(["deerage_pro"], "season_annual")).toBe("Season Pass");
+    expect(planLabelFor(["deerage_pro"], "deerage_season_2026")).toBe("Season Pass");
+    expect(planLabelFor(["deerage_pro"], "deerage_monthly")).toBe("Monthly");
     expect(planLabelFor(["scout"], "scout_monthly")).toBe("Scout");
     expect(allowanceLine(2, 10)).toBe("2 of 3 free analyses left · 10 scans left");
   });
