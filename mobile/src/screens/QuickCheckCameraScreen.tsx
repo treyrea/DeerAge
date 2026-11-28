@@ -23,6 +23,8 @@ import { softPulse } from "../lib/haptics";
 import { BUTTON_GREEN, CREAM, GOLD, INK } from "../theme/contrast";
 import { tapSquare } from "../theme/tap";
 import { FramingGuide } from "../components/FramingGuide";
+import { CameraAccessPrompt } from "../components/CameraAccessPrompt";
+import { FirstScanNote } from "../components/FirstScanNote";
 import { HuntRegionSheet } from "../components/HuntRegionSheet";
 import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -46,7 +48,7 @@ export const QuickCheckCameraScreen = () => {
   const insets = useSafeAreaInsets();
 
   const cameraRef = useRef<Camera>(null);
-  const { hasPermission, requestPermission } = useCameraPermission();
+  const { hasPermission } = useCameraPermission();
   const device = useCameraDevice("back");
   const [isActive, setIsActive] = useState(true);
 
@@ -57,6 +59,11 @@ export const QuickCheckCameraScreen = () => {
 
   const propertyRules = useDeerScoringStore((s) => s.propertyRules);
   const huntReady = useHunterProfile((s) => huntConfirmedToday(s));
+  const markFirstScanTipSeen = useHunterProfile((s) => s.markFirstScanTipSeen);
+  const showFirstScan = useHunterProfile((s) => !s.firstScanTipSeen);
+  const scansUsed = useSubscriptionStore((s) => s.lifetimeAnalysesUsed);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
+  const firstScanTip = showFirstScan && scansUsed === 0 && scanCredits === 0;
   const frameBodyHint = frameBodyHintFromCopy(useRemoteConfig((s) => s.copy.frameBodyHint));
   const frameBodyGoodHint = frameBodyGoodHintFromCopy(useRemoteConfig((s) => s.copy.frameBodyGoodHint));
   const previewLayout = useWindowBox();
@@ -73,12 +80,6 @@ export const QuickCheckCameraScreen = () => {
   // Get min and max zoom from device
   const minZoom = device?.minZoom ?? 1;
   const maxZoom = Math.min(device?.maxZoom ?? 10, 10);
-
-  // Request camera permissions
-  useEffect(() => {
-    if (!huntReady || hasPermission) return;
-    requestPermission();
-  }, [huntReady, hasPermission, requestPermission]);
 
   useEffect(() => {
     return () => {
@@ -101,6 +102,7 @@ export const QuickCheckCameraScreen = () => {
     }
 
     setIsCapturing(true);
+    markFirstScanTipSeen();
     softPulse();
 
     try {
@@ -162,29 +164,7 @@ export const QuickCheckCameraScreen = () => {
   if (!huntReady) return <HuntRegionSheet />;
 
   if (!hasPermission) {
-    return (
-      <View className="flex-1 bg-black" style={{ paddingTop: insets.top }}>
-        <Pressable
-          testID="camera-close"
-          accessibilityLabel="Close"
-          onPress={() => navigation.goBack()}
-          hitSlop={8}
-          style={[tapSquare, { marginLeft: 24, marginTop: 16 }]}
-        >
-          <Ionicons name="close" size={26} color="white" />
-        </Pressable>
-        <View className="flex-1 items-center justify-center">
-          <Ionicons name="camera-outline" size={64} color="#666" />
-          <Text className="text-white text-lg mt-4">Camera permission required</Text>
-          <Pressable
-            onPress={requestPermission}
-            style={{ marginTop: 16, backgroundColor: BUTTON_GREEN, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 10, minHeight: 44, justifyContent: "center" }}
-          >
-            <Text style={{ color: CREAM, fontWeight: "600" }}>Grant Permission</Text>
-          </Pressable>
-        </View>
-      </View>
-    );
+    return <CameraAccessPrompt onClose={() => navigation.goBack()} />;
   }
 
   if (!device) {
@@ -271,6 +251,7 @@ export const QuickCheckCameraScreen = () => {
 
         {/* Bottom Controls */}
         <View style={{ paddingBottom: insets.bottom + 16, paddingHorizontal: 24 }}>
+          {firstScanTip && !isAnalyzing && !isCapturing ? <FirstScanNote onDismiss={markFirstScanTipSeen} /> : null}
           {/* Capture Button */}
           <View className="flex-row items-center justify-between mb-4">
             <Pressable

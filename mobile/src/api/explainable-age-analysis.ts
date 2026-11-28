@@ -78,6 +78,7 @@ export async function analyzeExplainableAge(
   minimumShooterAge: number = 3.5,
   rules?: PropertyRules,
   extraImageUris: string[] = [],
+  followUpOf?: string | null,
 ): Promise<ExplainableAgeEstimation> {
   const profile = useHunterProfile.getState();
   const uris = [imageUri, ...extraImageUris.filter((uri) => uri && uri !== imageUri)];
@@ -86,6 +87,7 @@ export async function analyzeExplainableAge(
     imageUris: uris,
     minimumShooterAge,
     species: rules?.species ?? profile.species,
+    rescoreOf: followUpOf,
   });
   const result = response.result;
   const scaleRaw = (result.scale ?? {}) as Record<string, unknown>;

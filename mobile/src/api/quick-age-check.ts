@@ -14,7 +14,7 @@ import type { BodyFeatureOverlay } from "../types/deer-scoring";
 export interface QuickAgeResult {
   decision: "SHOOT" | "LET WALK";
   isValidImage: boolean;
-  invalidImageReason?: "head_mount" | "not_deer" | "no_body_visible" | "poor_quality" | "too_small" | "retake";
+  invalidImageReason?: "head_mount" | "not_deer" | "no_antlers" | "no_body_visible" | "poor_quality" | "too_small" | "retake";
   invalidImageMessage?: string;
   estimatedAgeClass: AgeClass;
   confidence: number;
@@ -41,6 +41,8 @@ export interface QuickAgeResult {
   betterAngle?: string;
   /** Body boxes, only when the server sent them. */
   overlays?: BodyFeatureOverlay[];
+  /** Server scan id, so a full age read of this photo can be free. */
+  scanJobId?: string;
 }
 
 interface FeatureRead {
@@ -88,8 +90,16 @@ export async function quickAgeCheck(imageUri: string, minimumShooterAge: number 
       species: profile.species,
     });
   } catch (error) {
-    if (error instanceof AnalysisError && (error.code === "not_deer" || error.code === "no_body" || error.code === "poor_quality" || error.code === "retake")) {
-      const reason = error.code === "no_body" ? "no_body_visible" : error.code === "poor_quality" ? "poor_quality" : error.code === "retake" ? "too_small" : "not_deer";
+    if (error instanceof AnalysisError && (error.code === "not_deer" || error.code === "no_deer" || error.code === "no_antlers" || error.code === "no_body" || error.code === "poor_quality" || error.code === "unreadable" || error.code === "retake")) {
+      const reason = error.code === "no_body"
+        ? "no_body_visible"
+        : error.code === "no_antlers"
+          ? "no_antlers"
+          : error.code === "poor_quality" || error.code === "unreadable"
+            ? "poor_quality"
+            : error.code === "retake"
+              ? "too_small"
+              : "not_deer";
       return {
         decision: "LET WALK",
         isValidImage: false,
@@ -145,5 +155,6 @@ export async function quickAgeCheck(imageUri: string, minimumShooterAge: number 
     bodyOnlyAge: numberOrNull(result.bodyOnlyAge),
     betterAngle: typeof result.betterAngle === "string" ? result.betterAngle : "",
     overlays: overlaysFrom(result.overlays),
+    scanJobId: response.jobId,
   };
 }

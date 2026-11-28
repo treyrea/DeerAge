@@ -15,6 +15,7 @@ import {
   PropertyRules,
 } from "../types/deer-scoring";
 import { fuseMultiFrameMeasurements, generateExplainableRackScoring, lastProxyAgeYears, lastProxyGrossScore, lastProxyScale, lastScoreJobId, lastShotReceipt } from "../api/deer-analysis";
+import { consumeScanFollowUp, peekScanFollowUp } from "../lib/scan-follow-up";
 import { angleScoreMatches, consumeAngleScore, distinctAngleCount, peekAngleScore } from "../lib/score-angles";
 import { createAgeResult } from "../lib/age-result";
 import { formatAgeClass } from "../utils/age-class";
@@ -206,6 +207,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
     console.log("[Store] Frame count:", capturedFrames.length, "Mode:", analysisMode);
 
     if (capturedFrames.length === 0) {
+      consumeScanFollowUp();
       set({
         error: "The burst didn't capture any frames. Hold the phone steady and try again.",
         errorCode: "zero_frames",
@@ -220,6 +222,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
 
     const network = useNetworkStore.getState();
     if (!network.isConnected || network.isInternetReachable === false) {
+      consumeScanFollowUp();
       set({
         error: analysisMode === "age"
           ? "Age mode is offline. DeerAge needs a connection to estimate age."
@@ -236,7 +239,9 @@ export const useDeerScoringStore = create<DeerScoringState>()(
 
     const queuedFollowUp = peekAngleScore();
     const followUpMatches = angleScoreMatches(queuedFollowUp, capturedFrames);
-    if (!(followUpMatches && queuedFollowUp?.rescoreOf) && !useSubscriptionStore.getState().canStartAnalysis()) {
+    const followUpOf = (followUpMatches ? queuedFollowUp?.rescoreOf : null) || peekScanFollowUp();
+    if (!followUpOf && !useSubscriptionStore.getState().canStartAnalysis()) {
+      consumeScanFollowUp();
       set({
         error: "You've used your 3 free analyses.",
         errorCode: "quota",
@@ -265,6 +270,8 @@ export const useDeerScoringStore = create<DeerScoringState>()(
           ageFrame.imageUri,
           propertyRules.minimumShooterAge,
           propertyRules,
+          [],
+          consumeScanFollowUp(),
         );
 
         const distanceInfoForScale = pendingDistanceAge ? {
@@ -347,6 +354,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
       // A follow-up with named angles sends those stills, not the whole burst.
       const queued = consumeAngleScore();
       const angleScore = angleScoreMatches(queued, capturedFrames) ? queued : null;
+      const scoreFollowUp = angleScore?.rescoreOf || consumeScanFollowUp();
       const scoreFrames: DeerAnalysisFrame[] = angleScore
         ? angleScore.shots.map((shot, index) => ({
           frameIndex: index,
@@ -361,8 +369,11 @@ export const useDeerScoringStore = create<DeerScoringState>()(
         scoreFrames,
         fallbackScale,
         propertyRules.minimumShooterAge,
-        angleScore
-          ? { labels: angleScore.shots.map((shot) => shot.angleLabel), rescoreOf: angleScore.rescoreOf }
+        scoreFollowUp || angleScore
+          ? {
+            ...(angleScore ? { labels: angleScore.shots.map((shot) => shot.angleLabel) } : {}),
+            rescoreOf: scoreFollowUp,
+          }
           : undefined,
       );
       const scale = lastProxyScale && lastProxyScale.pixelsPerInch > 0 ? lastProxyScale : fallbackScale;

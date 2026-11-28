@@ -15,6 +15,7 @@ import { softPulse } from "../lib/haptics";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { BLIND, NO_DEER_TIP, NO_DEER_TITLE, verdictWord } from "../utils/blind-verdict";
 import { isNotLiveRejection, notLiveTips, rejectionTitle } from "../utils/not-live";
+import { rejectionTips, SCAN_NOT_USED, scanWasRefunded } from "../utils/rejection-guidance";
 import { type AnalysisErrorCode, messageForCode } from "../api/errors";
 import { shouldAdvanceToResult } from "../lib/result-navigation";
 import { FairUseLimitView } from "../components/FairUseLimit";
@@ -38,7 +39,7 @@ const getErrorDisplayInfo = (category: ErrorCategory, analysisMode: "age" | "sco
     return base(analysisMode === "age" ? "NEED THE WHOLE BODY" : "CAN'T SEE THE RACK", messageForCode("no_body"), ["Step back so the legs, belly, and back are in frame"], "body", "#f59e0b", ["#78350f", "#451a03", "#1a1a1a"]);
   }
   if (category === "no_antlers") {
-    return base("NO ANTLERS VISIBLE", messageForCode("no_antlers"), ["Frame the rack", "A front three-quarter photo scores best"], "alert-circle", "#f59e0b", ["#78350f", "#451a03", "#1a1a1a"]);
+    return base("NO ANTLERS VISIBLE", messageForCode("no_antlers"), rejectionTips("no_antlers"), "alert-circle", "#f59e0b", ["#78350f", "#451a03", "#1a1a1a"]);
   }
   if (category === "poor_quality") {
     return base("PHOTO IS HARD TO READ", messageForCode("poor_quality"), ["Use daylight and hold still"], "image", "#f59e0b", ["#78350f", "#451a03", "#1a1a1a"]);
@@ -103,13 +104,15 @@ export const ProcessingScreen = () => {
     const display = getErrorDisplayInfo(category, analysisMode);
     const notLive = isNotLiveRejection(category, error);
     const jawbone = notLive ? notLiveTips(error) : null;
+    const guided = jawbone ?? rejectionTips(category, error);
     const notLiveColors: [string, string, string] = ["#78350f", "#451a03", "#1a1a1a"];
     return {
       category,
       ...display,
       title: rejectionTitle(category, error, display.title),
       subtitle: error || display.subtitle,
-      tips: jawbone ?? display.tips,
+      tips: guided.length > 0 ? guided : display.tips,
+      refunded: scanWasRefunded(category) || notLive,
       icon: notLive ? "paw" : display.icon,
       iconColor: notLive ? "#f59e0b" : display.iconColor,
       bgColors: notLive ? notLiveColors : display.bgColors,
@@ -191,6 +194,7 @@ export const ProcessingScreen = () => {
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 28, paddingBottom: 16 }}>
           <Text style={{ color: BLIND.ink, fontSize: 32, fontWeight: "700", textAlign: "center" }}>{title}</Text>
           <Text style={{ color: BLIND.muted, fontSize: 17, lineHeight: 24, marginTop: 14, textAlign: "center" }}>{tip}</Text>
+          <Text style={{ color: BLIND.ink, fontSize: 16, lineHeight: 22, marginTop: 16, textAlign: "center" }}>{SCAN_NOT_USED}</Text>
         </ScrollView>
         <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
           <Pressable
@@ -235,6 +239,16 @@ export const ProcessingScreen = () => {
           <Text style={{ color: BLIND.ink, fontSize: 17, lineHeight: 24, marginTop: 16, textAlign: "center" }}>
             {errorInfo.subtitle}
           </Text>
+          {errorInfo.tips.length > 0 ? (
+            <View style={{ marginTop: 16 }}>
+              {errorInfo.tips.map((tip) => (
+                <Text key={tip} style={{ color: BLIND.muted, fontSize: 16, lineHeight: 22, textAlign: "center", marginTop: 6 }}>{tip}</Text>
+              ))}
+            </View>
+          ) : null}
+          {errorInfo.refunded ? (
+            <Text style={{ color: BLIND.ink, fontSize: 16, lineHeight: 22, marginTop: 14, textAlign: "center" }}>{SCAN_NOT_USED}</Text>
+          ) : null}
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={{ width: 72, height: 72, borderRadius: 12, alignSelf: "center", marginTop: 16 }} />
           ) : null}
@@ -315,13 +329,18 @@ export const ProcessingScreen = () => {
                   <Ionicons name="bulb" size={18} color={errorInfo.iconColor} />
                   <Text className="text-white font-semibold ml-2">Tips for better results:</Text>
                 </View>
-                {errorInfo.tips.map((tip, index) => (
-                  <View key={index} className="flex-row items-start mb-2">
+                {errorInfo.tips.map((tip) => (
+                  <View key={tip} className="flex-row items-start mb-2">
                     <Text className="text-white/70 mr-2">•</Text>
                     <Text className="text-white/70 text-sm flex-1">{tip}</Text>
                   </View>
                 ))}
+                {errorInfo.refunded ? (
+                  <Text className="text-white text-sm mt-2">{SCAN_NOT_USED}</Text>
+                ) : null}
               </View>
+              ) : errorInfo.refunded ? (
+                <Text className="text-white text-sm mb-6">{SCAN_NOT_USED}</Text>
               ) : null}
             </View>
           </ScrollView>

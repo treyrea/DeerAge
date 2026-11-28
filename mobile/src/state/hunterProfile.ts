@@ -34,6 +34,8 @@ export interface HunterProfileState {
   reviewAskedForVersion: string | null;
   wrongReportAt: number | null;
   dismissedUpdateVersion: string | null;
+  /** He has seen the first-scan note, or he has already taken a photo. */
+  firstScanTipSeen: boolean;
   complete: (profile: {
     stateCode: string;
     stateName: string;
@@ -48,6 +50,7 @@ export interface HunterProfileState {
   markReviewAsked: (version: string) => void;
   noteWrongReport: () => void;
   dismissUpdate: (version: string) => void;
+  markFirstScanTipSeen: () => void;
   confirmHunt: (place: Place) => void;
   setLeaseManager: (name: string, phone: string) => void;
   setLeaseRules: (enabled: boolean) => void;
@@ -142,6 +145,7 @@ export const useHunterProfile = create<HunterProfileState>()(
       reviewAskedForVersion: null,
       wrongReportAt: null,
       dismissedUpdateVersion: null,
+      firstScanTipSeen: false,
       complete: (profile) => {
         set({
           completed: true,
@@ -164,6 +168,7 @@ export const useHunterProfile = create<HunterProfileState>()(
       markReviewAsked: (version) => set({ reviewAskedForVersion: version, hasRequestedReview: true }),
       noteWrongReport: () => set({ wrongReportAt: Date.now() }),
       dismissUpdate: (version) => set({ dismissedUpdateVersion: version }),
+      markFirstScanTipSeen: () => set({ firstScanTipSeen: true }),
       confirmHunt: (place) => set({
         huntStateCode: place.stateCode,
         huntStateName: place.stateName,
@@ -205,6 +210,7 @@ export const useHunterProfile = create<HunterProfileState>()(
         reviewAskedForVersion: state.reviewAskedForVersion,
         wrongReportAt: state.wrongReportAt,
         dismissedUpdateVersion: state.dismissedUpdateVersion,
+        firstScanTipSeen: state.firstScanTipSeen,
       }),
       onRehydrateStorage: () => () => {
         useHunterProfile.setState({ hydrated: true });
