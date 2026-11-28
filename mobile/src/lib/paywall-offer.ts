@@ -3,7 +3,7 @@
  * product hides that card and leaves Monthly, which is today's paywall.
  */
 
-import { SCAN_PACK_10_ID, SCAN_PACK_30_ID, type PaywallResultSummary } from "./products";
+import { type PaywallResultSummary } from "./products";
 import { SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
 
 export const SEASON_PASS_DETAIL = "Through Jan 31 — one payment, no renewal";
@@ -66,13 +66,6 @@ export function paywallOffer(input: {
   return { plans, selected, seasonHidden };
 }
 
-export interface TertiaryPack {
-  id: string;
-  scans: number;
-  priceLabel: string;
-}
-
-/** Small options under the plans. A blank store price is left out. */
 export function paywallMoment(input: {
   imageUri?: string | null;
   ageLabel?: string | null;
@@ -97,17 +90,4 @@ export function paywallMoment(input: {
     call: line || "Aged",
     confidence,
   };
-}
-
-export function tertiaryPacks(products: { identifier: string; priceString: string }[]): TertiaryPack[] {
-  const specs = [
-    { id: SCAN_PACK_10_ID, scans: 10 },
-    { id: SCAN_PACK_30_ID, scans: 30 },
-  ];
-  return specs.flatMap((spec) => {
-    const product = products.find((item) => item.identifier === spec.id);
-    const priceLabel = product?.priceString?.trim() ?? "";
-    if (!priceLabel) return [];
-    return [{ id: spec.id, scans: spec.scans, priceLabel }];
-  });
 }

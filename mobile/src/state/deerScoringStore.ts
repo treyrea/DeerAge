@@ -75,7 +75,7 @@ interface DeerScoringState {
   errorCode: AnalysisErrorCode | null;
   errorTip: string | null;
   errorLimit: FairUseLimit | null;
-  /** The server that returned this error will spend a pack credit past the cap. */
+  /** The answering server will spend a pack credit past this cap. The app does not sell a pack from this error. */
   errorCreditsBypass: boolean;
   provisional: { fieldCall: string; note: string; ageClass: string } | null;
   history: DeerScoringResult[];

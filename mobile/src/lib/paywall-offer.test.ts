@@ -1,5 +1,5 @@
-import { MONTHLY_PRODUCT_ID, SCAN_PACK_10_ID, SCAN_PACK_30_ID } from "./products";
-import { MOMENT_VALUE_PROP, MONTHLY_DETAIL, SEASON_PASS_DETAIL, paywallMoment, paywallOffer, tertiaryPacks } from "./paywall-offer";
+import { MONTHLY_PRODUCT_ID } from "./products";
+import { MOMENT_VALUE_PROP, MONTHLY_DETAIL, SEASON_PASS_DETAIL, paywallMoment, paywallOffer } from "./paywall-offer";
 import { SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
 
 describe("paywall ordering", () => {
@@ -41,20 +41,6 @@ describe("paywall ordering", () => {
     });
     expect(offer.seasonHidden).toBe(true);
     expect(offer.selected).toBe("monthly");
-  });
-});
-
-describe("tertiary scan packs", () => {
-  it("keeps a priced pack and drops one with no price", () => {
-    const packs = tertiaryPacks([
-      { identifier: SCAN_PACK_10_ID, priceString: "$2.99" },
-      { identifier: SCAN_PACK_30_ID, priceString: "" },
-    ]);
-    expect(packs).toEqual([{ id: SCAN_PACK_10_ID, scans: 10, priceLabel: "$2.99" }]);
-  });
-
-  it("hides packs the store did not return", () => {
-    expect(tertiaryPacks([])).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { fairUseKind, fairUseLimitCopy, scanPackOffers } from "./fair-use-limit";
+import { fairUseKind, fairUseLimitCopy } from "./fair-use-limit";
 
 describe("fair-use limit copy", () => {
   it("reads a daily cap as a limit and keeps the server sentence", () => {
@@ -27,22 +27,5 @@ describe("fair-use limit copy", () => {
   it("has a Central fallback when the server sends no sentence", () => {
     expect(fairUseLimitCopy({ limit: "daily", message: "" }).detail).toMatch(/midnight Central/);
     expect(fairUseLimitCopy({ limit: "monthly" }).title).toBe("Monthly limit reached");
-  });
-});
-
-describe("scan pack offers", () => {
-  it("uses the live price and drops a pack that did not load", () => {
-    const offers = scanPackOffers([
-      { identifier: "deerage_scans_30", priceString: "$7.99" },
-      { identifier: "deerage_scans_10", priceString: "  " },
-      { identifier: "something_else", priceString: "$1.00" },
-    ]);
-    expect(offers.map((offer) => offer.id)).toEqual(["deerage_scans_30"]);
-    expect(offers[0]?.priceLabel).toBe("$7.99");
-    expect(offers[0]?.scans).toBe(30);
-  });
-
-  it("shows nothing when the store returns no packs", () => {
-    expect(scanPackOffers([])).toEqual([]);
   });
 });

@@ -84,7 +84,6 @@ export const ProcessingScreen = () => {
   const error = useDeerScoringStore((s) => s.error);
   const errorCode = useDeerScoringStore((s) => s.errorCode);
   const errorLimit = useDeerScoringStore((s) => s.errorLimit);
-  const errorCreditsBypass = useDeerScoringStore((s) => s.errorCreditsBypass);
   const errorTip = useDeerScoringStore((s) => s.errorTip);
   const capturedFrames = useDeerScoringStore((s) => s.capturedFrames);
   const analysisMode = useDeerScoringStore((s) => s.analysisMode);
@@ -183,7 +182,7 @@ export const ProcessingScreen = () => {
   );
 
   if (error && errorCode === "fair_use") {
-    return <FairUseLimitView message={error} limit={errorLimit} offerPacks={errorCreditsBypass} onHome={handleHome} />;
+    return <FairUseLimitView message={error} limit={errorLimit} onHome={handleHome} />;
   }
 
   if (error && errorCode === "no_deer") {
