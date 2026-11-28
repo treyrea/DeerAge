@@ -14,7 +14,9 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
-import { RegionHeadsUp } from "../components/HuntRegionSheet";
+import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
+import { useMomentPaywall } from "../hooks/useMomentPaywall";
+import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import { showPreShotRecord } from "../lib/lease-rules";
@@ -180,6 +182,17 @@ export const ResultsScreen = () => {
     outcome: pendingPaywall ? "paywall" : ageRead?.betterAngle || null,
   } : null;
   const followUp = useResultFollowUp(showResult && !pendingPaywall, reviewSubject);
+  const gross = currentResult?.score?.grossTypical;
+  const moment = showResult
+    ? paywallMoment({
+      imageUri: currentResult?.capturedFrames?.[0]?.imageUri,
+      ageLabel: formatAgeClass(currentResult?.explainableAge?.estimatedAge ?? currentResult?.age?.estimatedAge),
+      call: currentResult?.explainableAge?.fieldCall || currentResult?.shotReceipt?.summary.fieldCall || "",
+      score: typeof gross === "number" ? gross : gross?.average,
+      confidence: currentResult?.explainableAge?.overallConfidence,
+    })
+    : null;
+  useMomentPaywall(moment);
 
   if (!currentResult?.score || !currentResult.age) {
     return <RecoveryScreen onHome={() => navigation.navigate("HomeMain")} />;
@@ -407,6 +420,7 @@ export const ResultsScreen = () => {
             onKept={() => followUp.noteSavedOrShared("save")}
           />
           ) : null}
+          <RegionOptionalPrompt />
           <RegionHeadsUp />
           {leaseRules ? (
           <LeaseManagerButton

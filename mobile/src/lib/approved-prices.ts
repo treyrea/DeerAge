@@ -1,6 +1,9 @@
-/** Approved App Store prices. The live paywall still shows RevenueCat's price string. */
+/**
+ * E2E stand-in for the store price string. The live paywall never reads these.
+ * It shows RevenueCat's localized priceString.
+ */
 export const APPROVED_PRICES = {
-  season: "$39.99",
+  season: "$19.99",
   monthly: "$12.99",
   scans10: "$2.99",
   scans30: "$7.99",

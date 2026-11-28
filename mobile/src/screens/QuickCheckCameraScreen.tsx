@@ -25,8 +25,8 @@ import { tapSquare } from "../theme/tap";
 import { FramingGuide } from "../components/FramingGuide";
 import { CameraAccessPrompt } from "../components/CameraAccessPrompt";
 import { FirstScanNote } from "../components/FirstScanNote";
-import { HuntRegionSheet } from "../components/HuntRegionSheet";
-import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
+import { freeLimitParams } from "../lib/paywall-moment";
+import { useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { useSubjectFill } from "../hooks/useSubjectFill";
 import { useWindowBox } from "../hooks/useWindowBox";
@@ -58,7 +58,6 @@ export const QuickCheckCameraScreen = () => {
   const [fairUse, setFairUse] = useState<{ message: string; limit: "daily" | "monthly" | null; offerPacks: boolean } | null>(null);
 
   const propertyRules = useDeerScoringStore((s) => s.propertyRules);
-  const huntReady = useHunterProfile((s) => huntConfirmedToday(s));
   const markFirstScanTipSeen = useHunterProfile((s) => s.markFirstScanTipSeen);
   const showFirstScan = useHunterProfile((s) => !s.firstScanTipSeen);
   const scansUsed = useSubscriptionStore((s) => s.lifetimeAnalysesUsed);
@@ -97,7 +96,7 @@ export const QuickCheckCameraScreen = () => {
       return;
     }
     if (!useSubscriptionStore.getState().canStartAnalysis()) {
-      navigation.navigate("TierPaywall", { reason: "free_limit" });
+      navigation.navigate("TierPaywall", freeLimitParams());
       return;
     }
 
@@ -144,7 +143,7 @@ export const QuickCheckCameraScreen = () => {
       softPulse();
       Alert.alert(isAnalysisError(error) && error.code === "quota" ? "Free analyses used" : isAnalysisError(error) && error.code === "not_configured" ? "Can't reach DeerAge" : "Quick Check failed", message, isAnalysisError(error) && error.code === "quota" ? [
         { text: "Not now", style: "cancel" },
-        { text: "See plans", onPress: () => navigation.navigate("TierPaywall", { reason: "free_limit" }) },
+        { text: "See plans", onPress: () => navigation.navigate("TierPaywall", freeLimitParams()) },
       ] : undefined);
     }
   };
@@ -160,8 +159,6 @@ export const QuickCheckCameraScreen = () => {
       />
     );
   }
-
-  if (!huntReady) return <HuntRegionSheet />;
 
   if (!hasPermission) {
     return <CameraAccessPrompt onClose={() => navigation.goBack()} />;

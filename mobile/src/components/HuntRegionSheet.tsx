@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
+import { regionPromptCopy, shouldPromptForRegion } from "../lib/hunt-region";
 import { STATE_HUNT_CHOICES, TEXAS_HUNT_CHOICES, regionAt, regionHeadsUp, type Place } from "../lib/regions";
 import { activeHunt, homePlace, rememberedHunt, useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -27,9 +28,13 @@ async function detectGrantedRegion(): Promise<Place | null> {
   }
 }
 
-export const HuntRegionSheet = () => {
+export const HuntRegionSheet = ({ onClose }: { onClose?: () => void }) => {
   const insets = useSafeAreaInsets();
   const confirmHunt = useHunterProfile((s) => s.confirmHunt);
+  const choose = (place: Place) => {
+    confirmHunt(place);
+    onClose?.();
+  };
   const stateCode = useHunterProfile((s) => s.stateCode);
   const stateName = useHunterProfile((s) => s.stateName);
   const ecoregion = useHunterProfile((s) => s.ecoregion);
@@ -65,20 +70,27 @@ export const HuntRegionSheet = () => {
   if (changing) {
     return (
       <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top, paddingBottom: insets.bottom }}>
-        <View style={{ padding: 24 }}>
-          <Text style={{ color: "#F5F5DC", fontSize: 24, fontWeight: "800" }}>Where are you hunting?</Text>
-          <Text style={{ color: "#E5D4B8", marginTop: 6 }}>One tap. Remembered for today.</Text>
+        <View style={{ padding: 24, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={{ color: "#F5F5DC", fontSize: 24, fontWeight: "800" }}>Where are you hunting?</Text>
+            <Text style={{ color: "#E5D4B8", marginTop: 6 }}>Optional. Remembered for today.</Text>
+          </View>
+          {onClose ? (
+            <Pressable accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={{ minHeight: 44, justifyContent: "center" }}>
+              <Text style={{ color: "#D4AF37", fontWeight: "700" }}>Not now</Text>
+            </Pressable>
+          ) : null}
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }}>
           <Text style={{ color: "#D4AF37", fontWeight: "700", marginBottom: 8 }}>Texas</Text>
           {TEXAS_HUNT_CHOICES.map((place) => (
-            <Pressable key={place.label} onPress={() => confirmHunt(place)} style={{ paddingVertical: 10 }}>
+            <Pressable key={place.label} onPress={() => choose(place)} style={{ paddingVertical: 10 }}>
               <Text style={{ color: "#F5F5DC", fontSize: 18 }}>{place.label}</Text>
             </Pressable>
           ))}
           <Text style={{ color: "#D4AF37", fontWeight: "700", marginTop: 16, marginBottom: 8 }}>Other states</Text>
           {STATE_HUNT_CHOICES.map((place) => (
-            <Pressable key={place.stateCode} onPress={() => confirmHunt(place)} style={{ paddingVertical: 10 }}>
+            <Pressable key={place.stateCode} onPress={() => choose(place)} style={{ paddingVertical: 10 }}>
               <Text style={{ color: "#F5F5DC", fontSize: 18 }}>{place.label}</Text>
             </Pressable>
           ))}
@@ -95,8 +107,8 @@ export const HuntRegionSheet = () => {
     <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: 24, justifyContent: "center" }}>
       <Text style={{ color: "#D4AF37", fontWeight: "700" }}>HUNT REGION</Text>
       <Text style={{ color: "#F5F5DC", fontSize: 28, fontWeight: "800", marginTop: 10, lineHeight: 34 }}>{prompted}</Text>
-      <Text style={{ color: "#E5D4B8", marginTop: 10 }}>Remembered for today. Home stays what you set in onboarding.</Text>
-      <Pressable onPress={() => confirmHunt(suggestion)} style={{ marginTop: 22, backgroundColor: "#D4AF37", borderRadius: 12, paddingVertical: 14, alignItems: "center" }}>
+      <Text style={{ color: "#E5D4B8", marginTop: 10 }}>Optional. Home stays what you set in onboarding, and aging works without this.</Text>
+      <Pressable onPress={() => choose(suggestion)} style={{ marginTop: 22, backgroundColor: "#D4AF37", borderRadius: 12, paddingVertical: 14, alignItems: "center" }}>
         <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 18 }}>Yes</Text>
       </Pressable>
       <Pressable onPress={() => setChanging(true)} style={{ marginTop: 12, backgroundColor: "#3D4A2F", borderRadius: 12, paddingVertical: 14, alignItems: "center" }}>
@@ -107,6 +119,39 @@ export const HuntRegionSheet = () => {
           <Text style={{ color: "#C9B48F" }}>Use location to suggest a region</Text>
         </Pressable>
       ) : null}
+      {onClose ? (
+        <Pressable accessibilityLabel="Not now" onPress={onClose} style={{ marginTop: 16, alignItems: "center", minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: "#C9B48F" }}>Not now</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
+
+/** Dismissible prompt. It does not cover the camera. */
+export const RegionOptionalPrompt = () => {
+  const dismissed = useHunterProfile((s) => s.regionPromptDismissed);
+  const huntStateCode = useHunterProfile((s) => s.huntStateCode);
+  const dismiss = useHunterProfile((s) => s.dismissRegionPrompt);
+  const stateCode = useHunterProfile((s) => s.stateCode);
+  const stateName = useHunterProfile((s) => s.stateName);
+  const ecoregion = useHunterProfile((s) => s.ecoregion);
+  const [open, setOpen] = useState(false);
+  if (open) return <HuntRegionSheet onClose={() => setOpen(false)} />;
+  if (!shouldPromptForRegion({ regionPromptDismissed: dismissed, huntStateCode })) return null;
+  const copy = regionPromptCopy(homePlace({ stateCode, stateName, ecoregion }));
+  return (
+    <View style={{ backgroundColor: "#3D4A2F", borderRadius: 14, padding: 14, marginTop: 12 }}>
+      <Text style={{ color: "#D4AF37", fontWeight: "700" }}>{copy.title}</Text>
+      <Text style={{ color: "#E5D4B8", marginTop: 6, lineHeight: 20 }}>{copy.body}</Text>
+      <View style={{ flexDirection: "row", marginTop: 12 }}>
+        <Pressable onPress={() => setOpen(true)} style={{ minHeight: 44, justifyContent: "center", marginRight: 18 }}>
+          <Text style={{ color: "#F5F5DC", fontWeight: "700" }}>Set region</Text>
+        </Pressable>
+        <Pressable accessibilityLabel="Not now" onPress={() => dismiss()} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: "#C9B48F" }}>Not now</Text>
+        </Pressable>
+      </View>
     </View>
   );
 };

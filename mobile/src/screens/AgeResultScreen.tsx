@@ -21,7 +21,9 @@ import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
-import { RegionHeadsUp } from "../components/HuntRegionSheet";
+import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
+import { useMomentPaywall } from "../hooks/useMomentPaywall";
+import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
 import { activeHunt, huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { RealAgeRow } from "../components/RealAgeRow";
@@ -83,6 +85,15 @@ export const AgeResultScreen = () => {
     outcome: pendingPaywall ? "paywall" : explainable.betterAngle || null,
   } : null;
   const followUp = useResultFollowUp(Boolean(explainable) && !pendingPaywall, reviewSubject);
+  const moment = explainable
+    ? paywallMoment({
+      imageUri: currentResult?.capturedFrames?.[0]?.imageUri,
+      ageLabel: ageClassLabel,
+      call: explainable.fieldCall || "",
+      confidence: explainable.overallConfidence,
+    })
+    : null;
+  useMomentPaywall(moment);
 
   useEffect(() => {
     if (currentResult && !hasSaved) {
@@ -311,7 +322,7 @@ export const AgeResultScreen = () => {
           ) : null}
           {pendingPaywall ? (
             <Pressable
-              onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit" })}
+              onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", resultSummary: moment ?? undefined })}
               style={{ minHeight: 44, justifyContent: "center", marginTop: 14, marginLeft: recordsOn ? 16 : 0 }}
             >
               <Text style={{ color: BLIND.muted, fontSize: 15 }}>See plans</Text>
@@ -379,6 +390,7 @@ export const AgeResultScreen = () => {
                 }}
               />
             </View>
+            <RegionOptionalPrompt />
             <RegionHeadsUp />
           </View>
         ) : null}

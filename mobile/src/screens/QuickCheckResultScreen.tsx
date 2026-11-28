@@ -20,7 +20,9 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
-import { RegionHeadsUp } from "../components/HuntRegionSheet";
+import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
+import { useMomentPaywall } from "../hooks/useMomentPaywall";
+import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton } from "../components/LeaseManagerButton";
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import type { ShotDraft } from "../types/shot-record";
@@ -74,6 +76,15 @@ export const QuickCheckResultScreen = () => {
         : result.betterAngle || null,
   };
   const followUp = useResultFollowUp(!isInvalidImage && !pendingPaywall, reviewSubject);
+  const moment = !isInvalidImage
+    ? paywallMoment({
+      imageUri,
+      ageLabel: formatAgeClass(result.estimatedAgeClass),
+      call: result.fieldCall || (result.decision === "SHOOT" ? "SHOOTER" : "LET WALK"),
+      confidence: result.confidence,
+    })
+    : null;
+  useMomentPaywall(moment);
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
@@ -297,7 +308,7 @@ export const QuickCheckResultScreen = () => {
               <Text style={{ color: "#F5F5DC", fontSize: 15, fontWeight: "700" }}>Share</Text>
             </Pressable>
             {pendingPaywall ? (
-              <Pressable onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit" })} style={{ minHeight: 44, justifyContent: "center" }}>
+              <Pressable onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", resultSummary: moment ?? undefined })} style={{ minHeight: 44, justifyContent: "center" }}>
                 <Text style={{ color: SECONDARY, fontSize: 15 }}>See plans</Text>
               </Pressable>
             ) : null}
@@ -340,6 +351,7 @@ export const QuickCheckResultScreen = () => {
               leaseMinimum,
             }}
           />
+          <RegionOptionalPrompt />
           <RegionHeadsUp />
           {leaseRules ? (
             <LeaseManagerButton

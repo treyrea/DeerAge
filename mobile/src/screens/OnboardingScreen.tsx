@@ -138,7 +138,7 @@ export const OnboardingScreen = () => {
         </Text>
         <Text style={{ color: "#E5D4B8", marginTop: 6 }}>
           {step === 0
-            ? "This is where you live. You'll confirm where you're hunting when you scan."
+            ? "This is where you live. The camera opens next. A hunt region is optional."
             : step === 1
               ? "This sets the shoot or let-walk line. You can change it later in Settings."
               : "Next is a live buck, side view, whole body in the frame. A mount or a doe will not get an age. No account."}

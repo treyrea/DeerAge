@@ -11,7 +11,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { CustomerInfo } from "react-native-purchases";
 import { getCustomerInfo, restorePurchases } from "../lib/revenuecatClient";
 import { canStartScan } from "../lib/access";
-import { ACCESS_ENTITLEMENT_IDS, FREE_LIFETIME_ANALYSES, planLabelFor, type PlanLabel } from "../lib/products";
+import { resolveCustomerAccess } from "../lib/season-access";
+import { FREE_LIFETIME_ANALYSES, planLabelFor, type PaywallResultSummary, type PlanLabel } from "../lib/products";
 
 interface SubscriptionState {
   entitled: boolean;
@@ -24,6 +25,7 @@ interface SubscriptionState {
   localUserId: string | null;
   lapsed: boolean;
   winBackSeen: boolean;
+  lastMoment: PaywallResultSummary | null;
   applyCustomerInfo: (info: CustomerInfo) => boolean;
   refreshEntitlement: () => Promise<boolean>;
   restore: () => Promise<{ ok: boolean; entitled: boolean }>;
@@ -33,6 +35,7 @@ interface SubscriptionState {
   markPendingPaywall: () => void;
   clearPendingPaywall: () => void;
   markWinBackSeen: () => void;
+  rememberMoment: (summary: PaywallResultSummary) => void;
   ensureLocalUserId: () => string;
 }
 
@@ -44,25 +47,6 @@ function lapsedFrom(info: CustomerInfo): boolean {
     const expires = entitlement.expirationDate ? Date.parse(entitlement.expirationDate) : NaN;
     return Number.isFinite(expires) && expires < Date.now();
   });
-}
-
-function productIdFrom(info: CustomerInfo, entitlementIds: string[]): string | null {
-  for (const id of entitlementIds) {
-    const product = info.entitlements.active[id]?.productIdentifier;
-    if (product) return product;
-  }
-  return null;
-}
-
-function productIdsFrom(info: CustomerInfo): string[] {
-  const ids = new Set<string>();
-  for (const entitlement of Object.values(info.entitlements.active ?? {})) {
-    if (entitlement?.productIdentifier) ids.add(entitlement.productIdentifier);
-  }
-  for (const id of info.activeSubscriptions ?? []) {
-    if (id) ids.add(id);
-  }
-  return [...ids];
 }
 
 export const useSubscriptionStore = create<SubscriptionState>()(
@@ -78,20 +62,19 @@ export const useSubscriptionStore = create<SubscriptionState>()(
       localUserId: null,
       lapsed: false,
       winBackSeen: false,
+      lastMoment: null,
 
       applyCustomerInfo: (info) => {
-        const active = info.entitlements.active ?? {};
-        const activeEntitlementIds = ACCESS_ENTITLEMENT_IDS.filter((id) => Boolean(active[id]));
-        const entitled = activeEntitlementIds.length > 0;
+        const resolved = resolveCustomerAccess(info, Date.now());
         set({
-          entitled,
-          activeEntitlementIds: [...activeEntitlementIds],
-          activeProductIds: productIdsFrom(info),
-          planLabel: planLabelFor(activeEntitlementIds, productIdFrom(info, [...activeEntitlementIds])),
-          pendingPaywall: entitled ? false : get().pendingPaywall,
+          entitled: resolved.entitled,
+          activeEntitlementIds: [...resolved.entitlementIds],
+          activeProductIds: resolved.productIds,
+          planLabel: planLabelFor(resolved.entitlementIds, resolved.planProductId),
+          pendingPaywall: resolved.entitled ? false : get().pendingPaywall,
           lapsed: lapsedFrom(info),
         });
-        return entitled;
+        return resolved.entitled;
       },
 
       refreshEntitlement: async () => {
@@ -140,6 +123,17 @@ export const useSubscriptionStore = create<SubscriptionState>()(
       markPendingPaywall: () => set({ pendingPaywall: true }),
       clearPendingPaywall: () => set({ pendingPaywall: false }),
       markWinBackSeen: () => set({ winBackSeen: true }),
+      rememberMoment: (summary) => {
+        const current = get().lastMoment;
+        if (
+          current
+          && current.imageUri === summary.imageUri
+          && current.headline === summary.headline
+          && current.call === summary.call
+          && current.confidence === summary.confidence
+        ) return;
+        set({ lastMoment: summary });
+      },
 
       ensureLocalUserId: () => {
         const existing = get().localUserId;
@@ -162,6 +156,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         localUserId: state.localUserId,
         lapsed: state.lapsed,
         winBackSeen: state.winBackSeen,
+        lastMoment: state.lastMoment,
       }),
     },
   ),

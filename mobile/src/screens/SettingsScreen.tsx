@@ -14,7 +14,9 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { allowanceLine } from "../lib/products";
 import { refreshScanCredits, restoreScanPacks } from "../api/scan-credits";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
-import { useHunterProfile } from "../state/hunterProfile";
+import { homePlace, useHunterProfile } from "../state/hunterProfile";
+import { HuntRegionSheet } from "../components/HuntRegionSheet";
+import { regionPromptCopy } from "../lib/hunt-region";
 import { CommunitySettings } from "../components/CommunitySettings";
 import { HelpImproveSettings } from "../components/HelpImproveSettings";
 import { loadMessages } from "../api/call-report";
@@ -46,6 +48,7 @@ export const SettingsScreen = () => {
   const [managerPhone, setManagerPhone] = useState(profile.leaseManagerPhone);
   const [unreadReplies, setUnreadReplies] = useState(0);
   const [replyCount, setReplyCount] = useState(0);
+  const [regionOpen, setRegionOpen] = useState(false);
 
   useFocusEffect(useCallback(() => {
     void refreshScanCredits();
@@ -64,6 +67,10 @@ export const SettingsScreen = () => {
     }
   };
 
+  if (regionOpen) return <HuntRegionSheet onClose={() => setRegionOpen(false)} />;
+
+  const home = homePlace(profile);
+  const regionCopy = regionPromptCopy(home);
   const presetAges = [
     { label: "1.5 years", value: 1.5 },
     { label: "2.5 years", value: 2.5 },
@@ -148,8 +155,18 @@ export const SettingsScreen = () => {
               {profile.completed ? `Home: ${profile.stateName}${profile.ecoregion ? ` · ${profile.ecoregion}` : ""}` : "Home region not set"}
             </Text>
             <Text className="text-sm mb-4" style={{ color: "#E5D4B8" }}>
-              {profile.huntDay ? `Last hunt region: ${profile.huntLabel || profile.huntStateName}` : "Hunt region is confirmed on the first scan of the day."}
+              {profile.huntStateCode
+                ? `Hunt region: ${profile.huntLabel || profile.huntStateName}`
+                : regionCopy.body}
             </Text>
+
+            <Pressable
+              onPress={() => setRegionOpen(true)}
+              className="rounded-xl py-3 items-center mb-3"
+              style={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+            >
+              <Text className="text-sm font-semibold" style={{ color: "#F5F5DC" }}>Set hunt region</Text>
+            </Pressable>
 
             <Pressable
               onPress={() => navigation.navigate("Home", { screen: "Onboarding", params: { edit: true } })}

@@ -36,6 +36,8 @@ export interface HunterProfileState {
   dismissedUpdateVersion: string | null;
   /** He has seen the first-scan note, or he has already taken a photo. */
   firstScanTipSeen: boolean;
+  /** The optional hunt-region prompt was dismissed. The camera does not wait on it. */
+  regionPromptDismissed: boolean;
   complete: (profile: {
     stateCode: string;
     stateName: string;
@@ -51,6 +53,7 @@ export interface HunterProfileState {
   noteWrongReport: () => void;
   dismissUpdate: (version: string) => void;
   markFirstScanTipSeen: () => void;
+  dismissRegionPrompt: () => void;
   confirmHunt: (place: Place) => void;
   setLeaseManager: (name: string, phone: string) => void;
   setLeaseRules: (enabled: boolean) => void;
@@ -146,6 +149,7 @@ export const useHunterProfile = create<HunterProfileState>()(
       wrongReportAt: null,
       dismissedUpdateVersion: null,
       firstScanTipSeen: false,
+      regionPromptDismissed: false,
       complete: (profile) => {
         set({
           completed: true,
@@ -169,6 +173,7 @@ export const useHunterProfile = create<HunterProfileState>()(
       noteWrongReport: () => set({ wrongReportAt: Date.now() }),
       dismissUpdate: (version) => set({ dismissedUpdateVersion: version }),
       markFirstScanTipSeen: () => set({ firstScanTipSeen: true }),
+      dismissRegionPrompt: () => set({ regionPromptDismissed: true }),
       confirmHunt: (place) => set({
         huntStateCode: place.stateCode,
         huntStateName: place.stateName,
@@ -211,6 +216,7 @@ export const useHunterProfile = create<HunterProfileState>()(
         wrongReportAt: state.wrongReportAt,
         dismissedUpdateVersion: state.dismissedUpdateVersion,
         firstScanTipSeen: state.firstScanTipSeen,
+        regionPromptDismissed: state.regionPromptDismissed,
       }),
       onRehydrateStorage: () => () => {
         useHunterProfile.setState({ hydrated: true });
