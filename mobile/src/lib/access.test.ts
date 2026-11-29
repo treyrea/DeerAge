@@ -17,8 +17,9 @@ describe("credits and access", () => {
     expect(canStartScan({ entitled: true, scanCredits: 0, lifetimeAnalysesUsed: 3 })).toBe(true);
   });
 
-  it("spends a credit before the free scans are gone", () => {
+  it("lets a hunter with an existing pack balance scan after free analyses are used", () => {
     expect(canStartScan({ entitled: false, scanCredits: 2, lifetimeAnalysesUsed: 3 })).toBe(true);
+    expect(canStartScan({ entitled: false, scanCredits: 1, lifetimeAnalysesUsed: 3 })).toBe(true);
   });
 
   it("blocks a hunter with no credit and no free scans", () => {
@@ -29,6 +30,8 @@ describe("credits and access", () => {
     expect(isLegacyProduct("scout_monthly")).toBe(true);
     expect(isLegacyProduct("deerage_season")).toBe(false);
     expect(planLabelFor(["deerage_pro"], "season_annual")).toBe("Season Pass");
+    expect(planLabelFor(["deerage_pro"], "deerage_season_2026")).toBe("Season Pass");
+    expect(planLabelFor(["deerage_pro"], "deerage_monthly")).toBe("Monthly");
     expect(planLabelFor(["scout"], "scout_monthly")).toBe("Scout");
     expect(allowanceLine(2, 10)).toBe("2 of 3 free analyses left · 10 scans left");
   });

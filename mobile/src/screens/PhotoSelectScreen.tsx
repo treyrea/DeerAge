@@ -12,8 +12,6 @@ import * as ImagePicker from "expo-image-picker";
 import { softPulse } from "../lib/haptics";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { DeerAnalysisFrame } from "../types/deer-scoring";
-import { HuntRegionSheet } from "../components/HuntRegionSheet";
-import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { e2eEnabled } from "../e2e/flags";
 import { seededPhotoUri } from "../e2e/seed-photo";
 
@@ -32,7 +30,6 @@ export const PhotoSelectScreen = () => {
   const addFrame = useDeerScoringStore((s) => s.addFrame);
   const stopCapture = useDeerScoringStore((s) => s.stopCapture);
   const processFrames = useDeerScoringStore((s) => s.processFrames);
-  const huntReady = useHunterProfile((s) => huntConfirmedToday(s));
 
 
   const handlePickImage = async () => {
@@ -104,8 +101,6 @@ export const PhotoSelectScreen = () => {
       softPulse();
     }
   };
-
-  if (!huntReady) return <HuntRegionSheet />;
 
   return (
     <View className="flex-1 bg-neutral-900" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>

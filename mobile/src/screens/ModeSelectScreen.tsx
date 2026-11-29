@@ -18,8 +18,8 @@ import { allowanceLine } from "../lib/products";
 import { refreshScanCredits } from "../api/scan-credits";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
 import { DeerMark } from "../components/DeerMark";
-import { HuntRegionSheet, RegionHeadsUp } from "../components/HuntRegionSheet";
-import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
+import { RegionHeadsUp } from "../components/HuntRegionSheet";
+import { freeLimitParams } from "../lib/paywall-moment";
 
 // Custom rack ruler icon for Score My Rack
 const RackRulerIcon = require("../../assets/image-1765760310.png");
@@ -40,7 +40,6 @@ export const ModeSelectScreen = () => {
     : "Measure rack and calculate Boone & Crockett score";
 
   const leaseMinimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
-  const huntReady = useHunterProfile((s) => huntConfirmedToday(s));
   const entitled = useSubscriptionStore((s) => s.entitled);
   const canProceed = useSubscriptionStore((s) => s.canStartAnalysis());
   const remaining = useSubscriptionStore((s) => s.remainingFree());
@@ -54,7 +53,7 @@ export const ModeSelectScreen = () => {
   const handleProceed = (destination: "Camera" | "PhotoSelect") => {
     softPulse();
     if (!canProceed) {
-      navigation.navigate("TierPaywall", { reason: "free_limit" });
+      navigation.navigate("TierPaywall", freeLimitParams());
       return;
     }
     navigation.navigate(destination);
@@ -77,8 +76,6 @@ export const ModeSelectScreen = () => {
   };
 
   const statusDisplay = getStatusDisplay();
-
-  if (!huntReady) return <HuntRegionSheet />;
 
   return (
     <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top, paddingBottom: insets.bottom }}>
@@ -168,7 +165,7 @@ export const ModeSelectScreen = () => {
             <Pressable
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                navigation.navigate("TierPaywall", { reason: "free_limit" });
+                navigation.navigate("TierPaywall", freeLimitParams());
               }}
               className="px-3 py-2 rounded-lg"
               style={{ backgroundColor: "#D4AF37" }}

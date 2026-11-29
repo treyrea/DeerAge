@@ -1,5 +1,6 @@
 import { ACCESS_ENTITLEMENTS, FREE_LIFETIME_ANALYSES } from "./config.js";
 import { revenueCatGrantSecret, revenueCatSecret } from "./revenuecat-secret.js";
+import { SEASON_PASS_PRODUCT_ID, purchaseMs, seasonPassAccess, type SeasonPurchase } from "./season-pass.js";
 
 const RC_BASE = "https://api.revenuecat.com/v1/subscribers";
 const ATTRIBUTE = "deerage_free_uses";
@@ -13,10 +14,18 @@ export interface AccessSnapshot {
 
 interface RcEntitlement {
   expires_date: string | null;
+  product_identifier?: string;
+  purchase_date?: string;
+}
+
+interface RcNonSubscription {
+  purchase_date?: string;
+  refunded_at?: string | null;
 }
 
 interface RcSubscriber {
   entitlements?: Record<string, RcEntitlement>;
+  non_subscriptions?: Record<string, RcNonSubscription[]>;
   subscriber_attributes?: Record<string, { value?: string }>;
 }
 
@@ -74,11 +83,62 @@ export async function activePayingCount(): Promise<number | null> {
   }
 }
 
-function isActive(entitlement: RcEntitlement | undefined): boolean {
+function isActive(entitlement: RcEntitlement | undefined, now: number): boolean {
   if (!entitlement) return false;
+  // A non-renewing Season Pass with no duration comes back with a null expiry,
+  // which would otherwise be lifetime. The hard end is applied separately.
+  if (entitlement.product_identifier === SEASON_PASS_PRODUCT_ID) return false;
   if (!entitlement.expires_date) return true;
   const expires = Date.parse(entitlement.expires_date);
-  return Number.isFinite(expires) && expires > Date.now();
+  return Number.isFinite(expires) && expires > now;
+}
+
+function seasonPurchases(subscriber: RcSubscriber): SeasonPurchase[] {
+  const purchases: SeasonPurchase[] = [];
+  const rows = subscriber.non_subscriptions?.[SEASON_PASS_PRODUCT_ID];
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (!row || row.refunded_at) continue;
+      const bought = purchaseMs(row.purchase_date);
+      if (bought == null) continue;
+      purchases.push({ productId: SEASON_PASS_PRODUCT_ID, purchasedAtMs: bought });
+    }
+  }
+  for (const entitlement of Object.values(subscriber.entitlements ?? {})) {
+    if (!entitlement || entitlement.product_identifier !== SEASON_PASS_PRODUCT_ID) continue;
+    const bought = purchaseMs(entitlement.purchase_date);
+    if (bought == null) continue;
+    purchases.push({ productId: SEASON_PASS_PRODUCT_ID, purchasedAtMs: bought });
+  }
+  return purchases;
+}
+
+/**
+ * Same snapshot readAccess builds from RevenueCat. Season Pass uses the
+ * purchase date and the Jan 31, 2027 cutoff. An entitled hunter gets the
+ * same fair-use path as Monthly (freeUsesRemaining null).
+ */
+export function accessFromSubscriber(subscriber: RcSubscriber, now = Date.now()): AccessSnapshot {
+  const season = seasonPassAccess({ nowMs: now, purchases: seasonPurchases(subscriber) });
+  const entitlementIds = ACCESS_ENTITLEMENTS.filter((id) => {
+    const entitlement = subscriber.entitlements?.[id];
+    if (entitlement?.product_identifier === SEASON_PASS_PRODUCT_ID) return season.active;
+    return isActive(entitlement, now);
+  });
+  if (season.active && !entitlementIds.includes("deerage_pro")) {
+    entitlementIds.unshift("deerage_pro");
+  }
+  const raw = subscriber.subscriber_attributes?.[ATTRIBUTE]?.value ?? "0";
+  const freeUsesUsed = Math.max(0, Number.parseInt(raw, 10) || 0);
+  if (entitlementIds.length > 0) {
+    return { entitled: true, freeUsesUsed, freeUsesRemaining: null, entitlementIds: [...entitlementIds] };
+  }
+  return {
+    entitled: false,
+    freeUsesUsed,
+    freeUsesRemaining: Math.max(0, FREE_LIFETIME_ANALYSES - freeUsesUsed),
+    entitlementIds: [],
+  };
 }
 
 async function rc(path: string, init?: RequestInit): Promise<Response> {
@@ -112,19 +172,7 @@ export async function readAccess(appUserId: string): Promise<AccessSnapshot> {
     throw new Error(`revenuecat_${response.status}`);
   }
   const payload = (await response.json()) as { subscriber?: RcSubscriber };
-  const subscriber = payload.subscriber ?? {};
-  const entitlementIds = ACCESS_ENTITLEMENTS.filter((id) => isActive(subscriber.entitlements?.[id]));
-  const raw = subscriber.subscriber_attributes?.[ATTRIBUTE]?.value ?? "0";
-  const freeUsesUsed = Math.max(0, Number.parseInt(raw, 10) || 0);
-  if (entitlementIds.length > 0) {
-    return { entitled: true, freeUsesUsed, freeUsesRemaining: null, entitlementIds: [...entitlementIds] };
-  }
-  return {
-    entitled: false,
-    freeUsesUsed,
-    freeUsesRemaining: Math.max(0, FREE_LIFETIME_ANALYSES - freeUsesUsed),
-    entitlementIds: [],
-  };
+  return accessFromSubscriber(payload.subscriber ?? {});
 }
 
 export async function writeFreeUses(appUserId: string, used: number): Promise<void> {

@@ -9,8 +9,9 @@ import { useScanProgress } from "../state/scanProgress";
 import { POLL_DEADLINE_MS, statusPollContinues, statusPollDelayMs } from "./poll-schedule";
 import { resolveApiBaseUrl } from "./endpoint";
 import { ciApiBaseUrl } from "../e2e/ci-endpoint";
-import { activeHunt, homePlace, useHunterProfile } from "../state/hunterProfile";
+import { useHunterProfile } from "../state/hunterProfile";
 import { useSubscriptionStore } from "../state/subscriptionStore";
+import { scanAnalysisContext } from "../lib/hunt-region";
 import { getRevenueCatAppUserId } from "../lib/revenuecatClient";
 import type { ShotReceipt } from "../types/shot-record";
 
@@ -233,8 +234,7 @@ export async function analyzeImages(input: {
     .map((index) => input.angles?.[index])
     .filter((label): label is string => typeof label === "string" && label.trim().length > 0);
   const profile = useHunterProfile.getState();
-  const hunt = activeHunt(profile);
-  const home = homePlace(profile);
+  const place = scanAnalysisContext(profile);
   const appUserId = await currentAppUserId();
 
   const controller = new AbortController();
@@ -256,10 +256,10 @@ export async function analyzeImages(input: {
         // "Help improve DeerAge" in Settings. Off (the default) shares nothing.
         contribute: profile.helpImprove === true,
         context: {
-          state: hunt.stateCode,
-          ecoregion: hunt.ecoregion,
-          homeState: home.stateCode,
-          homeEcoregion: home.ecoregion,
+          state: place.state,
+          ecoregion: place.ecoregion,
+          homeState: place.homeState,
+          homeEcoregion: place.homeEcoregion,
           landType: profile.landType,
           fenceType: profile.landType === "high_fence" ? "high" : profile.landType,
           goal: profile.goal,

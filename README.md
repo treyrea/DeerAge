@@ -65,10 +65,10 @@ The paywall reads prices from the RevenueCat offering named in config (`default`
 
 Approved App Store prices to create and attach in RevenueCat. The app does not create these products:
 
-- `deerage_season` — Season Pass, non-renewing, $39.99, no trial, entitlement `deerage_pro`.
+- `deerage_season_2026` — Season Pass, non-renewing subscription, $19.99, no trial, entitlement `deerage_pro`, access through Jan 31, 2027 end of day Central (`2027-01-31T23:59:59-06:00`). RevenueCat may not set an expiry; the app and server enforce that end.
 - `deerage_monthly` — Monthly, $12.99, entitlement `deerage_pro`.
-- `deerage_scans_10` — 10 scans, $2.99.
-- `deerage_scans_30` — 30 scans, $7.99.
+- `deerage_scans_10` — 10 scans, $2.99. Not offered for purchase. A balance already on the account is still spent.
+- `deerage_scans_30` — 30 scans, $7.99. Not offered for purchase. A balance already on the account is still spent.
 - A win-back or promotional offer on the Season Pass, identifier set later in `WIN_BACK_OFFER_ID`. The app will not show a discount until that offer exists on the product.
 
 Existing subscribers keep access through `scout`, `hunter`, `trophy`, `outfitter`, or `pro`. Those products (`scout_monthly`, `hunter_monthly`, `trophy_monthly`, `outfitter_monthly` in the `tiers` offering) show under More plans only when the offering still contains them.
@@ -84,7 +84,7 @@ Free hunters get 3 lifetime analyses, shared by Quick Check, Age, and Score. The
 
 Set `ADMIN_TOKEN` before anyone posts an update. `server/README.md` has the curl examples and `npm run admin`.
 
-The home card **What's new / Vote on what's next** appears when an announcement is published or a poll is open. Hunters on `scout_monthly`, `hunter_monthly`, `trophy_monthly`, or `outfitter_monthly` also see a one-time card, **Your plan still works**, which introduces Season Pass (`deerage_season`, offering `default`). Their current plan is unchanged.
+The home card **What's new / Vote on what's next** appears when an announcement is published or a poll is open. Hunters on `scout_monthly`, `hunter_monthly`, `trophy_monthly`, or `outfitter_monthly` also see a one-time card, **Your plan still works**, which introduces Season Pass (`deerage_season_2026`, offering `default`). Their current plan is unchanged.
 
 Never commit a filled-in `.env`. The repo stays public.
 

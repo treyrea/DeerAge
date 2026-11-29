@@ -6,6 +6,7 @@
 import { fairUsePerDay, fairUsePerMonth } from "./limits.js";
 import { allowBucket, ensureRedis, readJson, redisSet } from "./kv.js";
 import { FREE_LIFETIME_ANALYSES } from "./config.js";
+import { SEASON_PASS_PRODUCT_ID, canonicalSeasonProductId } from "./season-pass.js";
 import {
   CROSSCHECK_PROMPT_MAX,
   defaultAgingConfig,
@@ -109,7 +110,7 @@ function productId(name: string, fallback: string): string {
 export function defaultProducts(): RemoteConfig["products"] {
   return {
     offeringId: productId("PAYWALL_OFFERING_ID", "default"),
-    seasonPassId: productId("SEASON_PASS_PRODUCT_ID", "deerage_season"),
+    seasonPassId: canonicalSeasonProductId(productId("SEASON_PASS_PRODUCT_ID", SEASON_PASS_PRODUCT_ID)),
     monthlyId: productId("MONTHLY_PRODUCT_ID", "deerage_monthly"),
     winBackOfferId: productId("WIN_BACK_OFFER_ID", ""),
   };
@@ -195,7 +196,9 @@ function mergeConfig(stored: unknown): RemoteConfig {
   const incomingProducts = row.products && typeof row.products === "object" ? row.products as Record<string, unknown> : {};
   for (const name of ["offeringId", "seasonPassId", "monthlyId", "winBackOfferId"] as const) {
     const value = incomingProducts[name];
-    if (typeof value === "string" && (value === "" || /^[A-Za-z0-9._-]{1,80}$/.test(value))) products[name] = value;
+    if (typeof value === "string" && (value === "" || /^[A-Za-z0-9._-]{1,80}$/.test(value))) {
+      products[name] = name === "seasonPassId" ? canonicalSeasonProductId(value) : value;
+    }
   }
   return {
     minSupportedVersion: versionOr(row.minSupportedVersion, base.minSupportedVersion),
@@ -349,7 +352,9 @@ export async function handleAdminConfigRequest(req: Incoming): Promise<Outgoing>
       for (const name of ["offeringId", "seasonPassId", "monthlyId", "winBackOfferId"] as const) {
         if (typeof incoming[name] !== "string") continue;
         const value = incoming[name] as string;
-        if (value === "" || /^[A-Za-z0-9._-]{1,80}$/.test(value)) current.products[name] = value;
+        if (value === "" || /^[A-Za-z0-9._-]{1,80}$/.test(value)) {
+          current.products[name] = name === "seasonPassId" ? canonicalSeasonProductId(value) : value;
+        }
       }
     }
     if (Array.isArray(body.homeTips)) {
