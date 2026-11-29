@@ -22,6 +22,8 @@ import { freeLimitParams } from "../lib/paywall-moment";
 import { FairUseLimitView } from "../components/FairUseLimit";
 import { ScanProgressView } from "../components/ScanProgressView";
 import { useScanProgress } from "../state/scanProgress";
+import { useSubscriptionStore } from "../state/subscriptionStore";
+import { shouldShowTrackingPrompt, useTrackingPrompt } from "../hooks/useTrackingPrompt";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -93,6 +95,10 @@ export const ProcessingScreen = () => {
   const verdictLook = useRemoteConfig((s) => s.copy.verdictLook);
   const noDeerTitle = useRemoteConfig((s) => s.copy.noDeerTitle);
   const noDeerTip = useRemoteConfig((s) => s.copy.noDeerTip);
+  const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
+  // A finished error (no deer, a TV, a rejection) is a result screen. Do not
+  // wait for a successful age or a paywall summary, and do not ask while still processing.
+  useTrackingPrompt(shouldShowTrackingPrompt(Boolean(error), pendingPaywall));
 
   // Get the image URI for error display
   const imageUri = capturedFrames[0]?.imageUri;
