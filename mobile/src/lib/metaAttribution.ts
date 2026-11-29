@@ -120,25 +120,61 @@ export async function linkMetaAttribution(): Promise<void> {
   }
 }
 
+export type TrackingAskOutcome =
+  /** The hunter answered Apple's prompt, or had already answered. Stop asking. */
+  | "done"
+  /** iOS returned without showing the prompt (status still undetermined). Try again. */
+  | "not_shown"
+  /** Reading or asking failed. Try again. */
+  | "error"
+  /** Not iOS, or already asked in this session. Nothing to do. */
+  | "skipped";
+
+/** The status line Settings shows for ad measurement. */
+export type AdMeasurementState = AttConsentStatus | "unavailable";
+
+/** Reads Apple's tracking status without asking. Never throws. */
+export async function readAdMeasurementState(): Promise<AdMeasurementState> {
+  if (Platform.OS !== "ios") return "unavailable";
+  try {
+    const { status } = await getTrackingPermissionsAsync();
+    return toConsentStatus(status);
+  } catch (error) {
+    console.log(`${LOG_PREFIX} tracking status failed:`, error);
+    return "unavailable";
+  }
+}
+
 /**
  * Shows Apple's tracking prompt once the first scan result is on screen.
- * Asks only while the status is undetermined, never while the app is in the
- * background, and at most once per session. Declining leaves Meta off.
+ * Asks only while the status is undetermined and at most once per session
+ * once Apple has actually answered. If iOS returns without showing the
+ * prompt the status stays undetermined and the caller may try again.
+ * There is deliberately no AppState gate: iOS decides whether it can show
+ * the prompt, and a stale JavaScript AppState value must never block it.
  */
 export async function requestTrackingAfterResult(
-  appIsActive: () => boolean = () => true,
-): Promise<void> {
-  if (Platform.OS !== "ios" || promptedThisSession) return;
+  options: { force?: boolean } = {},
+): Promise<TrackingAskOutcome> {
+  if (Platform.OS !== "ios" || (promptedThisSession && !options.force)) return "skipped";
   try {
     const current = await getTrackingPermissionsAsync();
-    if (current.status !== PermissionStatus.UNDETERMINED || !current.canAskAgain) return;
-    if (!appIsActive()) return;
-    promptedThisSession = true;
+    if (current.status !== PermissionStatus.UNDETERMINED || !current.canAskAgain) {
+      promptedThisSession = true;
+      return "done";
+    }
     const answer = await requestTrackingPermissionsAsync();
+    if (answer.status === PermissionStatus.UNDETERMINED) {
+      console.log(`${LOG_PREFIX} tracking prompt was not shown; status is still undetermined`);
+      return "not_shown";
+    }
+    promptedThisSession = true;
     const consent = toConsentStatus(answer.status);
     await reportConsent(consent);
     if (consent === "authorized") await enableMetaTracking();
+    return "done";
   } catch (error) {
     console.log(`${LOG_PREFIX} tracking prompt failed:`, error);
+    return "error";
   }
 }

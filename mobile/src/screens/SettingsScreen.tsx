@@ -19,6 +19,8 @@ import { HuntRegionSheet } from "../components/HuntRegionSheet";
 import { regionPromptCopy } from "../lib/hunt-region";
 import { CommunitySettings } from "../components/CommunitySettings";
 import { HelpImproveSettings } from "../components/HelpImproveSettings";
+import { AdMeasurementSettings } from "../components/AdMeasurementSettings";
+import * as Application from "expo-application";
 import { loadMessages } from "../api/call-report";
 import * as Haptics from "expo-haptics";
 import { softPulse } from "../lib/haptics";
@@ -436,6 +438,8 @@ export const SettingsScreen = () => {
 
           <HelpImproveSettings />
 
+          <AdMeasurementSettings />
+
           {/* Send Feedback */}
           <Pressable
             onPress={() => {
@@ -454,7 +458,7 @@ export const SettingsScreen = () => {
 
           {/* Footer */}
           <Text className="text-center text-xs mb-6" style={{ color: "#C9B48F" }}>
-            DeerAge v{Constants.expoConfig?.version ?? "1.0.9"}
+            DeerAge v{Constants.expoConfig?.version ?? "1.0.9"}{Application.nativeBuildVersion ? ` (${Application.nativeBuildVersion})` : ""}
           </Text>
         </View>
       </ScrollView>
