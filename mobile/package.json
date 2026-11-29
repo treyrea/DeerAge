@@ -1,6 +1,6 @@
 {
   "name": "template-app-53",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -123,6 +123,7 @@
     "react-native-collapsible-tab-view": "^8.0.1",
     "react-native-edge-to-edge": "^1.7.0",
     "react-native-enriched": "^0.1.4",
+    "react-native-fbsdk-next": "13.4.3",
     "react-native-gesture-handler": "2.28.0",
     "react-native-get-random-values": "1.11.0",
     "react-native-image-colors": "^2.5.0",

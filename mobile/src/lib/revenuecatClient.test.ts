@@ -1,5 +1,11 @@
 import { Platform } from "react-native";
 
+const mockLinkMetaAttribution = jest.fn(() => Promise.resolve());
+
+jest.mock("./metaAttribution", () => ({
+  linkMetaAttribution: () => mockLinkMetaAttribution(),
+}));
+
 const mockPurchases = {
   setLogHandler: jest.fn(),
   configure: jest.fn(),
@@ -21,6 +27,7 @@ jest.mock("react-native-purchases", () => ({
 function boot(
   os: "ios" | "android" | "web",
   enableAdServices: () => Promise<void> = () => Promise.resolve(),
+  linkMeta: () => Promise<void> = () => Promise.resolve(),
 ): void {
   jest.resetModules();
   jest.doMock("react-native", () => {
@@ -32,6 +39,8 @@ function boot(
   mockPurchases.configure.mockClear();
   mockPurchases.enableAdServicesAttributionTokenCollection.mockClear();
   mockPurchases.enableAdServicesAttributionTokenCollection.mockImplementation(enableAdServices);
+  mockLinkMetaAttribution.mockClear();
+  mockLinkMetaAttribution.mockImplementation(linkMeta);
   if (os === "android") {
     process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_KEY = "goog_test";
     delete process.env.EXPO_PUBLIC_REVENUECAT_APPLE_KEY;
@@ -67,12 +76,14 @@ describe("Apple Search Ads attribution", () => {
     expect(mockPurchases.configure.mock.invocationCallOrder[0]).toBeLessThan(
       mockPurchases.enableAdServicesAttributionTokenCollection.mock.invocationCallOrder[0],
     );
+    expect(mockLinkMetaAttribution).toHaveBeenCalledTimes(1);
   });
 
   it("does not collect the AdServices token on Android", () => {
     boot("android");
     expect(mockPurchases.configure).toHaveBeenCalledTimes(1);
     expect(mockPurchases.enableAdServicesAttributionTokenCollection).not.toHaveBeenCalled();
+    expect(mockLinkMetaAttribution).toHaveBeenCalledTimes(1);
   });
 
   it("does not throw when token collection rejects or throws", async () => {
