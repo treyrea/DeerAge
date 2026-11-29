@@ -41,7 +41,7 @@ describe("Meta config plugin", () => {
     expect(pluginProps(config)).toBeUndefined();
   });
 
-  it("reads the App ID and client token from the environment and does not add an ATT prompt", () => {
+  it("reads the App ID and client token from the environment and keeps the Meta SDK from starting at launch", () => {
     process.env.FACEBOOK_APP_ID = "1234567890";
     process.env.FACEBOOK_CLIENT_TOKEN = "client-token-placeholder";
     const config = loadConfig();
@@ -52,10 +52,20 @@ describe("Meta config plugin", () => {
       scheme: "fb1234567890",
       advertiserIDCollectionEnabled: false,
       autoLogAppEventsEnabled: false,
-      isAutoInitEnabled: true,
+      isAutoInitEnabled: false,
     });
+  });
+
+  it("declares the tracking prompt text through expo-tracking-transparency only", () => {
+    process.env.FACEBOOK_APP_ID = "1234567890";
+    process.env.FACEBOOK_CLIENT_TOKEN = "client-token-placeholder";
+    const config = loadConfig();
     expect(pluginProps(config)?.iosUserTrackingPermission).toBeUndefined();
-    const plist = JSON.stringify(config.expo.ios?.infoPlist ?? {});
-    expect(plist).not.toContain("NSUserTrackingUsageDescription");
+    const att = config.expo.plugins.find(
+      (item) => Array.isArray(item) && item[0] === "expo-tracking-transparency",
+    );
+    expect(Array.isArray(att) ? att[1].userTrackingPermission : undefined).toBe(
+      "Lets DeerAge measure which Facebook and Instagram ads bring hunters to the app. We never sell your data.",
+    );
   });
 });

@@ -3,7 +3,7 @@
     "name": "DeerAge",
     "slug": "deerage",
     "scheme": "vibecode",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -58,6 +58,12 @@
       "expo-video",
       "expo-web-browser",
       "expo-notifications",
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Lets DeerAge measure which Facebook and Instagram ads bring hunters to the app. We never sell your data."
+        }
+      ],
       [
         "expo-splash-screen",
         {

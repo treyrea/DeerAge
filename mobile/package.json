@@ -1,6 +1,6 @@
 {
   "name": "template-app-53",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -104,6 +104,7 @@
     "expo-store-review": "~9.0.9",
     "expo-symbols": "~1.0.8",
     "expo-system-ui": "~6.0.9",
+    "expo-tracking-transparency": "~6.0.8",
     "expo-updates": "~29.0.20",
     "expo-video": "~3.0.16",
     "expo-video-thumbnails": "~10.0.8",
