@@ -7,6 +7,8 @@ const appJson = require("./app.json");
  * writes them into the native binary, which the Meta SDK requires.
  * An empty value here omits the plugin so a build without the secrets still
  * configures. Do not put these names in eas.json.
+ * isAutoInitEnabled is false: the native Meta SDK does not start at launch.
+ * JavaScript initializes it only after the hunter allows tracking.
  */
 function facebookPlugin() {
   const appID = process.env.FACEBOOK_APP_ID?.trim() ?? "";
@@ -26,7 +28,7 @@ function facebookPlugin() {
       scheme: `fb${appID}`,
       advertiserIDCollectionEnabled: false,
       autoLogAppEventsEnabled: false,
-      isAutoInitEnabled: true,
+      isAutoInitEnabled: false,
     },
   ];
 }
