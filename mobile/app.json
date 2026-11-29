@@ -3,7 +3,7 @@
     "name": "DeerAge",
     "slug": "deerage",
     "scheme": "vibecode",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "runtimeVersion": {
       "policy": "appVersion"
     },
