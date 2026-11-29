@@ -50,6 +50,7 @@ jest.mock("expo-tracking-transparency", () => ({
 
 import {
   linkMetaAttribution,
+  readAdMeasurementState,
   requestTrackingAfterResult,
   resetMetaAttributionForTests,
 } from "./metaAttribution";
@@ -169,10 +170,46 @@ describe("Meta attribution gated on Apple's tracking permission", () => {
       expectMetaUntouched();
     });
 
-    it("does not ask while the app is in the background", async () => {
-      await requestTrackingAfterResult(() => false);
-      expect(mockAtt.request).not.toHaveBeenCalled();
+    it("asks even if the JavaScript AppState looks stale, because iOS decides whether it can show", async () => {
+      const outcome = await requestTrackingAfterResult();
+      expect(outcome).toBe("done");
+      expect(mockAtt.request).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports not_shown when iOS returns undetermined, and allows another ask", async () => {
+      mockAtt.request.mockImplementation(() => Promise.resolve(perm("undetermined", true)));
+      expect(await requestTrackingAfterResult()).toBe("not_shown");
       expectMetaUntouched();
+      mockAtt.request.mockImplementation(() => Promise.resolve(perm("granted", false)));
+      expect(await requestTrackingAfterResult()).toBe("done");
+      expect(mockAtt.request).toHaveBeenCalledTimes(2);
+      expect(mockSettings.initializeSDK).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports error when the status cannot be read", async () => {
+      mockAtt.get.mockImplementation(() => Promise.reject(new Error("no att")));
+      expect(await requestTrackingAfterResult()).toBe("error");
+      expect(mockAtt.request).not.toHaveBeenCalled();
+    });
+
+    it("force asks again from Settings after a not-shown session ask", async () => {
+      await requestTrackingAfterResult();
+      mockAtt.get.mockImplementation(() => Promise.resolve(perm("undetermined", true)));
+      expect(await requestTrackingAfterResult()).toBe("skipped");
+      expect(await requestTrackingAfterResult({ force: true })).toBe("done");
+    });
+
+    it("reads the Settings state without asking", async () => {
+      expect(await readAdMeasurementState()).toBe("notDetermined");
+      mockAtt.get.mockImplementation(() => Promise.resolve(perm("granted", false)));
+      expect(await readAdMeasurementState()).toBe("authorized");
+      mockAtt.get.mockImplementation(() => Promise.resolve(perm("denied", false)));
+      expect(await readAdMeasurementState()).toBe("denied");
+      mockAtt.get.mockImplementation(() => Promise.reject(new Error("x")));
+      expect(await readAdMeasurementState()).toBe("unavailable");
+      expect(mockAtt.request).not.toHaveBeenCalled();
+      Platform.OS = "android";
+      expect(await readAdMeasurementState()).toBe("unavailable");
     });
 
     it("asks at most once per session", async () => {

@@ -1,22 +1,49 @@
 import { useEffect } from "react";
-import { AppState } from "react-native";
-import { requestTrackingAfterResult } from "../lib/metaAttribution";
+import { requestTrackingAfterResult, type TrackingAskOutcome } from "../lib/metaAttribution";
 
 /** Wait so the result is read first. The prompt never covers it on arrival. */
 export const TRACKING_PROMPT_DELAY_MS = 2500;
+/** If iOS returns without showing the prompt, ask again this much later. */
+export const TRACKING_RETRY_DELAY_MS = 3000;
+/** Total asks per result screen, counting the first. */
+export const TRACKING_MAX_ATTEMPTS = 3;
 
 /**
- * Schedules the ask for a finished result that is on screen. Returns a
- * canceller, or null when no result is visible (launch, paywall pending).
+ * Schedules the ask for a finished result that is on screen, retrying when
+ * iOS did not show the prompt. Returns a canceller, or null when no result
+ * is visible (launch, paywall pending).
  */
 export function scheduleTrackingPrompt(
   resultVisible: boolean,
-  ask: () => void,
+  ask: () => Promise<TrackingAskOutcome>,
   delayMs: number = TRACKING_PROMPT_DELAY_MS,
+  retryMs: number = TRACKING_RETRY_DELAY_MS,
+  maxAttempts: number = TRACKING_MAX_ATTEMPTS,
 ): (() => void) | null {
   if (!resultVisible) return null;
-  const timer = setTimeout(ask, delayMs);
-  return () => clearTimeout(timer);
+  let cancelled = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const attempt = (n: number, wait: number) => {
+    timer = setTimeout(() => {
+      timer = null;
+      void ask().then(
+        (outcome) => {
+          if (cancelled || n >= maxAttempts) return;
+          if (outcome === "not_shown" || outcome === "error") attempt(n + 1, retryMs);
+        },
+        () => {
+          if (!cancelled && n < maxAttempts) attempt(n + 1, retryMs);
+        },
+      );
+    }, wait);
+  };
+  attempt(1, delayMs);
+
+  return () => {
+    cancelled = true;
+    if (timer) clearTimeout(timer);
+  };
 }
 
 /**
@@ -27,9 +54,7 @@ export function scheduleTrackingPrompt(
  */
 export function useTrackingPrompt(resultVisible: boolean): void {
   useEffect(() => {
-    const cancel = scheduleTrackingPrompt(resultVisible, () => {
-      void requestTrackingAfterResult(() => AppState.currentState === "active");
-    });
+    const cancel = scheduleTrackingPrompt(resultVisible, requestTrackingAfterResult);
     return cancel ?? undefined;
   }, [resultVisible]);
 }
