@@ -3,6 +3,7 @@ import {
   TRACKING_PROMPT_DELAY_MS,
   TRACKING_RETRY_DELAY_MS,
   scheduleTrackingPrompt,
+  shouldShowTrackingPrompt,
 } from "./useTrackingPrompt";
 import type { TrackingAskOutcome } from "../lib/metaAttribution";
 
@@ -85,5 +86,23 @@ describe("scheduleTrackingPrompt", () => {
 
   it("waits at least a couple of seconds so the result is read first", () => {
     expect(TRACKING_PROMPT_DELAY_MS).toBeGreaterThanOrEqual(2000);
+  });
+});
+
+describe("shouldShowTrackingPrompt", () => {
+  it("asks on any finished result, including a failed quick check with no age or paywall summary", () => {
+    expect(shouldShowTrackingPrompt(true, false)).toBe(true);
+  });
+
+  it("asks on a range or low-confidence result the same as a clean read", () => {
+    expect(shouldShowTrackingPrompt(true)).toBe(true);
+  });
+
+  it("does not ask at launch or while a scan is still processing", () => {
+    expect(shouldShowTrackingPrompt(false, false)).toBe(false);
+  });
+
+  it("does not ask while the paywall is covering the result", () => {
+    expect(shouldShowTrackingPrompt(true, true)).toBe(false);
   });
 });

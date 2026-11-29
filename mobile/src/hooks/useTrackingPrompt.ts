@@ -1,6 +1,19 @@
 import { useEffect } from "react";
 import { requestTrackingAfterResult, type TrackingAskOutcome } from "../lib/metaAttribution";
 
+/**
+ * Apple's tracking prompt belongs on any finished result screen: a good
+ * read, a range, a low-confidence call, or a failed one (no deer, a TV,
+ * a rejection). It does not depend on a paywall photo summary. Skip only
+ * before a result is up, and while the paywall is covering the result.
+ */
+export function shouldShowTrackingPrompt(
+  onFinishedResult: boolean,
+  pendingPaywall: boolean = false,
+): boolean {
+  return onFinishedResult && !pendingPaywall;
+}
+
 /** Wait so the result is read first. The prompt never covers it on arrival. */
 export const TRACKING_PROMPT_DELAY_MS = 2500;
 /** If iOS returns without showing the prompt, ask again this much later. */
