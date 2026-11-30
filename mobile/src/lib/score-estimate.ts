@@ -3,8 +3,8 @@
  * The server scoreRange is a ±6% formula, not a measured band, so it is never shown.
  */
 
-export const ONE_ANGLE_LINE = "From one angle — a rough estimate, not a tape score.";
-export const MULTI_PHOTO_LINE = "From these photos — still an estimate, not a tape score.";
+export const ONE_ANGLE_LINE = "Estimate from one photo — can be several inches off a tape.";
+export const MULTI_PHOTO_LINE = "Estimate from these photos — can be several inches off a tape.";
 
 export const SCORE_ESTIMATE_SHEET_TITLE = "How this works";
 
@@ -18,8 +18,8 @@ export const SCORE_ESTIMATE_BLOCKS = [
     body: "It is not an official B&C score. Official scores are taped on both sides of the rack by a certified measurer.",
   },
   {
-    title: "A better photo",
-    body: "One angle hides the far side and flattens depth, so a single photo can be a long way off. Photos from different sides of the rack give a better estimate. A tape is still the official number.",
+    title: "The tape",
+    body: "One angle hides the far side and flattens depth. When you put a tape on the rack in the truck, the number can differ by several inches, and sometimes more. Photos from both sides help. A certified measurer's tape is the official score.",
   },
 ] as const;
 

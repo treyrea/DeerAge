@@ -22,6 +22,8 @@ import { useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
+import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
+import { PointsRuleNote } from "../components/PointsRuleNote";
 import { offerRackScore } from "../lib/score-angles";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
@@ -41,6 +43,7 @@ export const HistoryDetailScreen = () => {
   const result = params.result;
   const scoringRack = useRef(false);
   const savedMinimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
+  const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const linkedId = result?.analysisId ?? params.shotId ?? "";
   const linked = useShotRecordStore((s) => (linkedId ? s.records[linkedId] : undefined));
   const leaseRules = useHunterProfile((s) => s.leaseRules);
@@ -102,6 +105,29 @@ export const HistoryDetailScreen = () => {
   const netInches = score
     ? getValue(score.recommendedCategory === "Typical" ? score.netTypical : score.netNonTypical)
     : 0;
+  const ageCardMinimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
+  const ageCardYears = explainableAge?.estimatedAgeYears ?? 0;
+  const ageCardRead = ageCardYears
+    ? fieldRead(ageCardYears, explainableAge?.overallConfidence ?? 60, ageCardMinimum)
+    : null;
+  const ageCardCall = normalizeFieldCall(explainableAge?.fieldCall) ?? ageCardRead?.fieldCall ?? explainableAge?.shooterPassLabel;
+  const scoreCall = normalizeFieldCall(
+    linked?.fieldCall || result.shotReceipt?.summary.fieldCall || explainableAge?.fieldCall,
+  );
+  const pointsLine = pointsAdvisory({
+    rule: minimumPoints,
+    verdict: isAgeMode ? (ageCardCall === "SHOOTER" ? "SHOOTER" : null) : scoreCall,
+    minimumAge: isAgeMode
+      ? ageCardMinimum
+      : linked?.leaseMinimum ?? result.shotReceipt?.summary.leaseMinimum ?? explainableAge?.minimumAgeThreshold ?? savedMinimum,
+    countedPoints: isAgeMode
+      ? null
+      : knownPointCount(
+          Boolean(manualOverride && typeof manualPointCount === "number") || (pointsKnown && displayedPointCount > 0),
+          displayedPointCount,
+        ),
+    ageAlreadyShown: isAgeMode,
+  });
 
   const handleExportPDF = async () => {
     try {
@@ -231,21 +257,13 @@ export const HistoryDetailScreen = () => {
                 <Text className="text-white text-5xl font-bold mb-3">
                   {shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}
                 </Text>
-                {(() => {
-                  const minimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
-                  const years = explainableAge?.estimatedAgeYears ?? 0;
-                  const read = years
-                    ? fieldRead(years, explainableAge?.overallConfidence ?? 60, minimum)
-                    : null;
-                  const call = normalizeFieldCall(explainableAge?.fieldCall) ?? read?.fieldCall ?? explainableAge?.shooterPassLabel;
-                  if (!call) return null;
-                  return (
-                    <View style={{ marginTop: 8 }}>
-                      <Text className="text-white text-xl font-bold">{call}</Text>
-                      <Text className="text-white/80 text-sm mt-1">Your lease minimum: {minimum}</Text>
-                    </View>
-                  );
-                })()}
+                {ageCardCall ? (
+                  <View style={{ marginTop: 8 }}>
+                    <Text className="text-white text-xl font-bold">{ageCardCall}</Text>
+                    <Text className="text-white/80 text-sm mt-1">Your lease minimum: {ageCardMinimum}</Text>
+                    <PointsRuleNote line={pointsLine} color="#FFFFFF" />
+                  </View>
+                ) : null}
                 <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
               </View>
 
@@ -285,7 +303,7 @@ export const HistoryDetailScreen = () => {
                         ~{netInches.toFixed(0)}&quot;
                       </Text>
                     </View>
-                    <ScoreEstimateNote viewpoints={result.angleCount} color="#9CA3AF" />
+                    <ScoreEstimateNote viewpoints={result.angleCount} color="#F5F5DC" />
                   </>
                 ) : (
                   <>
@@ -328,7 +346,7 @@ export const HistoryDetailScreen = () => {
                     <Text className="text-white text-5xl font-bold">{NOT_SCORED}</Text>
                   )}
                 </View>
-                {netInches > 0 ? <ScoreEstimateNote viewpoints={result.angleCount} color="rgba(255,255,255,0.72)" /> : null}
+                {netInches > 0 ? <ScoreEstimateNote viewpoints={result.angleCount} color="#FFFFFF" /> : null}
                 <Text className="text-white/70 text-sm mt-3">Net {score.recommendedCategory} Score</Text>
               </View>
 
@@ -374,6 +392,7 @@ export const HistoryDetailScreen = () => {
                     </View>
                   )}
                 </View>
+                <PointsRuleNote line={pointsLine} color="#FFFFFF" />
               </View>
 
               {/* Explainable Rack Scoring */}
@@ -464,6 +483,7 @@ export const HistoryDetailScreen = () => {
             <View className="bg-neutral-800 rounded-xl p-5 mb-6">
               <Text className="text-white text-lg font-bold mb-2">Rack Score</Text>
               <Text className="text-white text-3xl font-bold">{NOT_SCORED}</Text>
+              <PointsRuleNote line={pointsLine} color="#F5F5DC" />
             </View>
           )}
 

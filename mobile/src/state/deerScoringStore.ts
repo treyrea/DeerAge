@@ -31,6 +31,7 @@ import { useSubscriptionStore } from "./subscriptionStore";
 import { useNetworkStore } from "./networkStore";
 import { useDistanceStore } from "./distanceStore";
 import { computeDistanceAdjustment, calculateOverallConfidence } from "../utils/distance-adjustment";
+import { migratePropertyRules } from "../lib/points-rule";
 
 // Directory for storing deer images permanently
 const DEER_IMAGES_DIR = `${FileSystem.documentDirectory}deer_images/`;
@@ -128,6 +129,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
   analysisMode: "score" as "age" | "score",
   propertyRules: {
     minimumShooterAge: 4.5,
+    minimumPoints: null,
     species: "whitetail",
     isRutSeason: false,
     region: undefined,
@@ -596,6 +598,14 @@ export const useDeerScoringStore = create<DeerScoringState>()(
     {
       name: "deer-scoring-storage",
       storage: createJSONStorage(() => AsyncStorage),
+      merge: (persisted, current) => {
+        const saved = (persisted && typeof persisted === "object" ? persisted : {}) as Partial<DeerScoringState>;
+        return {
+          ...current,
+          ...saved,
+          propertyRules: migratePropertyRules(saved.propertyRules, current.propertyRules),
+        };
+      },
       partialize: (state) => ({
         history: state.history,
         propertyRules: state.propertyRules,
