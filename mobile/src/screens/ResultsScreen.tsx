@@ -21,7 +21,9 @@ import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton"
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useRemoteConfig } from "../state/remoteConfig";
-import { normalizeFieldCall } from "../utils/field-call";
+import { fieldRead, normalizeFieldCall } from "../utils/field-call";
+import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
+import { PointsRuleNote } from "../components/PointsRuleNote";
 import { ShareableResultCard } from "../components/ShareableResultCard";
 import { ageCallFromClass, formatAgeClass } from "../utils/age-class";
 import { useNavigation } from "@react-navigation/native";
@@ -55,6 +57,7 @@ export const ResultsScreen = () => {
   const saveToHistory = useDeerScoringStore((s) => s.saveToHistory);
   const updateHistory = useDeerScoringStore((s) => s.updateHistory);
   const analysisMode = useDeerScoringStore((s) => s.analysisMode);
+  const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const setAnalysisMode = useDeerScoringStore((s) => s.setAnalysisMode);
   const startCapture = useDeerScoringStore((s) => s.startCapture);
   const addFrame = useDeerScoringStore((s) => s.addFrame);
@@ -281,6 +284,22 @@ export const ResultsScreen = () => {
   const displayedAge = formatAgeClass(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge);
   const leaseMinimum = currentResult.explainableAge?.minimumAgeThreshold
     ?? useDeerScoringStore.getState().propertyRules.minimumShooterAge;
+  const cardAgeYears = Number(currentResult.explainableAge?.estimatedAgeYears)
+    || Number(currentResult.shotReceipt?.summary.ageClass)
+    || Number(String(age.estimatedAge).match(/[\d.]+/)?.[0])
+    || leaseMinimum;
+  const cardConfidence = currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60;
+  const cardMinimum = currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum;
+  const storedCall = normalizeFieldCall(currentResult.explainableAge?.fieldCall ?? currentResult.shotReceipt?.summary.fieldCall);
+  const storedNote = currentResult.explainableAge?.fieldCallNote ?? currentResult.shotReceipt?.summary.fieldCallNote;
+  const cardRead = fieldRead(cardAgeYears, cardConfidence, cardMinimum);
+  const pointsLine = pointsAdvisory({
+    rule: minimumPoints,
+    verdict: shootOrPass ? (storedCall ?? cardRead.fieldCall) : null,
+    minimumAge: cardMinimum,
+    countedPoints: knownPointCount(Boolean(manualOverride) || (pointsKnown && displayedPointCount > 0), displayedPointCount),
+    verdictNote: shootOrPass ? (storedNote || cardRead.fieldCallNote) : null,
+  });
 
   return (
     <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>
@@ -387,6 +406,7 @@ export const ResultsScreen = () => {
               scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
             />
           ) : null}
+          <PointsRuleNote line={pointsLine} />
           <WrongCallCard
             scanId={currentResult.analysisId}
             fieldCall={currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || ""}
@@ -462,7 +482,7 @@ export const ResultsScreen = () => {
                 </Text>
                 {showNet ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
               </View>
-              {showNet && !showCategoryNet ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="rgba(229,212,184,0.85)" /> : null}
+              {showNet && !showCategoryNet ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
               {adjustedScore !== null && showNet && (
                 <Text className="text-xs mt-1" style={{ color: "#D4AF37" }}>
                   Original AI: {netInches.toFixed(1)}&quot; • Adjusted for {manualCount} points
@@ -525,7 +545,7 @@ export const ResultsScreen = () => {
               </Text>
               <Text className="text-white/80 text-xl ml-2">inches</Text>
             </View>
-            <ScoreEstimateNote viewpoints={currentResult.angleCount} color="rgba(255,255,255,0.72)" />
+            <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
             {canAddMoreAngles({ angleCount: currentResult.angleCount, imageUri: currentResult.capturedFrames?.[0]?.imageUri }) ? (
               <Pressable
                 testID="add-angles"

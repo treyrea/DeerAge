@@ -26,7 +26,9 @@ import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton } from "../components/LeaseManagerButton";
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import type { ShotDraft } from "../types/shot-record";
-import { bulletsFrom, normalizeFieldCall } from "../utils/field-call";
+import { bulletsFrom, fieldRead, normalizeFieldCall } from "../utils/field-call";
+import { pointsAdvisory } from "../lib/points-rule";
+import { PointsRuleNote } from "../components/PointsRuleNote";
 import { notLiveTips, quickCheckRejectionTitle } from "../utils/not-live";
 import { rejectionTips, SCAN_NOT_USED, scanWasRefunded } from "../utils/rejection-guidance";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
@@ -62,6 +64,7 @@ export const QuickCheckResultScreen = () => {
   const isInvalidImage = result.isValidImage === false || missingAge;
   const ageClassLabel = formatAgeClass(result.estimatedAgeClass);
   const leaseMinimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
+  const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
   const reviewSubject: ReviewSubject = {
     moment: "scan",
@@ -241,6 +244,15 @@ export const QuickCheckResultScreen = () => {
   // Checked above: a missing age already returned the retake screen.
   const ageYears = result.ageYears as number;
   const callWord = result.fieldCall || (result.decision === "SHOOT" ? "SHOOTER" : "LET WALK");
+  const quickRead = fieldRead(ageYears, result.confidence, leaseMinimum);
+  const quickNote = (shootOrPass ? result.fieldCallNote : undefined) || quickRead.fieldCallNote;
+  const pointsLine = pointsAdvisory({
+    rule: minimumPoints,
+    verdict: normalizeFieldCall(callWord) ?? quickRead.fieldCall,
+    minimumAge: leaseMinimum,
+    countedPoints: null,
+    verdictNote: quickNote,
+  });
   const cueLines = bulletsFrom(result.cueBullets, result.topCues ?? (result.explanation ? [result.explanation] : []));
   const describeSource = [
     result.explanation,
@@ -293,6 +305,7 @@ export const QuickCheckResultScreen = () => {
               hideCall
             />
           )}
+          <PointsRuleNote line={pointsLine} />
           {keyFeatureDisplay ? (
             <Text style={{ color: SECONDARY, fontSize: 13, marginBottom: 8 }}>{keyFeatureDisplay}</Text>
           ) : null}

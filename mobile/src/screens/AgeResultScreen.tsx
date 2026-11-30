@@ -46,6 +46,8 @@ import {
   verdictWord,
 } from "../utils/blind-verdict";
 import { RecoveryScreen } from "../components/RecoveryScreen";
+import { PointsRuleNote } from "../components/PointsRuleNote";
+import { pointsAdvisory } from "../lib/points-rule";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -58,6 +60,7 @@ export const AgeResultScreen = () => {
   const saveToHistory = useDeerScoringStore((s) => s.saveToHistory);
   const updateHistory = useDeerScoringStore((s) => s.updateHistory);
   const setAnalysisMode = useDeerScoringStore((s) => s.setAnalysisMode);
+  const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const [hasSaved, setHasSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [showWhy, setShowWhy] = useState(false);
@@ -174,6 +177,13 @@ export const AgeResultScreen = () => {
   const hasMinimum = minimumIsSet(explainableAge.minimumAgeThreshold);
   const note = copy?.verdictNote?.trim() || FIELD_READ_NOTE;
   const minimumPrompt = copy?.setMinimumPrompt?.trim() || SET_MINIMUM_PROMPT;
+  const pointsLine = pointsAdvisory({
+    rule: minimumPoints,
+    verdict: kind === "take" ? "SHOOTER" : null,
+    minimumAge: explainableAge.minimumAgeThreshold ?? 0,
+    countedPoints: null,
+    ageAlreadyShown: true,
+  });
   const hunt = activeHunt(useHunterProfile.getState());
 
   const leave = (next: "home" | "scan") => {
@@ -288,6 +298,7 @@ export const AgeResultScreen = () => {
         </View>
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
+        <PointsRuleNote line={pointsLine} color={BLIND.ink} />
 
         {surface ? (
           <Text testID="age-look-for" style={{ color: BLIND.ink, fontSize: 17, lineHeight: 24, marginTop: 14 }}>

@@ -24,14 +24,14 @@ describe("score estimate line", () => {
     expect(viewpointCount(1)).toBe(1);
     expect(viewpointCount(Number.NaN)).toBe(1);
     expect(scoreEstimateLine()).toBe(ONE_ANGLE_LINE);
-    expect(scoreEstimateLine(1)).toBe("From one angle — a rough estimate, not a tape score.");
+    expect(scoreEstimateLine(1)).toBe("Estimate from one photo — can be several inches off a tape.");
   });
 
   it("switches copy when more than one distinct photo was uploaded", () => {
     expect(viewpointCount(2)).toBe(2);
     expect(viewpointCount(2.8)).toBe(2);
     expect(scoreEstimateLine(2)).toBe(MULTI_PHOTO_LINE);
-    expect(scoreEstimateLine(3)).toBe("From these photos — still an estimate, not a tape score.");
+    expect(scoreEstimateLine(3)).toBe("Estimate from these photos — can be several inches off a tape.");
   });
 });
 
@@ -40,7 +40,7 @@ describe("score estimate sheet", () => {
     expect(SCORE_ESTIMATE_BLOCKS.map((block) => block.title)).toEqual([
       "How it works",
       "What it is not",
-      "A better photo",
+      "The tape",
     ]);
     expect(SCORE_ESTIMATE_BLOCKS[0].body).toBe(
       "DeerAge estimates Boone & Crockett inches from the photo you gave it: the spread, beams, tines, and mass that are visible.",
@@ -49,7 +49,7 @@ describe("score estimate sheet", () => {
       "It is not an official B&C score. Official scores are taped on both sides of the rack by a certified measurer.",
     );
     expect(SCORE_ESTIMATE_BLOCKS[2].body).toBe(
-      "One angle hides the far side and flattens depth, so a single photo can be a long way off. Photos from different sides of the rack give a better estimate. A tape is still the official number.",
+      "One angle hides the far side and flattens depth. When you put a tape on the rack in the truck, the number can differ by several inches, and sometimes more. Photos from both sides help. A certified measurer's tape is the official score.",
     );
   });
 });

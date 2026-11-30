@@ -309,6 +309,8 @@ export interface ExplainableAgeEstimation {
 
 export interface PropertyRules {
   minimumShooterAge: number; // years, default 3.5 (MLD age floor)
+  /** Optional. 6, 8, or 10. Null or missing is Off and does not change the age call. */
+  minimumPoints?: 6 | 8 | 10 | null;
   species: "whitetail" | "mule_deer" | "elk"; // extensible
   managementGoals?: string;
   isRutSeason?: boolean; // Adjust for rut-related body changes

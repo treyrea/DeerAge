@@ -17,10 +17,10 @@ interface ScoreEstimateNoteProps {
   color?: string;
 }
 
-/** One muted line under a rack score. The three-block explanation opens on tap. */
+/** One line under a rack score. Tap opens the three-block explanation. */
 export function ScoreEstimateNote({
   viewpoints = 1,
-  color = "rgba(255,255,255,0.72)",
+  color = "#F5F5DC",
 }: ScoreEstimateNoteProps) {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -38,11 +38,11 @@ export function ScoreEstimateNote({
           setOpen(true);
         }}
         hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-        style={{ marginTop: 6, minHeight: 32, justifyContent: "center" }}
+        style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}
       >
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Text style={{ color, fontSize: 13, lineHeight: 18, flexShrink: 1 }}>{line}</Text>
-          <Ionicons name="information-circle-outline" size={15} color={color} style={{ marginLeft: 4 }} />
+          <Text style={{ color, fontSize: 15, lineHeight: 21, fontWeight: "600", flexShrink: 1 }}>{line}</Text>
+          <Ionicons name="information-circle-outline" size={18} color={color} style={{ marginLeft: 6 }} />
         </View>
       </Pressable>
 

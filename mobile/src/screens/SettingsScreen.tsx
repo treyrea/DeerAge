@@ -24,6 +24,7 @@ import * as Application from "expo-application";
 import { loadMessages } from "../api/call-report";
 import * as Haptics from "expo-haptics";
 import { softPulse } from "../lib/haptics";
+import { MINIMUM_POINT_PRESETS, MINIMUM_POINTS_HELP, normalizeMinimumPoints } from "../lib/points-rule";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -80,6 +81,7 @@ export const SettingsScreen = () => {
     { label: "4.5 years", value: 4.5 },
     { label: "5.5 years", value: 5.5 },
   ];
+  const pointsRule = normalizeMinimumPoints(propertyRules.minimumPoints);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>
@@ -362,6 +364,38 @@ export const SettingsScreen = () => {
               )}
             </View>
 
+            <View className="mb-6">
+              <Text className="text-sm font-semibold mb-2" style={{ color: "#D4AF37" }}>
+                MINIMUM POINTS (OPTIONAL)
+              </Text>
+              <Text className="text-sm mb-4" style={{ color: "#E5D4B8" }}>
+                {MINIMUM_POINTS_HELP}
+              </Text>
+              {MINIMUM_POINT_PRESETS.map((preset) => {
+                const selected = pointsRule === preset.points;
+                return (
+                  <Pressable
+                    key={preset.label}
+                    onPress={() => {
+                      setPropertyRules({ minimumPoints: preset.points });
+                      setSavedFeedback(true);
+                      setTimeout(() => setSavedFeedback(false), 2000);
+                    }}
+                    className="flex-row items-center justify-between p-3 mb-2 rounded-lg"
+                    style={{ backgroundColor: selected ? "#D4AF37" : "#5A6447" }}
+                  >
+                    <Text
+                      className="font-semibold"
+                      style={{ color: selected ? "#2B3420" : "#F5F5DC" }}
+                    >
+                      {preset.label}
+                    </Text>
+                    {selected ? <Ionicons name="checkmark-circle" size={20} color="#2B3420" /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
             {/* Current Setting Display */}
             <View className="rounded-lg p-4" style={{ backgroundColor: "#5A6447" }}>
               <Text className="text-sm font-semibold mb-1" style={{ color: "#D4AF37" }}>
@@ -369,6 +403,9 @@ export const SettingsScreen = () => {
               </Text>
               <Text className="text-white text-base">
                 Minimum Shooter Age: {propertyRules.minimumShooterAge} years
+              </Text>
+              <Text className="text-white text-base mt-1">
+                Minimum points: {pointsRule == null ? "Off" : `${pointsRule}-point`}
               </Text>
               <Text className="text-sm mt-2" style={{ color: "#E5D4B8" }}>
                 Under this age the call is LET WALK. Quick Check, Age, and History all use this number.
