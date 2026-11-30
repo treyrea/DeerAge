@@ -14,10 +14,12 @@ import { useNetworkStore } from "../state/networkStore";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import Animated, { FadeIn } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import { GuideTips } from "../components/GuideTips";
 import { TraitPictureCard } from "../components/TraitPictureCard";
 import { softPulse } from "../lib/haptics";
 import { TRAITS, scoreGuide, type ScoreValue, type TraitDef, type TraitId } from "../lib/offline-age-guide";
 import { pictureCaption, type IllustratedTraitId } from "../lib/offline-age-guide-art";
+import { stickyHeaderIndices } from "../lib/offline-guide-scroll";
 
 const GUIDE = {
   screen: "#2B3420",
@@ -29,34 +31,6 @@ const GUIDE = {
 } as const;
 
 type NavigationProp = NativeStackNavigationProp<any>;
-
-const TIPS: { title: string; text: string }[] = [
-  {
-    title: "Standing broadside only",
-    text: "Score a deer that is standing and broadside. Quartering, head-on, or bedded deer are hard to judge.",
-  },
-  {
-    title: "Neck swells in the rut",
-    text: "A thick neck is a strong rut cue, but it can't set the age alone. Out of the rut it can mislead.",
-  },
-  { title: "Hidden legs", text: "Skip the legs if the lower legs are hidden. Don't guess." },
-  {
-    title: "Slope isn't a tucked belly",
-    text: "A slight upward slope toward the hind legs is normal, not a tucked-up belly.",
-  },
-  {
-    title: "Front vs rear mass",
-    text: "A front half heavier than the hindquarters points to 3.5+, and strongly so at 5.5+.",
-  },
-  { title: "3.5 vs 4.5", text: "A 3.5 is the athletic racehorse. Bucks are mature at 4.5." },
-  { title: "Old deer", text: "A pot belly is a 5.5+ sign. A deeply swayed back is 6.5+ / old." },
-  {
-    title: "Antlers last",
-    text: "Don't rely on antler size alone. Nutrition varies by region. Use antlers only as a tie-breaker.",
-  },
-  { title: "Don't age by the face; use the body.", text: "" },
-  { title: "5.5+", text: "Guides: eyes may look squinty; look for scars." },
-];
 
 export const OfflineAgeGuideScreen = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -163,26 +137,26 @@ export const OfflineAgeGuideScreen = () => {
 
         {traitBlocks(scores, handleScore, clearScore)}
 
+        {/* Last sticky child. A 1pt header still lays out, so it pushes the final
+            picture off before the tips. A 0-height header can skip onLayout, and
+            the last picture would stay pinned over this copy. */}
+        <View
+          collapsable={false}
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no"
+          style={{ height: 1, backgroundColor: GUIDE.screen }}
+        />
+
         <View className="px-6">
           <View className="rounded-2xl p-5 mb-6" style={{ backgroundColor: "#3D4A2F" }}>
             <View className="flex-row items-center mb-3">
               <Ionicons name="bulb" size={24} color="#D4AF37" />
-              <Text className="text-white font-bold text-lg ml-2">Tips</Text>
+              <Text className="flex-1 text-white font-bold text-lg ml-2" style={{ flexShrink: 1 }}>
+                Tips
+              </Text>
             </View>
-            <View>
-              {TIPS.map((tip) => (
-                <Text key={tip.title} className="text-sm leading-5 mb-2" style={{ color: "#E5D4B8" }}>
-                  •{" "}
-                  {tip.text ? (
-                    <>
-                      <Text className="font-bold">{tip.title}.</Text> {tip.text}
-                    </>
-                  ) : (
-                    <Text className="font-bold">{tip.title}</Text>
-                  )}
-                </Text>
-              ))}
-            </View>
+            <GuideTips />
           </View>
 
           <View className="rounded-xl p-4 mb-6" style={{ backgroundColor: "#5A6447" }}>
@@ -277,16 +251,6 @@ export const OfflineAgeGuideScreen = () => {
     </View>
   );
 };
-
-function stickyHeaderIndices(traits: TraitDef[]): number[] {
-  const indices: number[] = [];
-  let index = 1;
-  for (const trait of traits) {
-    if (trait.picture) indices.push(index);
-    index += trait.picture ? 2 : 1;
-  }
-  return indices;
-}
 
 function traitBlocks(
   scores: Partial<Record<TraitId, ScoreValue>>,
