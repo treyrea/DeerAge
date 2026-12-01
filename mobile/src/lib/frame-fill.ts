@@ -30,6 +30,53 @@ export function guideFrameSize(screenWidth: number): { width: number; height: nu
   return { width: frameWidth, height: frameWidth / BODY_BOX_ASPECT };
 }
 
+/**
+ * Top of the centered viewfinder group inside the camera column.
+ * A shorter bottom chrome (the zoom slider unmounting on shutter) makes this
+ * number larger: the brackets slip down. Quick Check keeps the aiming chrome
+ * height, so capture and the photo preview use the same top.
+ */
+export function centeredGuideTop(input: {
+  screenHeight: number;
+  frameHeight: number;
+  captionHeight: number;
+  topInset: number;
+  bottomInset: number;
+  headerHeight: number;
+  bottomChromeHeight: number;
+  lift: number;
+}): number {
+  const regionTop = input.topInset + input.headerHeight;
+  const regionBottom = input.screenHeight - input.bottomInset - input.bottomChromeHeight;
+  const regionHeight = Math.max(0, regionBottom - regionTop);
+  const contentHeight = Math.max(0, regionHeight - input.lift);
+  const groupHeight = input.frameHeight + input.captionHeight;
+  return regionTop + (contentHeight - groupHeight) / 2;
+}
+
+/** The top while aiming. Capture must pass this same chrome height. */
+export function guideTopForCapture(input: {
+  screenHeight: number;
+  frameHeight: number;
+  captionHeight: number;
+  topInset: number;
+  bottomInset: number;
+  headerHeight: number;
+  aimingChromeHeight: number;
+  lift: number;
+}): number {
+  return centeredGuideTop({
+    screenHeight: input.screenHeight,
+    frameHeight: input.frameHeight,
+    captionHeight: input.captionHeight,
+    topInset: input.topInset,
+    bottomInset: input.bottomInset,
+    headerHeight: input.headerHeight,
+    bottomChromeHeight: input.aimingChromeHeight,
+    lift: input.lift,
+  });
+}
+
 export interface NormBox {
   x: number;
   y: number;

@@ -1,0 +1,58 @@
+/**
+ * Age My Deer and "age this deer" after a rack score must send the same read.
+ * The rack score, tine list, and gross stay off the request. A prior job id
+ * is only the free follow-up waiver. It is not part of the age cache, so the
+ * second path reuses the first body age for this photo.
+ */
+
+import type { ExplainableAgeEstimation } from "../types/deer-scoring";
+
+export interface AgeAnalysisRequest {
+  mode: "age";
+  imageUris: string[];
+  minimumShooterAge: number;
+  species: string;
+  rescoreOf?: string;
+}
+
+export function ageAnalysisRequest(input: {
+  imageUri: string;
+  minimumShooterAge: number;
+  species: string;
+  rescoreOf?: string | null;
+  /** Present on the score-then-age path. Ignored so it cannot change the read. */
+  rack?: unknown;
+}): AgeAnalysisRequest {
+  const request: AgeAnalysisRequest = {
+    mode: "age",
+    imageUris: [input.imageUri],
+    minimumShooterAge: input.minimumShooterAge,
+    species: input.species,
+  };
+  if (input.rescoreOf) request.rescoreOf = input.rescoreOf;
+  return request;
+}
+
+export function ageCacheKey(input: {
+  imageUri: string;
+  fingerprint?: string | null;
+  minimumShooterAge: number;
+  species: string;
+}): string {
+  const image = input.fingerprint && input.fingerprint.length > 0 ? input.fingerprint : input.imageUri;
+  return [image, String(input.minimumShooterAge), input.species].join("\0");
+}
+
+const ages = new Map<string, ExplainableAgeEstimation>();
+
+export function recallCachedAge(key: string): ExplainableAgeEstimation | null {
+  return ages.get(key) ?? null;
+}
+
+export function rememberCachedAge(key: string, age: ExplainableAgeEstimation): void {
+  ages.set(key, age);
+}
+
+export function clearAgeCache(): void {
+  ages.clear();
+}

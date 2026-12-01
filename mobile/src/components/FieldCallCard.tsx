@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
+import { broadsideRetakeTip } from "../lib/low-confidence-retake";
 import { bulletsFrom, fieldRead, type CueBullet, type FieldCall } from "../utils/field-call";
 import { CREAM, SECONDARY } from "../theme/contrast";
 
@@ -14,6 +15,7 @@ interface FieldCallCardProps {
   scoreLabel?: string;
   bodyOnlyAge?: number | null;
   betterAngle?: string;
+  viewAngle?: string | null;
   ageLabel?: string;
   hunterCue?: string;
   /** The photo already shows the call. */
@@ -37,6 +39,7 @@ export const FieldCallCard = ({
   scoreLabel,
   bodyOnlyAge,
   betterAngle,
+  viewAngle,
   ageLabel,
   hunterCue,
   hideCall = false,
@@ -46,6 +49,7 @@ export const FieldCallCard = ({
   const shownAge = ageLabel?.trim() || read.ageClass;
   const isRange = Boolean(ageLabel && /[–-]/.test(ageLabel));
   const lines: CueBullet[] = bulletsFrom(cueBullets, fallbackCues);
+  const retakeTip = broadsideRetakeTip({ confidence, viewAngle });
   return (
     <View style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: "#8B7355" }}>
       <Text style={{ color: SECONDARY, fontSize: 13, fontWeight: "700" }}>
@@ -79,6 +83,9 @@ export const FieldCallCard = ({
       ) : null}
       {bodyOnlyAge != null ? (
         <Text style={{ color: "#E5D4B8", marginTop: 8 }}>Body-only read: {bodyOnlyAge}</Text>
+      ) : null}
+      {retakeTip ? (
+        <Text testID="age-low-confidence" style={{ color: "#E0A45A", marginTop: 8, lineHeight: 20 }}>{retakeTip}</Text>
       ) : null}
       {betterAngle ? (
         <Text style={{ color: "#D4AF37", marginTop: 8, lineHeight: 20 }}>{betterAngle}</Text>

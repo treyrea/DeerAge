@@ -13,7 +13,8 @@ import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
 import { extraBodyNotes, regionRows, withDescribeCues } from "../utils/body-cues";
 import { tapSquare } from "../theme/tap";
-import { offerRackScore } from "../lib/score-angles";
+import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useDeerScoringStore } from "../state/deerScoringStore";
@@ -99,6 +100,10 @@ export const AgeResultScreen = () => {
   useMomentPaywall(moment);
 
   useEffect(() => {
+    if (takeHistorySaveSuppression()) {
+      setHasSaved(true);
+      return;
+    }
     if (currentResult && !hasSaved) {
       const timer = setTimeout(async () => {
         try {
@@ -140,7 +145,17 @@ export const AgeResultScreen = () => {
   const explainableAge = currentResult.explainableAge;
   const frames = currentResult.capturedFrames ?? [];
   const imageUri = frames[0]?.imageUri;
-  const offerScore = Boolean(imageUri) && offerRackScore({ antlers: explainableAge.antlers, stop: explainableAge.stop });
+  const rackAction = rackCta({
+    imageUri,
+    antlers: explainableAge.antlers,
+    stop: explainableAge.stop,
+    score: currentResult.score,
+  });
+  const scoreSummary = rackScoreSummary(currentResult.score);
+  const retakeTip = broadsideRetakeTip({
+    confidence: explainableAge.overallConfidence,
+    viewAngle: explainableAge.viewAngle,
+  });
   const read = bodyRead({
     lookFor: explainableAge.lookFor,
     hunterCue: explainableAge.hunterCue,
@@ -213,6 +228,16 @@ export const AgeResultScreen = () => {
     const parent = navigation.getParent();
     if (parent) parent.navigate("Settings");
     else navigation.navigate("Settings");
+  };
+
+  const openScore = () => {
+    const peer = peerInSession("age", frames.map((frame) => frame.imageUri));
+    if (!peer) return;
+    softPulse();
+    suppressNextHistorySave();
+    setAnalysisMode("score");
+    useDeerScoringStore.setState({ currentResult: peer });
+    navigation.navigate("Results");
   };
 
   const runRack = async () => {
@@ -298,6 +323,9 @@ export const AgeResultScreen = () => {
         </View>
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
+        {retakeTip ? (
+          <Text testID="age-low-confidence" style={{ color: BLIND.walk, fontSize: 16, lineHeight: 22, marginTop: 8 }}>{retakeTip}</Text>
+        ) : null}
         <PointsRuleNote line={pointsLine} color={BLIND.ink} />
 
         {surface ? (
@@ -408,7 +436,7 @@ export const AgeResultScreen = () => {
       </ScrollView>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 12, backgroundColor: BLIND.bg }}>
-        {offerScore ? (
+        {rackAction === "offer-score" ? (
           <Pressable
             testID="age-score-rack"
             accessibilityRole="button"
@@ -417,6 +445,17 @@ export const AgeResultScreen = () => {
             style={{ minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center", marginBottom: 12 }}
           >
             <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>Score this rack</Text>
+          </Pressable>
+        ) : null}
+        {rackAction === "show-score" && scoreSummary ? (
+          <Pressable
+            testID="age-view-score"
+            accessibilityRole="button"
+            accessibilityLabel={scoreSummary}
+            onPress={openScore}
+            style={{ minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center", marginBottom: 12 }}
+          >
+            <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>{scoreSummary}</Text>
           </Pressable>
         ) : null}
         <View style={{ flexDirection: "row", gap: 12 }}>

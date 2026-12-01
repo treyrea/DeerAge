@@ -18,6 +18,7 @@ import { fuseMultiFrameMeasurements, generateExplainableRackScoring, lastProxyAg
 import { consumeScanFollowUp, peekScanFollowUp } from "../lib/scan-follow-up";
 import { angleScoreMatches, consumeAngleScore, distinctAngleCount, peekAngleScore } from "../lib/score-angles";
 import { createAgeResult } from "../lib/age-result";
+import { attachSessionCompanion, companionFor, companionHistoryPatch } from "../lib/photo-session";
 import { formatAgeClass } from "../utils/age-class";
 import { calculateBooneAndCrockettScore, hasAntlerMeasurements, hasRealScore, scoreFromServerGross } from "../utils/boone-crockett-calculator";
 import {
@@ -104,12 +105,26 @@ interface DeerScoringState {
   clearCurrentResult: () => void;
   saveToHistory: (result: DeerScoringResult) => Promise<void>;
   updateHistory: (result: DeerScoringResult) => void;
+  patchHistory: (analysisId: string, patch: Partial<DeerScoringResult>) => void;
   deleteFromHistory: (analysisId: string) => Promise<void>;
   clearHistory: () => Promise<void>;
   reset: () => void;
 }
 
 let analysisInFlight = false;
+
+function publishLinkedResult(
+  set: (partial: Partial<DeerScoringState>) => void,
+  get: () => DeerScoringState,
+  result: DeerScoringResult,
+): void {
+  const { result: linked, peer } = attachSessionCompanion(result);
+  if (peer) {
+    const patch = companionHistoryPatch(peer);
+    if (Object.keys(patch).length > 0) get().patchHistory(peer.analysisId, patch);
+  }
+  set({ currentResult: linked, isProcessing: false });
+}
 
 export const useDeerScoringStore = create<DeerScoringState>()(
   persist(
@@ -330,10 +345,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
         // Clear pending distance
         distanceState.clearPendingDistance();
 
-        set({
-          currentResult: result,
-          isProcessing: false,
-        });
+        publishLinkedResult(set, get, result);
         return;
       }
 
@@ -467,10 +479,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
       // Clear pending distance
       distanceState.clearPendingDistance();
 
-      set({
-        currentResult: result,
-        isProcessing: false,
-      });
+      publishLinkedResult(set, get, result);
     } catch (error) {
       const analysisError = error instanceof AnalysisError ? error : null;
       const errorMessage = analysisError?.message
@@ -497,21 +506,34 @@ export const useDeerScoringStore = create<DeerScoringState>()(
 
   // Save result to history
   saveToHistory: async (result: DeerScoringResult) => {
+    const linked = companionFor(result);
     const { history, analysisCount } = get();
+    const existingIndex = history.findIndex((item) => item.analysisId === linked.analysisId);
+    if (existingIndex !== -1) {
+      const existing = history[existingIndex];
+      const next = [...history];
+      next[existingIndex] = {
+        ...existing,
+        ...linked,
+        capturedFrames: existing.capturedFrames.length > 0 ? existing.capturedFrames : linked.capturedFrames,
+      };
+      set({ history: next });
+      return;
+    }
 
     // Copy the first frame's image to permanent storage
-    let savedResult = result;
-    if (result.capturedFrames.length > 0) {
+    let savedResult = linked;
+    if (linked.capturedFrames.length > 0) {
       try {
-        const firstFrame = result.capturedFrames[0];
-        const permanentUri = await copyImageToPermanentStorage(firstFrame.imageUri, result.analysisId);
+        const firstFrame = linked.capturedFrames[0];
+        const permanentUri = await copyImageToPermanentStorage(firstFrame.imageUri, linked.analysisId);
 
         // Update the result with permanent image URI
         savedResult = {
-          ...result,
+          ...linked,
           capturedFrames: [
             { ...firstFrame, imageUri: permanentUri },
-            ...result.capturedFrames.slice(1),
+            ...linked.capturedFrames.slice(1),
           ],
         };
       } catch (error) {
@@ -535,6 +557,15 @@ export const useDeerScoringStore = create<DeerScoringState>()(
       updatedHistory[index] = result;
       set({ history: updatedHistory });
     }
+  },
+
+  patchHistory: (analysisId: string, patch: Partial<DeerScoringResult>) => {
+    const { history } = get();
+    const index = history.findIndex((item) => item.analysisId === analysisId);
+    if (index === -1) return;
+    const next = [...history];
+    next[index] = { ...next[index], ...patch };
+    set({ history: next });
   },
 
   // Delete from history

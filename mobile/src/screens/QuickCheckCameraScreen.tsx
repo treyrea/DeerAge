@@ -54,6 +54,7 @@ export const QuickCheckCameraScreen = () => {
 
   const [isCapturing, setIsCapturing] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const firstNoteHeld = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [fairUse, setFairUse] = useState<{ message: string; limit: "daily" | "monthly" | null } | null>(null);
 
@@ -75,6 +76,9 @@ export const QuickCheckCameraScreen = () => {
     guide: guideLayout.box,
   });
   const guideSize = guideFrameSize(width);
+  if (firstScanTip) firstNoteHeld.current = true;
+  const holdFirstNote = firstScanTip || ((isCapturing || isAnalyzing) && firstNoteHeld.current);
+  const showAimingChrome = !isCapturing && !isAnalyzing;
 
   // Get min and max zoom from device
   const minZoom = device?.minZoom ?? 1;
@@ -221,32 +225,37 @@ export const QuickCheckCameraScreen = () => {
           <View style={{ width: 44 }} />
         </View>
 
-        {/* Center Guide - Body focused - LARGER */}
+        {/* The brackets stay in this column. Bottom chrome keeps its aiming
+            height through the shutter and the wait, or this flex region grows
+            and the box slips down. */}
         <View
           className="flex-1 items-center justify-center"
           pointerEvents="none"
           style={{ paddingBottom: height * BODY_BOX_LIFT }}
         >
-          {isAnalyzing ? (
-            // Analyzing: one bar, one line, honest time left
-            <ScanProgressCompact fallbackMode="quick" />
-          ) : (
-            // Ready to capture - LARGER viewer window
-            <FramingGuide
-              width={guideSize.width}
-              height={guideSize.height}
-              filled={bodyFilled}
-              hint={frameBodyHint}
-              goodHint={frameBodyGoodHint}
-              guideRef={guideLayout.ref}
-              onGuideLayout={guideLayout.onLayout}
-            />
-          )}
+          <FramingGuide
+            width={guideSize.width}
+            height={guideSize.height}
+            filled={bodyFilled}
+            hint={frameBodyHint}
+            goodHint={frameBodyGoodHint}
+            guideRef={guideLayout.ref}
+            onGuideLayout={guideLayout.onLayout}
+          />
         </View>
+        {isAnalyzing ? (
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 28, alignItems: "center" }}>
+            <ScanProgressCompact fallbackMode="quick" />
+          </View>
+        ) : null}
 
         {/* Bottom Controls */}
         <View style={{ paddingBottom: insets.bottom + 16, paddingHorizontal: 24 }}>
-          {firstScanTip && !isAnalyzing && !isCapturing ? <FirstScanNote onDismiss={markFirstScanTipSeen} /> : null}
+          {holdFirstNote ? (
+            <View style={{ opacity: showAimingChrome && firstScanTip ? 1 : 0 }} pointerEvents={showAimingChrome && firstScanTip ? "auto" : "none"}>
+              <FirstScanNote onDismiss={markFirstScanTipSeen} />
+            </View>
+          ) : null}
           {/* Capture Button */}
           <View className="flex-row items-center justify-between mb-4">
             <Pressable
@@ -285,8 +294,11 @@ export const QuickCheckCameraScreen = () => {
             <View style={{ width: 44 }} />
           </View>
 
-          {/* Horizontal Zoom Slider */}
-          {!isAnalyzing && !isCapturing && (
+          {/* Slider stays mounted while the shutter is down so the brackets do not drop. */}
+          <View
+            style={{ opacity: showAimingChrome ? 1 : 0 }}
+            pointerEvents={showAimingChrome ? "auto" : "none"}
+          >
             <View className="bg-black/60 rounded-xl p-3 mb-3">
               <View className="flex-row items-center">
                 <Ionicons name="remove" size={20} color="white" />
@@ -306,10 +318,10 @@ export const QuickCheckCameraScreen = () => {
                 </View>
               </View>
             </View>
-          )}
+          </View>
 
-          {/* Bottom info row */}
-          {!isAnalyzing && (
+          {/* Bottom info row. Same rule: hiding it must not shorten the column. */}
+          <View style={{ opacity: showAimingChrome ? 1 : 0 }}>
             <View className="flex-row items-center justify-between">
               <View className="px-3 py-1.5 rounded-full flex-row items-center" style={{ backgroundColor: BUTTON_GREEN }}>
                 <Ionicons name="timer" size={14} color={CREAM} />
@@ -319,7 +331,7 @@ export const QuickCheckCameraScreen = () => {
                 Threshold: {propertyRules.minimumShooterAge}+ yrs
               </Text>
             </View>
-          )}
+          </View>
         </View>
       </View>
       </View>
