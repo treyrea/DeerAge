@@ -13,7 +13,9 @@ import {
   coverageOfGuide,
   frameBodyGoodHintFromCopy,
   frameBodyHintFromCopy,
+  centeredGuideTop,
   guideFrameSize,
+  guideTopForCapture,
   guideInPreview,
   intersectionArea,
   mapImageBoxToPreview,
@@ -125,6 +127,35 @@ describe("body guide box size", () => {
     const frame = guideFrameSize(400);
     expect(frame.width).toBeCloseTo(360);
     expect(frame.height).toBeCloseTo(240);
+  });
+});
+
+describe("quick check brackets stay put when the shutter hides the zoom slider", () => {
+  const phone = {
+    screenHeight: 844,
+    frameHeight: 234,
+    captionHeight: 72,
+    topInset: 47,
+    bottomInset: 34,
+    headerHeight: 68,
+    lift: 844 * BODY_BOX_LIFT,
+  };
+  const aimingChrome = 220;
+  const captureChrome = 140;
+
+  it("drops the brackets when the bottom chrome gets shorter", () => {
+    const aiming = centeredGuideTop({ ...phone, bottomChromeHeight: aimingChrome });
+    const slipped = centeredGuideTop({ ...phone, bottomChromeHeight: captureChrome });
+    expect(slipped).toBeGreaterThan(aiming);
+  });
+
+  it("keeps the aiming top through capture and the photo preview", () => {
+    const aiming = centeredGuideTop({ ...phone, bottomChromeHeight: aimingChrome });
+    const capture = guideTopForCapture({ ...phone, aimingChromeHeight: aimingChrome });
+    const preview = guideTopForCapture({ ...phone, aimingChromeHeight: aimingChrome });
+    expect(capture).toBe(aiming);
+    expect(preview).toBe(aiming);
+    expect(capture).toBeLessThan(centeredGuideTop({ ...phone, bottomChromeHeight: captureChrome }));
   });
 });
 

@@ -305,6 +305,8 @@ export interface ExplainableAgeEstimation {
   antlers?: "YES" | "NO" | "CANT_TELL";
   /** Stop code, when a result still carries one. no_antlers and not_live hide the rack score. */
   stop?: string;
+  /** Photo-quality view. QUARTERING and HEAD_ON ask for a broadside retake. */
+  viewAngle?: string;
 }
 
 export interface PropertyRules {

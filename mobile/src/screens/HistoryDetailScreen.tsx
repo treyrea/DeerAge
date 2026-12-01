@@ -24,7 +24,8 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
 import { PointsRuleNote } from "../components/PointsRuleNote";
-import { offerRackScore } from "../lib/score-angles";
+import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
@@ -264,7 +265,12 @@ export const HistoryDetailScreen = () => {
                     <PointsRuleNote line={pointsLine} color="#FFFFFF" />
                   </View>
                 ) : null}
-                <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
+                    <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
+                    {broadsideRetakeTip({ confidence: explainableAge?.overallConfidence, viewAngle: explainableAge?.viewAngle }) ? (
+                      <Text style={{ color: "#F5D7A1", fontSize: 15, lineHeight: 21, marginTop: 10 }}>
+                        {broadsideRetakeTip({ confidence: explainableAge?.overallConfidence, viewAngle: explainableAge?.viewAngle })}
+                      </Text>
+                    ) : null}
               </View>
 
               {/* Age Characteristics (if explainable age available) */}
@@ -308,7 +314,7 @@ export const HistoryDetailScreen = () => {
                 ) : (
                   <>
                     <Text className="text-white text-2xl font-bold">{NOT_SCORED}</Text>
-                    {canScoreRack && offerRackScore({ antlers: explainableAge?.antlers, stop: explainableAge?.stop }) ? (
+                    {canScoreRack && rackCta({ imageUri: capturedFrames[0]?.imageUri, antlers: explainableAge?.antlers, stop: explainableAge?.stop, score }) === "offer-score" ? (
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Score this rack"
@@ -450,8 +456,15 @@ export const HistoryDetailScreen = () => {
                   <Text className="text-white text-2xl font-bold">{shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}</Text>
                 </View>
                 <Text className="text-gray-500 text-xs mt-3">
-                  Note: For precise age estimation, use &quot;Age My Deer&quot; mode
+                  {explainableAge
+                    ? "Body age from Age My Deer on this photo."
+                    : "Note: For precise age estimation, use \"Age My Deer\" mode"}
                 </Text>
+                {explainableAge && broadsideRetakeTip({ confidence: explainableAge.overallConfidence, viewAngle: explainableAge.viewAngle }) ? (
+                  <Text style={{ color: "#F5D7A1", fontSize: 15, lineHeight: 21, marginTop: 10 }}>
+                    {broadsideRetakeTip({ confidence: explainableAge.overallConfidence, viewAngle: explainableAge.viewAngle })}
+                  </Text>
+                ) : null}
               </View>
 
               {/* B&C Qualification */}

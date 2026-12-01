@@ -3,6 +3,9 @@
  * Age scans send one photo. The burst picker chooses the sharpest frame first.
  */
 
+import { ageAnalysisRequest, ageCacheKey, recallCachedAge, rememberCachedAge } from "../lib/age-request";
+import { fingerprintImageUri } from "../lib/image-id";
+import { reportedAgeConfidence } from "../lib/low-confidence-retake";
 import { overlaysFrom } from "./body-overlays";
 import {
   AgeBand,
@@ -81,13 +84,25 @@ export async function analyzeExplainableAge(
   followUpOf?: string | null,
 ): Promise<ExplainableAgeEstimation> {
   const profile = useHunterProfile.getState();
-  const uris = [imageUri, ...extraImageUris.filter((uri) => uri && uri !== imageUri)];
-  const response = await analyzeImages({
-    mode: "age",
-    imageUris: uris,
+  const species = rules?.species ?? profile.species;
+  // One photo, same fields either way in. A burst and the rack score are not sent.
+  void extraImageUris;
+  const request = ageAnalysisRequest({
+    imageUri,
     minimumShooterAge,
-    species: rules?.species ?? profile.species,
+    species,
     rescoreOf: followUpOf,
+  });
+  const fingerprint = await fingerprintImageUri(imageUri);
+  const cacheKey = ageCacheKey({ imageUri, fingerprint, minimumShooterAge, species });
+  const cached = recallCachedAge(cacheKey);
+  if (cached) return cached;
+  const response = await analyzeImages({
+    mode: request.mode,
+    imageUris: request.imageUris,
+    minimumShooterAge: request.minimumShooterAge,
+    species: request.species,
+    rescoreOf: request.rescoreOf,
   });
   const result = response.result;
   const scaleRaw = (result.scale ?? {}) as Record<string, unknown>;
@@ -101,16 +116,17 @@ export async function analyzeExplainableAge(
   const ageLabel = typeof result.ageLabel === "string" && result.ageLabel.trim() ? result.ageLabel.trim() : undefined;
   const hydrogen = result.pipeline === "hydrogen" || Boolean(ageLabel);
   const years = Number(result.estimatedAgeYears) || 2.5;
+  const reportedConfidence = reportedAgeConfidence(result.overallConfidence ?? result.confidence);
   const topCues = Array.isArray(result.topCues) ? result.topCues.filter((cue): cue is string => typeof cue === "string") : [];
   const detectedCues = cuesFrom(result.cues, topCues);
   const quality = result.imageQuality === "good" || result.imageQuality === "poor" ? result.imageQuality : "fair";
   const label = result.shooterPassLabel;
   const shooterPassLabel = label === "SHOOTER" || label === "LET WALK" || label === "NICE HARVEST" || label === "NICE MOUNT" ? label : years >= minimumShooterAge ? "SHOOTER" : "LET WALK";
 
-  return {
+  const estimation: ExplainableAgeEstimation = {
     estimatedAge: bandFor(years, result.estimatedAge),
     estimatedAgeYears: years,
-    overallConfidence: hydrogen ? 0 : Math.max(0, Math.min(100, Math.round(Number(result.overallConfidence) || 50))),
+    overallConfidence: reportedConfidence ?? 0,
     meetsMinimumAge: Boolean(result.meetsMinimumAge),
     minimumAgeThreshold: minimumShooterAge,
     shooterPassLabel,
@@ -139,5 +155,8 @@ export async function analyzeExplainableAge(
     scanJobId: response.jobId,
     antlers: result.antlers === "YES" || result.antlers === "NO" || result.antlers === "CANT_TELL" ? result.antlers : undefined,
     stop: typeof result.stop === "string" ? result.stop : undefined,
+    viewAngle: typeof result.viewAngle === "string" && result.viewAngle.trim() ? result.viewAngle.trim() : undefined,
   };
+  rememberCachedAge(cacheKey, estimation);
+  return estimation;
 }

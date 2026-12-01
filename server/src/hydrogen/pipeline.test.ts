@@ -115,6 +115,11 @@ test("closer parser accepts fenced JSON, loose JSON, and rejects RANGE when it i
 test("Gemini request uses the tested model settings and skips thought text", () => {
   const body = geminiRequestBody("prompt text", "data:image/jpeg;base64,QUJD");
   assert.equal((body.generationConfig as { maxOutputTokens: number }).maxOutputTokens, GEMINI_MAX_OUTPUT_TOKENS);
+  const config = body.generationConfig as Record<string, unknown>;
+  assert.equal(config.temperature, undefined);
+  assert.equal(config.seed, undefined);
+  assert.equal("temperature" in config, false);
+  assert.equal("seed" in config, false);
   const parts = (body.contents as Array<{ parts: Array<Record<string, unknown>> }>)[0].parts;
   assert.deepEqual(parts[0], { inline_data: { mime_type: "image/jpeg", data: "QUJD" } });
   assert.equal(parts[1].text, "prompt text");
@@ -351,6 +356,18 @@ test("a Hydrogen age becomes the 1.0.9 field call, and a straddling range stays 
   const baby = hydrogenAgeBody({ low: 1.5, high: 1.5, label: "1.5", isRange: false, hunterCue: "", reason: "", minimum: 3.5 });
   assert.equal(baby.fieldCall, "LET WALK");
   assert.equal(baby.ageClass, "1.5");
+  const quartering = hydrogenAgeBody({
+    low: 3.5,
+    high: 3.5,
+    label: "3.5",
+    isRange: false,
+    hunterCue: "",
+    reason: "Chest is hard to read.",
+    minimum: 4.5,
+    viewAngle: "QUARTERING",
+  });
+  assert.equal(quartering.viewAngle, "QUARTERING");
+  assert.equal(quartering.overallConfidence, 0);
 });
 
 test("the hydrogen hold covers the walk plus the plain call and the cross-check", () => {

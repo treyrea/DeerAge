@@ -36,6 +36,8 @@ import { AnnotatedImage } from "../components/AnnotatedImage";
 import { ManualPointCounter } from "../components/ManualPointCounter";
 import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
+import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
 import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary } from "../lib/score-estimate";
@@ -157,6 +159,10 @@ export const ResultsScreen = () => {
 
   // Auto-save to history when result is available (only once)
   useEffect(() => {
+    if (takeHistorySaveSuppression()) {
+      setHasSaved(true);
+      return;
+    }
     if (currentResult && !hasSaved) {
       // Use setTimeout to defer state update until after render
       const timer = setTimeout(() => {
@@ -403,6 +409,7 @@ export const ResultsScreen = () => {
               fallbackCues={currentResult.shotReceipt?.summary.cues}
               fieldCall={normalizeFieldCall(currentResult.explainableAge?.fieldCall ?? currentResult.shotReceipt?.summary.fieldCall)}
               note={currentResult.explainableAge?.fieldCallNote ?? currentResult.shotReceipt?.summary.fieldCallNote}
+              viewAngle={currentResult.explainableAge?.viewAngle}
               scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
             />
           ) : null}
@@ -1259,7 +1266,37 @@ export const ResultsScreen = () => {
             </View>
           </CollapsibleSection>
 
-          {/* Run Age Analysis Button */}
+          {ageCta(currentResult.explainableAge) === "show-age" ? (
+            <Pressable
+              testID="score-view-age"
+              accessibilityRole="button"
+              accessibilityLabel={bodyAgeSummary(currentResult.explainableAge) ?? "Body age"}
+              onPress={() => {
+                const peer = peerInSession("score", currentResult.capturedFrames.map((frame) => frame.imageUri));
+                if (!peer?.explainableAge) return;
+                softPulse();
+                suppressNextHistorySave();
+                setAnalysisMode("age");
+                useDeerScoringStore.setState({ currentResult: peer });
+                navigation.navigate("AgeResults");
+              }}
+              className="rounded-xl py-4 items-center mb-6"
+              style={{ backgroundColor: "#1e3a5f" }}
+            >
+              <Text className="text-white text-lg font-bold">{bodyAgeSummary(currentResult.explainableAge)}</Text>
+              {broadsideRetakeTip({
+                confidence: currentResult.explainableAge?.overallConfidence,
+                viewAngle: currentResult.explainableAge?.viewAngle,
+              }) ? (
+                <Text className="text-white/80 text-xs text-center mt-1 px-4">
+                  {broadsideRetakeTip({
+                    confidence: currentResult.explainableAge?.overallConfidence,
+                    viewAngle: currentResult.explainableAge?.viewAngle,
+                  })}
+                </Text>
+              ) : null}
+            </Pressable>
+          ) : (
           <Pressable
             onPress={async () => {
               if (!currentResult) return;
@@ -1309,6 +1346,7 @@ export const ResultsScreen = () => {
               Get body-based age estimation with shooter/pass guidance
             </Text>
           </Pressable>
+          )}
         </View>
       </ScrollView>
 
