@@ -86,6 +86,34 @@ describe("Apple Search Ads attribution", () => {
     expect(mockLinkMetaAttribution).toHaveBeenCalledTimes(1);
   });
 
+  it("reports whether a key is present without returning the key", () => {
+    boot("ios");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const client = require("./revenuecatClient") as {
+      revenueCatKeyPresent: () => boolean;
+      isRevenueCatConfigured: () => boolean;
+    };
+    expect(client.revenueCatKeyPresent()).toBe(true);
+    expect(client.isRevenueCatConfigured()).toBe(true);
+    expect(String(client.revenueCatKeyPresent())).not.toContain("appl");
+
+    mockPurchases.configure.mockImplementation(() => {
+      throw new Error("configure failed");
+    });
+    boot("ios");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const thrown = require("./revenuecatClient") as typeof client;
+    expect(thrown.revenueCatKeyPresent()).toBe(true);
+    expect(thrown.isRevenueCatConfigured()).toBe(false);
+    mockPurchases.configure.mockImplementation(() => undefined);
+
+    boot("web");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const web = require("./revenuecatClient") as typeof client;
+    expect(web.revenueCatKeyPresent()).toBe(false);
+    expect(web.isRevenueCatConfigured()).toBe(false);
+  });
+
   it("does not throw when token collection rejects or throws", async () => {
     expect(() => boot("ios", () => Promise.reject(new Error("token rejected")))).not.toThrow();
     await new Promise((resolve) => setImmediate(resolve));

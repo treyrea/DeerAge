@@ -27,7 +27,9 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `GET` | `/api/verify-record?id=rec_…` | Confirms a pre-shot record's signature and server time. `?json=1` returns JSON. No photos. |
 | `GET` | `/api/admin/harvests` | Admin. CSV of harvest checks. |
 | `GET` `PATCH` | `/api/admin/config` | Admin. Versions, feature flags, and remote copy. |
-| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts. No per-user rows. `days` is 1 to 30, default 14. |
+| `POST` | `/api/paywall-log` | App. Records whether the paywall screen loaded store prices. Does not purchase or change quota. |
+| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts and paywall outcome counts. No app user ids. `days` is 1 to 30, default 14. |
+| `GET` | `/api/admin/metrics?paywall=users&day=YYYY-MM-DD` | Admin. App user ids that opened the paywall that Central day, the offerings outcome, and `deerage_free_uses`. Optional `freeUses=3` (at least 3), `outcome=failed` (latest), `saw=failed` (any attempt), `kind=local_fallback`, `revenueCatKey=missing`. |
 
 `POST /api/analyze` body:
 
@@ -97,6 +99,7 @@ Set these in the Vercel project. Copy `server/.env.example` to `server/.env` for
 | `PUSH_TOKEN_RATE_LIMIT_PER_MINUTE` | no | Token registrations per app user id. Default `10`. |
 | `EMAIL_RATE_LIMIT_PER_MINUTE` | no | Email opt-in and unsubscribe per id. Default `6`. |
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | no | Admin calls per caller. Default `30`. |
+| `PAYWALL_LOG_RATE_LIMIT_PER_MINUTE` | no | Paywall price logs per app user id. Default `30`. |
 | `FAIR_USE_DAILY` | no | Subscriber analyses per day. Default `10`. |
 | `FAIR_USE_MONTHLY` | no | Subscriber analyses per month. Default `40`. |
 | `FAIR_USE_TIMEZONE` | no | Calendar for those caps. Default `America/Chicago`. |
@@ -125,6 +128,7 @@ npm run admin -- emails
 npm run admin -- harvests
 npm run admin -- config:set --banner "The rut is on" --flag shootOrPass=true
 npm run admin -- config:get
+npm run admin -- metrics --paywall users --day 2026-12-05 --free-uses 3 --outcome failed
 ```
 
 `push --dry-run` counts tokens and does not send. `--audience` is `all`, `subscriber`, or `free`. The segment is whatever RevenueCat said the last time that phone registered its token.
@@ -132,6 +136,9 @@ npm run admin -- config:get
 The same calls as curl:
 
 ```bash
+curl -sS "$DEERAGE_API_BASE_URL/api/admin/metrics?day=2026-12-05&paywall=users&freeUses=3&outcome=failed" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+
 curl -sS "$DEERAGE_API_BASE_URL/api/admin/announcements" \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \

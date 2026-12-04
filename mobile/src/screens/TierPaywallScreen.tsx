@@ -20,6 +20,7 @@ import {
   purchasePackage,
   trackPaywallImpression,
 } from "../lib/revenuecatClient";
+import { beginPaywallLog } from "../lib/paywall-report";
 import { type PaywallResultSummary } from "../lib/products";
 import { restoreScanPacks } from "../api/scan-credits";
 import { purchaseNotice } from "../lib/access";
@@ -62,6 +63,7 @@ export const TierPaywallScreen = () => {
   const route = useRoute<PaywallRoute>();
   const insets = useSafeAreaInsets();
   const summary = route.params?.resultSummary;
+  const paywallReason = typeof route.params?.reason === "string" ? route.params.reason : null;
   const applyCustomerInfo = useSubscriptionStore((s) => s.applyCustomerInfo);
   const restore = useSubscriptionStore((s) => s.restore);
   const fairUsePerDay = useFairUseAllowance();
@@ -88,6 +90,12 @@ export const TierPaywallScreen = () => {
 
   useEffect(() => {
     let active = true;
+    const log = e2eEnabled ? null : beginPaywallLog({
+      offeringId: products.offeringId,
+      seasonProductId: products.seasonPassId,
+      monthlyProductId: products.monthlyId,
+      reason: paywallReason,
+    });
     const load = async () => {
       if (e2eEnabled) {
         const offer = paywallOffer({
@@ -107,6 +115,7 @@ export const TierPaywallScreen = () => {
         return;
       }
       if (!isRevenueCatEnabled()) {
+        log?.notConfigured();
         if (active) {
           setError("Subscriptions aren't available in this build.");
           setLoading(false);
@@ -114,6 +123,7 @@ export const TierPaywallScreen = () => {
         return;
       }
       const offerings = await getOfferings();
+      log?.resolved(offerings);
       if (!active) return;
       if (!offerings.ok || !offerings.data.current) {
         setError("Plans couldn't be loaded. Check your connection and try again.");
@@ -157,8 +167,9 @@ export const TierPaywallScreen = () => {
     return () => {
       active = false;
       unsubscribe();
+      // The price log stays alive after close so a hung getOfferings is still recorded.
     };
-  }, [applyCustomerInfo, close, products.offeringId, products.seasonPassId, products.monthlyId]);
+  }, [applyCustomerInfo, close, paywallReason, products.offeringId, products.seasonPassId, products.monthlyId]);
 
   const selectedPlan = selected === "season" ? season : monthly;
 

@@ -123,6 +123,8 @@ Commands
   harvests
   config:get
   metrics [--days 14]
+           [--paywall users --day YYYY-MM-DD] [--free-uses 3] [--outcome failed]
+           [--saw failed] [--kind local_fallback] [--revenue-cat-key missing]
   config:set [--min-supported 1.0.8] [--recommended 1.0.9] [--banner "The rut is on"]
              [--paywall-headline "..."] [--paywall-subhead "..."] [--home-tip "..."]
              [--region-note "Hunting {hunt}. Home is {home}. {sourced}"]
@@ -201,9 +203,20 @@ async function main() {
   if (command === "harvests") return call("GET", "/api/admin/harvests");
   if (command === "config:get") return call("GET", "/api/admin/config");
   if (command === "metrics") {
-    const days = one(flags, "days");
-    const query = days ? `?days=${encodeURIComponent(days)}` : "";
-    return call("GET", `/api/admin/metrics${query}`);
+    const params = new URLSearchParams();
+    const set = (name: string, value: string) => {
+      if (value) params.set(name, value);
+    };
+    set("days", one(flags, "days"));
+    set("day", one(flags, "day"));
+    set("paywall", one(flags, "paywall"));
+    set("outcome", one(flags, "outcome"));
+    set("saw", one(flags, "saw"));
+    set("freeUses", one(flags, "free-uses"));
+    set("kind", one(flags, "kind"));
+    set("revenueCatKey", one(flags, "revenue-cat-key"));
+    const query = params.toString();
+    return call("GET", `/api/admin/metrics${query ? `?${query}` : ""}`);
   }
   if (command === "config:set") {
     const body: Record<string, unknown> = {};
