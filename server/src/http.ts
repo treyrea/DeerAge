@@ -14,6 +14,7 @@ import { handleAdminConfigRequest, publicConfigPayload } from "./remote-config.j
 import { handleVerifyRecord } from "./record.js";
 import { handleAdminEmailsRequest, handleAdminPushRequest, handleEmailOptInRequest, handleEmailUnsubscribeRequest, handlePushTokenRequest } from "./outreach.js";
 import { handleAdminMetrics } from "./metrics.js";
+import { handlePaywallLog } from "./paywall-log.js";
 import { header, queryParam, type Incoming, type Outgoing } from "./wire.js";
 
 export type { Incoming, Outgoing } from "./wire.js";
@@ -91,6 +92,7 @@ export async function route(req: Incoming): Promise<Outgoing> {
   if (path === "/api/scan-credits-restore") return handleRestoreScanCredits(req);
   if (path === "/api/admin/config") return handleAdminConfigRequest(req);
   if (path === "/api/admin/metrics") return handleAdminMetrics(req);
+  if (path === "/api/paywall-log") return handlePaywallLog(req);
   if (path === "/api/verify-record") return handleVerifyRecord(req);
   return { status: 404, body: { ok: false, code: "invalid_request", message: "Not found." } };
 }

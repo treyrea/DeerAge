@@ -40,6 +40,7 @@ const apiKey = isWeb
 
 // Track if RevenueCat is enabled
 const isEnabled = !!apiKey && !isWeb;
+let revenueCatReady = false;
 
 const LOG_PREFIX = "[RevenueCat]";
 
@@ -119,6 +120,7 @@ if (isEnabled) {
     });
 
     Purchases.configure({ apiKey: apiKey! });
+    revenueCatReady = true;
     enableAppleSearchAdsAttribution();
     startMetaAttribution();
     console.log(`${LOG_PREFIX} SDK initialized successfully`);
@@ -176,6 +178,16 @@ export const addCustomerInfoUpdateListener = (
  */
 export const isRevenueCatEnabled = (): boolean => {
   return isEnabled;
+};
+
+/** True when the public store key is in the bundle. Never returns the key. */
+export const revenueCatKeyPresent = (): boolean => {
+  return Boolean(apiKey);
+};
+
+/** True after Purchases.configure succeeds. A missing key or a thrown configure is false. */
+export const isRevenueCatConfigured = (): boolean => {
+  return isEnabled && revenueCatReady;
 };
 
 /** RevenueCat app user id, used as the proxy's subscriber key. Empty when the SDK is off. */

@@ -5,6 +5,7 @@
 
 import { allowBucket, ensureRedis, kv } from "./kv.js";
 import { dayStamp } from "./limits.js";
+import { emptyPaywallCounts, paywallCountsForDays, paywallUsersPayload, paywallUsersQuery } from "./paywall-log.js";
 import { callerKey, catchApi, fail, limitFromEnv, ok, queryParam, requireAdmin, type Incoming, type Outgoing } from "./wire.js";
 
 const RETENTION_SECONDS = 100 * 24 * 60 * 60;
@@ -118,9 +119,17 @@ export async function handleAdminMetrics(req: Incoming): Promise<Outgoing> {
     ensureRedis();
     await allowBucket("admin", `admin:${callerKey(req)}`, limitFromEnv("ADMIN_RATE_LIMIT_PER_MINUTE", 30));
     requireAdmin(req);
+    const timezone = process.env.FAIR_USE_TIMEZONE?.trim() || "America/Chicago";
+    if (queryParam(req, "paywall") === "users") {
+      return ok(await paywallUsersPayload(paywallUsersQuery(req), timezone));
+    }
     const requested = Number(queryParam(req, "days"));
     const days = await readScanMetrics(Number.isFinite(requested) && requested > 0 ? requested : 14);
-    return ok({ timezone: process.env.FAIR_USE_TIMEZONE?.trim() || "America/Chicago", days });
+    const paywall = await paywallCountsForDays(days.map((day) => day.date));
+    return ok({
+      timezone,
+      days: days.map((day) => ({ ...day, paywall: paywall.get(day.date) ?? emptyPaywallCounts() })),
+    });
   } catch (error) {
     return catchApi(error, "Could not read scan counts.");
   }
