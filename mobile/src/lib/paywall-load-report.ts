@@ -1,0 +1,227 @@
+/**
+ * Sends the paywall price-load outcome to the server.
+ * A failure here does not change the paywall.
+ */
+
+import { Platform } from "react-native";
+import * as Application from "expo-application";
+import Constants from "expo-constants";
+import { apiBaseUrl } from "../api/proxy";
+import { useSubscriptionStore } from "../state/subscriptionStore";
+import {
+  PAYWALL_OFFERINGS_TIMEOUT_MS,
+  classifyAppUserId,
+  classifyOfferings,
+  offeringsErrorFacts,
+  type AppUserIdKind,
+  type ClassifiedOfferings,
+  type RawOfferings,
+  type RawPackage,
+} from "../../../shared/paywall-load";
+import { getRevenueCatAppUserId } from "./revenuecatClient";
+
+interface PackageSnapshot {
+  identifier?: string;
+  product?: { identifier?: string; priceString?: string | null; price?: number | null } | null;
+}
+
+interface OfferingSnapshot {
+  identifier?: string;
+  availablePackages?: PackageSnapshot[];
+}
+
+interface OfferingsSnapshot {
+  ok: boolean;
+  reason?: string;
+  error?: unknown;
+  data?: {
+    current?: OfferingSnapshot | null;
+    all?: Record<string, OfferingSnapshot | null | undefined>;
+  };
+}
+
+export interface PaywallLoadWatch {
+  sdkKeyPresent: boolean;
+  preferredOfferingId: string;
+  seasonProductId: string;
+  monthlyProductId: string;
+  offerings: Promise<unknown> | null;
+}
+
+function asSnapshot(value: unknown): OfferingsSnapshot | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  if (row.ok === false) {
+    return { ok: false, reason: typeof row.reason === "string" ? row.reason : "", error: row.error };
+  }
+  if (row.ok !== true || !row.data || typeof row.data !== "object") return null;
+  return { ok: true, data: row.data as OfferingsSnapshot["data"] };
+}
+
+function rawFromSnapshot(snapshot: OfferingsSnapshot, preferredOfferingId: string): RawOfferings {
+  if (!snapshot.ok) {
+    const facts = offeringsErrorFacts(snapshot.error);
+    return { ok: false, reason: snapshot.reason, errorCode: facts.errorCode, errorName: facts.errorName };
+  }
+  const current = snapshot.data?.current ?? null;
+  if (!current) return { ok: true, currentOfferingId: "", packages: [] };
+  const preferred = preferredOfferingId ? snapshot.data?.all?.[preferredOfferingId] : undefined;
+  const presented = preferred ?? current;
+  const packages: RawPackage[] = (presented?.availablePackages ?? []).map((pkg) => ({
+    packageId: pkg.identifier,
+    productId: pkg.product?.identifier,
+    priceString: pkg.product?.priceString,
+    price: pkg.product?.price,
+  }));
+  return {
+    ok: true,
+    currentOfferingId: current.identifier ?? "",
+    presentedOfferingId: presented?.identifier ?? "",
+    packages,
+  };
+}
+
+function classifiedFrom(input: PaywallLoadWatch, result: unknown, error: unknown): ClassifiedOfferings {
+  if (error) {
+    const facts = offeringsErrorFacts(error);
+    return classifyOfferings({
+      sdkKeyPresent: input.sdkKeyPresent,
+      raw: { ok: false, reason: "sdk_error", errorCode: facts.errorCode || "sdk_error", errorName: facts.errorName },
+      seasonProductId: input.seasonProductId,
+      monthlyProductId: input.monthlyProductId,
+    });
+  }
+  const snapshot = asSnapshot(result);
+  if (!snapshot) {
+    return classifyOfferings({
+      sdkKeyPresent: input.sdkKeyPresent,
+      raw: { ok: false, reason: "sdk_error", errorCode: "sdk_error" },
+      seasonProductId: input.seasonProductId,
+      monthlyProductId: input.monthlyProductId,
+    });
+  }
+  return classifyOfferings({
+    sdkKeyPresent: input.sdkKeyPresent,
+    raw: snapshot.ok
+      ? rawFromSnapshot(snapshot, input.preferredOfferingId)
+      : { ok: false, reason: snapshot.reason, ...offeringsErrorFacts(snapshot.error) },
+    seasonProductId: input.seasonProductId,
+    monthlyProductId: input.monthlyProductId,
+  });
+}
+
+async function runtimeFacts(): Promise<Record<string, unknown>> {
+  const appVersion = typeof Constants.expoConfig?.version === "string" ? Constants.expoConfig.version.trim() : "";
+  const nativeAppVersion = typeof Application.nativeApplicationVersion === "string" ? Application.nativeApplicationVersion.trim() : "";
+  const nativeBuild = typeof Application.nativeBuildVersion === "string" ? Application.nativeBuildVersion.trim() : "";
+  let updateId = "";
+  let runtimeVersion = "";
+  let channel = "";
+  let embeddedLaunch: boolean | null = null;
+  try {
+    const updates = await import("expo-updates");
+    if (typeof updates.updateId === "string") updateId = updates.updateId;
+    if (typeof updates.runtimeVersion === "string") runtimeVersion = updates.runtimeVersion;
+    if (typeof updates.channel === "string") channel = updates.channel;
+    if (typeof updates.isEmbeddedLaunch === "boolean") embeddedLaunch = updates.isEmbeddedLaunch;
+  } catch {
+    // Store build vs OTA stays blank. The paywall still opens.
+  }
+  const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "other";
+  return { appVersion, nativeAppVersion, nativeBuild, updateId, runtimeVersion, channel, embeddedLaunch, platform };
+}
+
+async function resolveIdentity(sdkKeyPresent: boolean): Promise<{ appUserId: string; appUserIdKind: AppUserIdKind; sdkKeyPresent: boolean }> {
+  if (!sdkKeyPresent) {
+    const appUserId = useSubscriptionStore.getState().ensureLocalUserId();
+    return { appUserId, appUserIdKind: classifyAppUserId(appUserId), sdkKeyPresent: false };
+  }
+  let rcId = "";
+  try {
+    rcId = (await getRevenueCatAppUserId()).trim();
+  } catch {
+    rcId = "";
+  }
+  if (rcId) return { appUserId: rcId, appUserIdKind: classifyAppUserId(rcId), sdkKeyPresent: true };
+  const appUserId = useSubscriptionStore.getState().ensureLocalUserId();
+  return { appUserId, appUserIdKind: classifyAppUserId(appUserId), sdkKeyPresent: true };
+}
+
+async function post(body: Record<string, unknown>): Promise<void> {
+  const base = apiBaseUrl();
+  if (!base) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    await fetch(`${base}/api/paywall-load`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch {
+    // A missed log must not change the paywall.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function delay(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function run(input: PaywallLoadWatch): Promise<void> {
+  const started = Date.now();
+  let settled = input.offerings == null;
+  let result: unknown = null;
+  let rejected: unknown = null;
+  if (input.offerings) {
+    input.offerings.then(
+      (value) => {
+        settled = true;
+        result = value;
+      },
+      (error) => {
+        settled = true;
+        rejected = error;
+      },
+    );
+  }
+
+  const who = await resolveIdentity(input.sdkKeyPresent);
+  const facts = await runtimeFacts();
+  const common = { ...who, ...facts };
+
+  if (!input.sdkKeyPresent) {
+    await post({ ...common, phase: "opened", hung: false, ...classifyOfferings({ sdkKeyPresent: false, raw: null }) });
+    return;
+  }
+
+  await post({ ...common, phase: "opened", hung: false, ...classifyOfferings({ sdkKeyPresent: true, raw: null }) });
+
+  const remaining = PAYWALL_OFFERINGS_TIMEOUT_MS - (Date.now() - started);
+  if (!settled) await delay(remaining);
+  if (!settled) {
+    await post({ ...common, phase: "offerings", hung: true, ...classifyOfferings({ sdkKeyPresent: true, raw: null }) });
+    try {
+      const finalResult = await input.offerings;
+      await post({ ...common, phase: "offerings", hung: false, ...classifiedFrom(input, finalResult, null) });
+    } catch (error) {
+      await post({ ...common, phase: "offerings", hung: false, ...classifiedFrom(input, null, error) });
+    }
+    return;
+  }
+  await post({ ...common, phase: "offerings", hung: false, ...classifiedFrom(input, rejected ? null : result, rejected) });
+}
+
+/** Fire-and-forget. Does not change what the paywall shows or sells. */
+export function reportPaywallLoad(input: PaywallLoadWatch): void {
+  try {
+    void run(input).catch(() => {});
+  } catch {
+    // A missed log must not change the paywall.
+  }
+}

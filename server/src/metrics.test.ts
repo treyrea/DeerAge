@@ -67,9 +67,11 @@ test("daily counts stay aggregate and an admin can read them", async () => {
     };
     const open = await handleAdminMetrics(allowed);
     assert.equal(open.status, 200);
-    const body = open.body as { ok?: boolean; days?: Array<{ scansStarted: number }> };
+    const body = open.body as { ok?: boolean; days?: Array<{ scansStarted: number; paywall?: { opened: number } }> };
     assert.equal(body.ok, true);
     assert.equal(body.days?.[0]?.scansStarted, 2);
+    assert.equal(body.days?.[0]?.paywall?.opened, 0);
+    assert.equal(JSON.stringify(body).includes("appUserId"), false);
   } finally {
     setKvForTests(null);
     resetRateGatesForTests();

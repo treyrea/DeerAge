@@ -27,7 +27,9 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `GET` | `/api/verify-record?id=rec_…` | Confirms a pre-shot record's signature and server time. `?json=1` returns JSON. No photos. |
 | `GET` | `/api/admin/harvests` | Admin. CSV of harvest checks. |
 | `GET` `PATCH` | `/api/admin/config` | Admin. Versions, feature flags, and remote copy. |
-| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts. No per-user rows. `days` is 1 to 30, default 14. |
+| `POST` | `/api/paywall-load` | App. Records whether the paywall loaded store prices. Does not change entitlement or free uses. |
+| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts, plus paywall counts. No per-user rows. `days` is 1 to 30, default 14. |
+| `GET` | `/api/admin/metrics?paywallUsers=1&day=` | Admin. That day's paywall rows: app user id, offerings outcome, and `deerage_free_uses`. |
 
 `POST /api/analyze` body:
 
@@ -97,6 +99,7 @@ Set these in the Vercel project. Copy `server/.env.example` to `server/.env` for
 | `PUSH_TOKEN_RATE_LIMIT_PER_MINUTE` | no | Token registrations per app user id. Default `10`. |
 | `EMAIL_RATE_LIMIT_PER_MINUTE` | no | Email opt-in and unsubscribe per id. Default `6`. |
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | no | Admin calls per caller. Default `30`. |
+| `PAYWALL_LOG_RATE_LIMIT_PER_MINUTE` | no | Paywall load reports per app user id. Default `30`. |
 | `FAIR_USE_DAILY` | no | Subscriber analyses per day. Default `10`. |
 | `FAIR_USE_MONTHLY` | no | Subscriber analyses per month. Default `40`. |
 | `FAIR_USE_TIMEZONE` | no | Calendar for those caps. Default `America/Chicago`. |
@@ -184,6 +187,24 @@ Access is granted when the RevenueCat subscriber has an unexpired entitlement na
 Anyone else gets 3 lifetime analyses, shared across Quick Check, Age, and Score. The count is the subscriber attribute `deerage_free_uses`, keyed by the RevenueCat app user id. Missing keys fail closed: the route returns `not_configured` and does not call OpenAI.
 
 A finished scan can be followed once, within 6 hours, by Score this rack or a full age read of that same photo. The server keeps a ticket on the scan id with a coarse photo fingerprint. A different photo, another hunter, a second try, or an expired ticket spends a free analysis as usual. Subscribers do not use the ticket. Their fair-use count is unchanged. `npm run admin -- metrics` prints the daily totals.
+
+## Paywall price log
+
+`POST /api/paywall-load` stores one row per app user id per Chicago day in the same Redis as the scan counts. The row is the id the app actually used, including a `local-` fallback. It records whether the public RevenueCat SDK key was in the bundle (`sdkKeyPresent`), and the offerings outcome: `loaded`, `empty`, `failed`, `not_configured`, or `pending`. `hung` means `getOfferings` was still running after 12 seconds. Package entries are package id, plan (`season`, `monthly`, or `other`), and whether a store product and a price were present. The price string is not stored. `freeUses` is `deerage_free_uses` read from RevenueCat at log time. The read does not spend a use and does not write the attribute.
+
+`errorCode` and `errorName` are short tokens. A value that looks like a key is dropped. Email, IDFA, and IP are not accepted.
+
+Daily counts are on `GET /api/admin/metrics` under `paywall`, with no user ids. `offeringsPending` is the hung timeout. `offeringsUnreported` is an open with no offerings result yet. `freeUses3OfferingsFailed` counts users whose latest outcome is `failed` and whose `deerage_free_uses` was at least 3.
+
+Rows for one day:
+
+```bash
+npm run admin -- metrics --paywall-users --day 2026-12-05 --free-uses-min 3 --offerings failed
+```
+
+`--seen failed` keeps a user whose offerings failed and a later attempt loaded. `freeUses: null` means the attribute could not be read; that row is omitted from `--free-uses-min`.
+
+Old apps that do not send this body keep working. The paywall does not wait on the log.
 
 Rate limit: `RATE_LIMIT_PER_MINUTE` (default 8) per app user id, stored in Redis so every instance shares it. Eval tokens use `EVAL_RATE_LIMIT_PER_MINUTE` (default 120).
 

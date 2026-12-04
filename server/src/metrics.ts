@@ -5,6 +5,7 @@
 
 import { allowBucket, ensureRedis, kv } from "./kv.js";
 import { dayStamp } from "./limits.js";
+import { emptyPaywallCounts, paywallUserFilter, readPaywallCountsByDay, readPaywallUsers, type PaywallDayCounts } from "./paywall-log.js";
 import { callerKey, catchApi, fail, limitFromEnv, ok, queryParam, requireAdmin, type Incoming, type Outgoing } from "./wire.js";
 
 const RETENTION_SECONDS = 100 * 24 * 60 * 60;
@@ -63,6 +64,7 @@ export interface DayMetrics {
   quotaExhausted: number;
   rescoreUses: number;
   rejected: Record<string, number>;
+  paywall: PaywallDayCounts;
 }
 
 function asCount(value: unknown): number {
@@ -94,6 +96,7 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
   const values = await kv().pipeline(keys.map((key) => ["GET", key]));
   const reasons = [...REJECT_REASONS, "other"];
   const perDay = 4 + reasons.length;
+  const paywall = await readPaywallCountsByDay(dates);
   return dates.map((date, index) => {
     const slice = values.slice(index * perDay, (index + 1) * perDay);
     const rejected: Record<string, number> = {};
@@ -108,6 +111,7 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
       quotaExhausted: asCount(slice[2]),
       rescoreUses: asCount(slice[3]),
       rejected,
+      paywall: paywall[index] ?? emptyPaywallCounts(),
     };
   });
 }
@@ -118,9 +122,31 @@ export async function handleAdminMetrics(req: Incoming): Promise<Outgoing> {
     ensureRedis();
     await allowBucket("admin", `admin:${callerKey(req)}`, limitFromEnv("ADMIN_RATE_LIMIT_PER_MINUTE", 30));
     requireAdmin(req);
+    const timezone = process.env.FAIR_USE_TIMEZONE?.trim() || "America/Chicago";
+    const usersFlag = queryParam(req, "paywallUsers");
+    if (usersFlag === "1" || usersFlag === "true") {
+      const day = queryParam(req, "day").trim() || dayStamp();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail(400, "invalid_request", "Day must be YYYY-MM-DD.");
+      const filter = paywallUserFilter({
+        offerings: queryParam(req, "offerings"),
+        seen: queryParam(req, "seen"),
+        freeUsesMin: queryParam(req, "freeUsesMin"),
+      });
+      const [paywall, users] = await Promise.all([
+        readPaywallCountsByDay([day]),
+        readPaywallUsers(day, filter),
+      ]);
+      return ok({
+        timezone,
+        date: day,
+        paywall: paywall[0] ?? emptyPaywallCounts(),
+        paywallUsers: users.users,
+        truncated: users.truncated,
+      });
+    }
     const requested = Number(queryParam(req, "days"));
     const days = await readScanMetrics(Number.isFinite(requested) && requested > 0 ? requested : 14);
-    return ok({ timezone: process.env.FAIR_USE_TIMEZONE?.trim() || "America/Chicago", days });
+    return ok({ timezone, days });
   } catch (error) {
     return catchApi(error, "Could not read scan counts.");
   }
