@@ -25,6 +25,7 @@ import { restoreScanPacks } from "../api/scan-credits";
 import { purchaseNotice } from "../lib/access";
 import { APPROVED_PRICES } from "../lib/approved-prices";
 import { MOMENT_VALUE_PROP, paywallOffer } from "../lib/paywall-offer";
+import { reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
@@ -107,13 +108,28 @@ export const TierPaywallScreen = () => {
         return;
       }
       if (!isRevenueCatEnabled()) {
+        reportPaywallLoad({
+          sdkKeyPresent: false,
+          preferredOfferingId: products.offeringId,
+          seasonProductId: products.seasonPassId,
+          monthlyProductId: products.monthlyId,
+          offerings: null,
+        });
         if (active) {
           setError("Subscriptions aren't available in this build.");
           setLoading(false);
         }
         return;
       }
-      const offerings = await getOfferings();
+      const offeringsPromise = getOfferings();
+      reportPaywallLoad({
+        sdkKeyPresent: true,
+        preferredOfferingId: products.offeringId,
+        seasonProductId: products.seasonPassId,
+        monthlyProductId: products.monthlyId,
+        offerings: offeringsPromise,
+      });
+      const offerings = await offeringsPromise;
       if (!active) return;
       if (!offerings.ok || !offerings.data.current) {
         setError("Plans couldn't be loaded. Check your connection and try again.");

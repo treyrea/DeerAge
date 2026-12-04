@@ -123,6 +123,7 @@ Commands
   harvests
   config:get
   metrics [--days 14]
+  metrics --paywall-users [--day YYYY-MM-DD] [--offerings failed] [--seen failed] [--free-uses-min 3]
   config:set [--min-supported 1.0.8] [--recommended 1.0.9] [--banner "The rut is on"]
              [--paywall-headline "..."] [--paywall-subhead "..."] [--home-tip "..."]
              [--region-note "Hunting {hunt}. Home is {home}. {sourced}"]
@@ -134,6 +135,13 @@ Omitted announcement status is published. Omitted poll status is open.
 poll:results splits votes into subscriber and free.
 push --dry-run counts tokens and does not send.
 emails prints CSV.
+metrics prints daily totals. Those totals include paywall counts and no user ids.
+metrics --paywall-users prints that day's rows: app user id, offerings outcome,
+and deerage_free_uses. --day is YYYY-MM-DD in FAIR_USE_TIMEZONE (default America/Chicago).
+--offerings is the latest outcome (loaded, empty, failed, not_configured, pending, unreported).
+pending means getOfferings was still running after 12 seconds. unreported means the
+screen opened and no offerings result arrived. --seen failed matches a failure even
+when a later attempt loaded.
 `);
 }
 
@@ -201,9 +209,23 @@ async function main() {
   if (command === "harvests") return call("GET", "/api/admin/harvests");
   if (command === "config:get") return call("GET", "/api/admin/config");
   if (command === "metrics") {
-    const days = one(flags, "days");
-    const query = days ? `?days=${encodeURIComponent(days)}` : "";
-    return call("GET", `/api/admin/metrics${query}`);
+    const params = new URLSearchParams();
+    const users = bools.has("paywall-users");
+    if (users) params.set("paywallUsers", "1");
+    const day = one(flags, "day");
+    if (day) params.set("day", day);
+    const offerings = one(flags, "offerings");
+    if (offerings) params.set("offerings", offerings);
+    const seen = one(flags, "seen");
+    if (seen) params.set("seen", seen);
+    const freeUsesMin = one(flags, "free-uses-min");
+    if (freeUsesMin) params.set("freeUsesMin", freeUsesMin);
+    if (!users) {
+      const days = one(flags, "days");
+      if (days) params.set("days", days);
+    }
+    const query = params.toString();
+    return call("GET", `/api/admin/metrics${query ? `?${query}` : ""}`);
   }
   if (command === "config:set") {
     const body: Record<string, unknown> = {};
