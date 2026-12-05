@@ -2,6 +2,14 @@ type ExpoPlugin = string | [string, Record<string, unknown>];
 
 type ExpoConfigFile = () => {
   expo: {
+    version?: string;
+    runtimeVersion?: { policy?: string };
+    updates?: {
+      enabled?: boolean;
+      checkAutomatically?: string;
+      fallbackToCacheTimeout?: number;
+      url?: string;
+    };
     plugins: ExpoPlugin[];
     ios?: { infoPlist?: Record<string, unknown> };
   };
@@ -53,6 +61,21 @@ describe("Meta config plugin", () => {
       advertiserIDCollectionEnabled: false,
       autoLogAppEventsEnabled: false,
       isAutoInitEnabled: false,
+    });
+  });
+
+  it("ships 1.0.12 and lets the first JS launch apply an update, not native startup", () => {
+    delete process.env.FACEBOOK_APP_ID;
+    delete process.env.FACEBOOK_CLIENT_TOKEN;
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const config = loadConfig();
+    warn.mockRestore();
+    expect(config.expo.version).toBe("1.0.12");
+    expect(config.expo.runtimeVersion).toEqual({ policy: "appVersion" });
+    expect(config.expo.updates).toMatchObject({
+      enabled: true,
+      checkAutomatically: "ON_ERROR_RECOVERY",
+      fallbackToCacheTimeout: 0,
     });
   });
 
