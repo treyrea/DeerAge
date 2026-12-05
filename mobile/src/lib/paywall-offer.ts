@@ -1,6 +1,7 @@
 /**
- * Paywall order. Prices are the store priceString. A missing Season Pass
- * product hides that card and leaves Monthly, which is today's paywall.
+ * Paywall order, most expensive first: Season Pass, Monthly, Weekend Pack.
+ * Prices are the store priceString. A missing product hides that card.
+ * Season Pass stays selected. Monthly is selected when Season Pass is hidden.
  */
 
 import { type PaywallResultSummary } from "./products";
@@ -8,7 +9,10 @@ import { SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
 
 export const SEASON_PASS_DETAIL = "Through Jan 31 — one payment, no renewal";
 export const MONTHLY_DETAIL = "Billed every month. Cancel anytime.";
+export const WEEKEND_PACK_DETAIL = "10 scans, no subscription, never expire";
 export const MOMENT_VALUE_PROP = "Keep aging bucks like this one.";
+
+export type PaywallPlanId = "season" | "monthly" | "pack";
 
 export interface PricedPackage {
   productId: string;
@@ -16,7 +20,7 @@ export interface PricedPackage {
 }
 
 export interface PaywallPlan {
-  id: "season" | "monthly";
+  id: PaywallPlanId;
   title: string;
   detail: string;
   priceLabel: string;
@@ -38,6 +42,7 @@ export function paywallOffer(input: {
   packages: PricedPackage[];
   seasonProductId?: string;
   monthlyProductId: string;
+  packProductId?: string;
 }): PaywallOffer {
   const seasonId = input.seasonProductId?.trim() || SEASON_PASS_PRODUCT_ID;
   const seasonPrice = priceOf(input.packages, seasonId);
@@ -61,9 +66,31 @@ export function paywallOffer(input: {
       productId: input.monthlyProductId,
     });
   }
+  const packId = input.packProductId?.trim() ?? "";
+  const packPrice = packId ? priceOf(input.packages, packId) : "";
+  if (packId && packPrice) {
+    plans.push({
+      id: "pack",
+      title: "Weekend Pack",
+      detail: WEEKEND_PACK_DETAIL,
+      priceLabel: packPrice,
+      productId: packId,
+    });
+  }
   const seasonHidden = !seasonPrice;
   const selected: "season" | "monthly" = seasonHidden ? "monthly" : "season";
   return { plans, selected, seasonHidden };
+}
+
+/** Bottom-of-paywall terms for the selected card. A pack is a one-time purchase. */
+export function paywallDisclosure(planId: PaywallPlanId): string {
+  if (planId === "pack") {
+    return "One-time purchase charged to your Apple ID. Not a subscription. These scans never expire.";
+  }
+  if (planId === "monthly") {
+    return "Billed every month until you cancel in App Store settings. Payment is charged to your Apple ID.";
+  }
+  return "One-time payment charged to your Apple ID. Season Pass does not renew.";
 }
 
 export function paywallMoment(input: {

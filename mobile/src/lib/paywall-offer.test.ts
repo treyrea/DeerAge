@@ -1,5 +1,13 @@
-import { MONTHLY_PRODUCT_ID } from "./products";
-import { MOMENT_VALUE_PROP, MONTHLY_DETAIL, SEASON_PASS_DETAIL, paywallMoment, paywallOffer } from "./paywall-offer";
+import { MONTHLY_PRODUCT_ID, SCAN_PACK_10_ID } from "./products";
+import {
+  MOMENT_VALUE_PROP,
+  MONTHLY_DETAIL,
+  SEASON_PASS_DETAIL,
+  WEEKEND_PACK_DETAIL,
+  paywallDisclosure,
+  paywallMoment,
+  paywallOffer,
+} from "./paywall-offer";
 import { SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
 
 describe("paywall ordering", () => {
@@ -41,6 +49,78 @@ describe("paywall ordering", () => {
     });
     expect(offer.seasonHidden).toBe(true);
     expect(offer.selected).toBe("monthly");
+  });
+
+  it("lists Season Pass, Monthly, then Weekend Pack, with Season Pass selected", () => {
+    const offer = paywallOffer({
+      packages: [
+        { productId: SCAN_PACK_10_ID, priceString: "$2.99" },
+        { productId: MONTHLY_PRODUCT_ID, priceString: "$12.99" },
+        { productId: SEASON_PASS_PRODUCT_ID, priceString: "€19,99" },
+      ],
+      monthlyProductId: MONTHLY_PRODUCT_ID,
+      seasonProductId: SEASON_PASS_PRODUCT_ID,
+      packProductId: SCAN_PACK_10_ID,
+    });
+    expect(offer.plans.map((plan) => plan.id)).toEqual(["season", "monthly", "pack"]);
+    expect(offer.plans.map((plan) => plan.title)).toEqual(["Season Pass", "Monthly", "Weekend Pack"]);
+    expect(offer.plans.map((plan) => plan.priceLabel)).toEqual(["€19,99", "$12.99", "$2.99"]);
+    expect(offer.plans[2]?.detail).toBe(WEEKEND_PACK_DETAIL);
+    expect(offer.plans[2]?.detail).toBe("10 scans, no subscription, never expire");
+    expect(offer.selected).toBe("season");
+    expect(offer.seasonHidden).toBe(false);
+    expect(paywallDisclosure("pack")).toMatch(/One-time purchase/);
+    expect(paywallDisclosure("pack")).toMatch(/Not a subscription/);
+    expect(paywallDisclosure("pack").toLowerCase()).not.toMatch(/renew/);
+    expect(paywallDisclosure("season").toLowerCase()).not.toMatch(/every month/);
+    expect(paywallDisclosure("monthly").toLowerCase()).toMatch(/every month/);
+  });
+
+  it("hides Weekend Pack when the product is missing and still selects Season Pass", () => {
+    const offer = paywallOffer({
+      packages: [
+        { productId: SEASON_PASS_PRODUCT_ID, priceString: "$19.99" },
+        { productId: MONTHLY_PRODUCT_ID, priceString: "$12.99" },
+      ],
+      monthlyProductId: MONTHLY_PRODUCT_ID,
+      seasonProductId: SEASON_PASS_PRODUCT_ID,
+      packProductId: SCAN_PACK_10_ID,
+    });
+    expect(offer.plans.map((plan) => plan.id)).toEqual(["season", "monthly"]);
+    expect(offer.selected).toBe("season");
+    expect(offer.seasonHidden).toBe(false);
+  });
+
+  it("hides Weekend Pack when the store price is blank", () => {
+    const offer = paywallOffer({
+      packages: [
+        { productId: SEASON_PASS_PRODUCT_ID, priceString: "$19.99" },
+        { productId: MONTHLY_PRODUCT_ID, priceString: "$12.99" },
+        { productId: SCAN_PACK_10_ID, priceString: "  " },
+      ],
+      monthlyProductId: MONTHLY_PRODUCT_ID,
+      packProductId: SCAN_PACK_10_ID,
+    });
+    expect(offer.plans.map((plan) => plan.id)).toEqual(["season", "monthly"]);
+    expect(offer.selected).toBe("season");
+  });
+
+  it("selects Monthly when Season Pass is hidden and still lists Weekend Pack", () => {
+    const offer = paywallOffer({
+      packages: [
+        { productId: MONTHLY_PRODUCT_ID, priceString: "$12.99" },
+        { productId: SCAN_PACK_10_ID, priceString: "£2.99" },
+      ],
+      monthlyProductId: MONTHLY_PRODUCT_ID,
+      seasonProductId: SEASON_PASS_PRODUCT_ID,
+      packProductId: SCAN_PACK_10_ID,
+    });
+    expect(offer.seasonHidden).toBe(true);
+    expect(offer.selected).toBe("monthly");
+    expect(offer.plans.map((plan) => plan.id)).toEqual(["monthly", "pack"]);
+    expect(offer.plans[1]?.priceLabel).toBe("£2.99");
+    expect(offer.plans[0]?.detail).toBe(MONTHLY_DETAIL);
+    expect(offer.plans[0]?.title).toBe("Monthly");
   });
 });
 

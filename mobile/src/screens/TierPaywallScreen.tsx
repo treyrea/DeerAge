@@ -1,7 +1,10 @@
 /**
- * Season Pass and Monthly. Prices come from the RevenueCat "default" offering,
+ * Season Pass, Monthly, and Weekend Pack.
+ * Subscription prices come from the RevenueCat "default" offering,
  * or the current offering when "default" is missing.
- * Nothing is granted unless CustomerInfo contains an active entitlement.
+ * Weekend Pack is the consumable deerage_scans_10, loaded by product id.
+ * A subscription is granted only when CustomerInfo has an active entitlement.
+ * A pack is granted only after the server claims that transaction.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -16,15 +19,18 @@ import type { PurchasesPackage } from "react-native-purchases";
 import {
   addCustomerInfoUpdateListener,
   getOfferings,
+  getStoreProducts,
   isRevenueCatEnabled,
   purchasePackage,
+  purchaseStoreProduct,
   trackPaywallImpression,
+  type StoreProduct,
 } from "../lib/revenuecatClient";
-import { type PaywallResultSummary } from "../lib/products";
-import { restoreScanPacks } from "../api/scan-credits";
-import { purchaseNotice } from "../lib/access";
+import { SCAN_PACK_10_ID, type PaywallResultSummary } from "../lib/products";
+import { claimScanPack, restoreScanPacks } from "../api/scan-credits";
+import { purchaseNotice, purchaseWasCancelled } from "../lib/access";
 import { APPROVED_PRICES } from "../lib/approved-prices";
-import { MOMENT_VALUE_PROP, paywallOffer } from "../lib/paywall-offer";
+import { MOMENT_VALUE_PROP, paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
 import { reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
 import { useSubscriptionStore } from "../state/subscriptionStore";
@@ -38,12 +44,30 @@ type PaywallRoute = RouteProp<{
 }, "TierPaywall">;
 
 interface PlanCard {
-  id: "season" | "monthly";
+  id: PaywallPlanId;
   title: string;
   detail: string;
   priceLabel: string;
+  productId: string;
   trialLabel: string | null;
   package: PurchasesPackage | null;
+  storeProduct: StoreProduct | null;
+}
+
+/** A slow consumable lookup must not hold Season Pass and Monthly. */
+const PACK_GRACE_MS = 400;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function pricedPack(result: Awaited<ReturnType<typeof getStoreProducts>>): StoreProduct | null {
+  if (!result.ok) return null;
+  const match = result.data.find((product) => product.identifier === SCAN_PACK_10_ID) ?? null;
+  if (!match?.priceString?.trim()) return null;
+  return match;
 }
 
 function trialCopy(pkg: PurchasesPackage, priceLabel: string): string | null {
@@ -71,9 +95,8 @@ export const TierPaywallScreen = () => {
   const recordsOn = useRemoteConfig((s) => s.flags.preShotRecord);
   const products = useRemoteConfig((s) => s.products) ?? DEFAULT_PRODUCTS;
 
-  const [season, setSeason] = useState<PlanCard | null>(null);
-  const [monthly, setMonthly] = useState<PlanCard | null>(null);
-  const [selected, setSelected] = useState<"season" | "monthly">("season");
+  const [plans, setPlans] = useState<PlanCard[]>([]);
+  const [selected, setSelected] = useState<PaywallPlanId>("season");
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -95,14 +118,14 @@ export const TierPaywallScreen = () => {
           packages: [
             { productId: products.seasonPassId, priceString: APPROVED_PRICES.season },
             { productId: products.monthlyId, priceString: APPROVED_PRICES.monthly },
+            { productId: SCAN_PACK_10_ID, priceString: APPROVED_PRICES.scans10 },
           ],
           seasonProductId: products.seasonPassId,
           monthlyProductId: products.monthlyId,
+          packProductId: SCAN_PACK_10_ID,
         });
-        const seasonPlan = offer.plans.find((plan) => plan.id === "season");
-        const monthlyPlan = offer.plans.find((plan) => plan.id === "monthly");
-        setSeason(seasonPlan ? { ...seasonPlan, trialLabel: null, package: null } : null);
-        setMonthly(monthlyPlan ? { ...monthlyPlan, trialLabel: null, package: null } : null);
+        if (!active) return;
+        setPlans(offer.plans.map((plan) => ({ ...plan, trialLabel: null, package: null, storeProduct: null })));
         setSelected(offer.selected);
         setLoading(false);
         return;
@@ -113,6 +136,7 @@ export const TierPaywallScreen = () => {
           preferredOfferingId: products.offeringId,
           seasonProductId: products.seasonPassId,
           monthlyProductId: products.monthlyId,
+          packProductId: SCAN_PACK_10_ID,
           offerings: null,
         });
         if (active) {
@@ -122,12 +146,18 @@ export const TierPaywallScreen = () => {
         return;
       }
       const offeringsPromise = getOfferings();
+      const packPromise = getStoreProducts([SCAN_PACK_10_ID]).then(
+        (result) => result,
+        () => ({ ok: false as const, reason: "sdk_error" as const }),
+      );
       reportPaywallLoad({
         sdkKeyPresent: true,
         preferredOfferingId: products.offeringId,
         seasonProductId: products.seasonPassId,
         monthlyProductId: products.monthlyId,
+        packProductId: SCAN_PACK_10_ID,
         offerings: offeringsPromise,
+        storeProducts: packPromise,
       });
       const offerings = await offeringsPromise;
       if (!active) return;
@@ -139,31 +169,53 @@ export const TierPaywallScreen = () => {
       const current = offerings.data.current;
       const planOffering = offerings.data.all[products.offeringId] ?? current;
       await trackPaywallImpression(planOffering);
+      if (!active) return;
       const packages = planOffering.availablePackages;
-      const offer = paywallOffer({
-        packages: packages.map((pkg) => ({
-          productId: pkg.product.identifier,
-          priceString: pkg.product.priceString ?? "",
-        })),
-        seasonProductId: products.seasonPassId,
-        monthlyProductId: products.monthlyId,
-      });
       const seasonPackage = packages.find((pkg) => pkg.product.identifier === products.seasonPassId) ?? null;
       const monthlyPackage = packages.find((pkg) => pkg.product.identifier === products.monthlyId) ?? null;
-      const seasonPlan = offer.plans.find((plan) => plan.id === "season");
-      const monthlyPlan = offer.plans.find((plan) => plan.id === "monthly");
-      setSeason(seasonPlan ? {
-        ...seasonPlan,
-        trialLabel: seasonPackage ? trialCopy(seasonPackage, seasonPlan.priceLabel) : null,
-        package: seasonPackage,
-      } : null);
-      setMonthly(monthlyPlan ? {
-        ...monthlyPlan,
-        trialLabel: monthlyPackage ? trialCopy(monthlyPackage, monthlyPlan.priceLabel) : null,
-        package: monthlyPackage,
-      } : null);
-      setSelected(offer.selected);
-      setLoading(false);
+      const subscriptionPriced = packages.map((pkg) => ({
+        productId: pkg.product.identifier,
+        priceString: pkg.product.priceString ?? "",
+      }));
+
+      const show = (packProduct: StoreProduct | null, choose: boolean) => {
+        const priced = [...subscriptionPriced];
+        if (packProduct) {
+          priced.push({ productId: packProduct.identifier, priceString: packProduct.priceString ?? "" });
+        }
+        const offer = paywallOffer({
+          packages: priced,
+          seasonProductId: products.seasonPassId,
+          monthlyProductId: products.monthlyId,
+          packProductId: SCAN_PACK_10_ID,
+        });
+        const next = offer.plans.map((plan) => {
+          const pkg = plan.id === "season" ? seasonPackage : plan.id === "monthly" ? monthlyPackage : null;
+          return {
+            ...plan,
+            trialLabel: pkg ? trialCopy(pkg, plan.priceLabel) : null,
+            package: pkg,
+            storeProduct: plan.id === "pack" ? packProduct : null,
+          };
+        });
+        if (!active) return;
+        setPlans(next);
+        if (choose) setSelected(offer.selected);
+        setLoading(false);
+      };
+
+      const raced = await Promise.race([
+        packPromise.then((result) => ({ ready: true as const, result })),
+        delay(PACK_GRACE_MS).then(() => ({ ready: false as const, result: null })),
+      ]);
+      if (!active) return;
+      if (raced.ready) {
+        show(pricedPack(raced.result), true);
+        return;
+      }
+      show(null, true);
+      const late = pricedPack(await packPromise);
+      if (late) show(late, false);
     };
     void load();
 
@@ -176,9 +228,10 @@ export const TierPaywallScreen = () => {
     };
   }, [applyCustomerInfo, close, products.offeringId, products.seasonPassId, products.monthlyId]);
 
-  const selectedPlan = selected === "season" ? season : monthly;
+  const season = plans.find((plan) => plan.id === "season") ?? null;
+  const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
 
-  const buy = async (pkg: PurchasesPackage | null) => {
+  const buyPlan = async (pkg: PurchasesPackage | null) => {
     if (!pkg) {
       setError("This plan isn't available for purchase yet.");
       return;
@@ -199,6 +252,42 @@ export const TierPaywallScreen = () => {
     }
     softPulse();
     close();
+  };
+
+  const buyPack = async (plan: PlanCard) => {
+    if (!plan.storeProduct) {
+      setError("This plan isn't available for purchase yet.");
+      return;
+    }
+    setPurchasing(true);
+    setError(null);
+    const result = await purchaseStoreProduct(plan.storeProduct);
+    if (!result.ok) {
+      setPurchasing(false);
+      if (!purchaseWasCancelled(result.error)) setError("No scans were added.");
+      return;
+    }
+    const transactionId = result.data.transaction?.transactionIdentifier ?? "";
+    const claimed = await claimScanPack(result.data.productIdentifier || plan.productId, transactionId);
+    setPurchasing(false);
+    if (!claimed.ok) {
+      setError("The App Store finished, but the scans haven't been added yet. Tap Restore when you have a signal.");
+      return;
+    }
+    softPulse();
+    close();
+  };
+
+  const buy = async () => {
+    if (!selectedPlan) {
+      setError("This plan isn't available for purchase yet.");
+      return;
+    }
+    if (selectedPlan.id === "pack") {
+      await buyPack(selectedPlan);
+      return;
+    }
+    await buyPlan(selectedPlan.package);
   };
 
   const onRestore = async () => {
@@ -222,7 +311,7 @@ export const TierPaywallScreen = () => {
       close();
       return;
     }
-    setError("No active subscription was found for this Apple ID.");
+    setError("No active subscription or weekend pack was found for this Apple ID.");
   };
 
   return (
@@ -278,7 +367,7 @@ export const TierPaywallScreen = () => {
 
           {loading ? <ActivityIndicator color="#D4AF37" /> : null}
 
-          {[season, monthly].filter((plan): plan is PlanCard => plan !== null).map((plan) => {
+          {plans.map((plan) => {
             const isSelected = selected === plan.id;
             return (
               <Pressable
@@ -299,7 +388,6 @@ export const TierPaywallScreen = () => {
                 </View>
                 <Text style={{ color: "#E5D4B8", marginTop: 4 }}>{plan.detail}</Text>
                 {plan.trialLabel ? <Text style={{ color: "#bbf7d0", marginTop: 6 }}>{plan.trialLabel}</Text> : null}
-                {plan.id === "season" ? <Text style={{ color: "#D4AF37", marginTop: 6, fontSize: 12, fontWeight: "700" }}>BEST FOR THE SEASON</Text> : null}
               </Pressable>
             );
           })}
@@ -307,7 +395,7 @@ export const TierPaywallScreen = () => {
           {error ? <Text style={{ color: "#fecaca", textAlign: "center", marginVertical: 8 }}>{error}</Text> : null}
 
           <Pressable
-            onPress={() => void buy(selectedPlan?.package ?? null)}
+            onPress={() => void buy()}
             disabled={purchasing || loading}
             style={{ backgroundColor: "#D4AF37", borderRadius: 14, paddingVertical: 16, alignItems: "center", marginTop: 8 }}
           >
@@ -317,6 +405,12 @@ export const TierPaywallScreen = () => {
               </Text>
             )}
           </Pressable>
+
+          {selectedPlan ? (
+            <Text style={{ color: "#8B7355", fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 14 }}>
+              {paywallDisclosure(selectedPlan.id)}
+            </Text>
+          ) : null}
 
           {/* Old Scout / Hunter / Trophy / Outfitter plans stay on sale and
               restorable, but they are no longer merchandised on this paywall. */}
