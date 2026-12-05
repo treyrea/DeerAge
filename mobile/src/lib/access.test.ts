@@ -1,5 +1,5 @@
 import { allowanceLine, isLegacyProduct, planLabelFor } from "./products";
-import { canStartScan, purchaseNotice } from "./access";
+import { canStartScan, purchaseNotice, purchaseWasCancelled } from "./access";
 import { compareVersions } from "./version";
 
 describe("purchase", () => {
@@ -9,6 +9,14 @@ describe("purchase", () => {
 
   it("tells the hunter a failed purchase was not charged", () => {
     expect(purchaseNotice("StoreKit error")).toMatch(/not been charged/);
+  });
+
+  it("treats a dismissed store sheet as a cancel", () => {
+    expect(purchaseWasCancelled("User cancelled")).toBe(true);
+    expect(purchaseWasCancelled({ userCancelled: true, message: "Purchase was cancelled." })).toBe(true);
+    expect(purchaseWasCancelled({ readableErrorCode: "PurchaseCancelledError" })).toBe(true);
+    expect(purchaseWasCancelled({ message: "Network error" })).toBe(false);
+    expect(purchaseWasCancelled(null)).toBe(false);
   });
 });
 

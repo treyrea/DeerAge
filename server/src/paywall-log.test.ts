@@ -147,6 +147,8 @@ test("paywall load rows are queryable and the daily counts have no user id", asy
       packages: [
         { id: "season", plan: "season", storeProduct: true, priced: true, priceString: "$19.99", productId: "deerage_season_2026" },
         { id: "$rc_monthly", plan: "monthly", storeProduct: true, priced: false },
+        { id: "pack", plan: "pack", storeProduct: true, priced: true, priceString: "$2.99", productId: "deerage_scans_10" },
+        { id: "lifetime", plan: "lifetime", storeProduct: true, priced: true },
         { id: "appl_not_a_key", plan: "other", storeProduct: true, priced: true },
       ],
     }));
@@ -163,6 +165,8 @@ test("paywall load rows are queryable and the daily counts have no user id", asy
     assert.deepEqual(sawBody.paywallUsers?.[0]?.packages, [
       { id: "season", plan: "season", storeProduct: true, priced: true },
       { id: "$rc_monthly", plan: "monthly", storeProduct: true, priced: false },
+      { id: "pack", plan: "pack", storeProduct: true, priced: true },
+      { id: "lifetime", plan: "other", storeProduct: true, priced: true },
     ]);
     assert.deepEqual(sawBody.paywallUsers?.[0]?.seen, ["opened", "failed", "loaded"]);
     assert.equal(sawBody.paywall?.freeUses3OfferingsLoaded, 1);

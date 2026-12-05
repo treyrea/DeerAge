@@ -13,6 +13,7 @@ import {
   classifyAppUserId,
   classifyOfferings,
   offeringsErrorFacts,
+  withPackProduct,
   type AppUserIdKind,
   type ClassifiedOfferings,
   type RawOfferings,
@@ -45,7 +46,10 @@ export interface PaywallLoadWatch {
   preferredOfferingId: string;
   seasonProductId: string;
   monthlyProductId: string;
+  packProductId?: string;
   offerings: Promise<unknown> | null;
+  /** Consumable lookup. The Weekend Pack is not in the subscription offering. */
+  storeProducts?: Promise<unknown> | null;
 }
 
 function asSnapshot(value: unknown): OfferingsSnapshot | null {
@@ -82,13 +86,17 @@ function rawFromSnapshot(snapshot: OfferingsSnapshot, preferredOfferingId: strin
 }
 
 function classifiedFrom(input: PaywallLoadWatch, result: unknown, error: unknown): ClassifiedOfferings {
+  const ids = {
+    seasonProductId: input.seasonProductId,
+    monthlyProductId: input.monthlyProductId,
+    packProductId: input.packProductId,
+  };
   if (error) {
     const facts = offeringsErrorFacts(error);
     return classifyOfferings({
       sdkKeyPresent: input.sdkKeyPresent,
       raw: { ok: false, reason: "sdk_error", errorCode: facts.errorCode || "sdk_error", errorName: facts.errorName },
-      seasonProductId: input.seasonProductId,
-      monthlyProductId: input.monthlyProductId,
+      ...ids,
     });
   }
   const snapshot = asSnapshot(result);
@@ -96,8 +104,7 @@ function classifiedFrom(input: PaywallLoadWatch, result: unknown, error: unknown
     return classifyOfferings({
       sdkKeyPresent: input.sdkKeyPresent,
       raw: { ok: false, reason: "sdk_error", errorCode: "sdk_error" },
-      seasonProductId: input.seasonProductId,
-      monthlyProductId: input.monthlyProductId,
+      ...ids,
     });
   }
   return classifyOfferings({
@@ -105,8 +112,7 @@ function classifiedFrom(input: PaywallLoadWatch, result: unknown, error: unknown
     raw: snapshot.ok
       ? rawFromSnapshot(snapshot, input.preferredOfferingId)
       : { ok: false, reason: snapshot.reason, ...offeringsErrorFacts(snapshot.error) },
-    seasonProductId: input.seasonProductId,
-    monthlyProductId: input.monthlyProductId,
+    ...ids,
   });
 }
 
@@ -191,6 +197,26 @@ async function run(input: PaywallLoadWatch): Promise<void> {
     );
   }
 
+  let packSettled = !input.storeProducts;
+  let packResult: unknown = null;
+  if (input.storeProducts) {
+    input.storeProducts.then(
+      (value) => {
+        packSettled = true;
+        packResult = value;
+      },
+      () => {
+        packSettled = true;
+        packResult = { ok: false };
+      },
+    );
+  }
+
+  const attachPack = (classified: ClassifiedOfferings): ClassifiedOfferings => {
+    if (!input.packProductId || !packSettled) return classified;
+    return withPackProduct(classified, input.packProductId, packResult);
+  };
+
   const who = await resolveIdentity(input.sdkKeyPresent);
   const facts = await runtimeFacts();
   const common = { ...who, ...facts };
@@ -202,19 +228,39 @@ async function run(input: PaywallLoadWatch): Promise<void> {
 
   await post({ ...common, phase: "opened", hung: false, ...classifyOfferings({ sdkKeyPresent: true, raw: null }) });
 
+  const postOfferings = async (classified: ClassifiedOfferings, hung: boolean): Promise<void> => {
+    if (classified.offerings === "loaded" && input.packProductId && input.storeProducts && !packSettled) {
+      const extra = PAYWALL_OFFERINGS_TIMEOUT_MS - (Date.now() - started);
+      if (extra > 0) {
+        await Promise.race([
+          input.storeProducts.then(() => undefined, () => undefined),
+          delay(extra),
+        ]);
+      }
+    }
+    await post({ ...common, phase: "offerings", hung, ...attachPack(classified) });
+    if (classified.offerings !== "loaded" || !input.packProductId || !input.storeProducts || packSettled) return;
+    try {
+      await input.storeProducts;
+    } catch {
+      // The rejection handler already recorded a miss.
+    }
+    await post({ ...common, phase: "offerings", hung: false, ...attachPack(classified) });
+  };
+
   const remaining = PAYWALL_OFFERINGS_TIMEOUT_MS - (Date.now() - started);
   if (!settled) await delay(remaining);
   if (!settled) {
     await post({ ...common, phase: "offerings", hung: true, ...classifyOfferings({ sdkKeyPresent: true, raw: null }) });
     try {
       const finalResult = await input.offerings;
-      await post({ ...common, phase: "offerings", hung: false, ...classifiedFrom(input, finalResult, null) });
+      await postOfferings(classifiedFrom(input, finalResult, null), false);
     } catch (error) {
-      await post({ ...common, phase: "offerings", hung: false, ...classifiedFrom(input, null, error) });
+      await postOfferings(classifiedFrom(input, null, error), false);
     }
     return;
   }
-  await post({ ...common, phase: "offerings", hung: false, ...classifiedFrom(input, rejected ? null : result, rejected) });
+  await postOfferings(classifiedFrom(input, rejected ? null : result, rejected), false);
 }
 
 /** Fire-and-forget. Does not change what the paywall shows or sells. */

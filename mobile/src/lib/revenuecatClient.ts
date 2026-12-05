@@ -26,7 +26,7 @@ import Purchases, {
 } from "react-native-purchases";
 import { linkMetaAttribution } from "./metaAttribution";
 
-type StoreProduct = Awaited<ReturnType<typeof Purchases.getProducts>>[number];
+export type StoreProduct = Awaited<ReturnType<typeof Purchases.getProducts>>[number];
 
 // Check if running on web
 const isWeb = Platform.OS === "web";
@@ -250,7 +250,7 @@ export const purchasePackage = (
   });
 };
 
-/** Consumables are loaded by product id. The paywall does not sell scan packs. This stays so a pack can still be purchased and claimed. */
+/** Consumables are loaded by product id. They are not packages in the subscription offering. */
 export const getStoreProducts = (
   productIds: string[],
 ): Promise<RevenueCatResult<StoreProduct[]>> => {

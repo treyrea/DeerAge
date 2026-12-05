@@ -27,7 +27,7 @@ type AppUserIdKind = (typeof APP_USER_ID_KINDS)[number];
 const PAYWALL_PHASES = ["opened", "offerings"] as const;
 type PaywallPhase = (typeof PAYWALL_PHASES)[number];
 
-type PaywallPlan = "season" | "monthly" | "other";
+type PaywallPlan = "season" | "monthly" | "pack" | "other";
 
 interface PaywallPackageFact {
   id: string;
@@ -249,7 +249,9 @@ function packagesFrom(value: unknown): PaywallPackageFact[] {
     const row = item as Record<string, unknown>;
     const id = paywallToken(row.id, 64);
     if (!id) continue;
-    const plan: PaywallPlan = row.plan === "season" || row.plan === "monthly" || row.plan === "other" ? row.plan : "other";
+    const plan: PaywallPlan = row.plan === "season" || row.plan === "monthly" || row.plan === "pack" || row.plan === "other"
+      ? row.plan
+      : "other";
     facts.push({
       id,
       plan,

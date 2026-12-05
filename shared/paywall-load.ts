@@ -9,6 +9,9 @@ export const PAYWALL_OFFERINGS_TIMEOUT_MS = 12_000;
 
 export const MONTHLY_PRODUCT_ID = "deerage_monthly";
 
+/** Weekend Pack consumable. Logged as plan `pack`, never as a price or product id. */
+export const PACK_PRODUCT_ID = "deerage_scans_10";
+
 export const OFFERINGS_OUTCOMES = ["pending", "loaded", "empty", "failed", "not_configured"] as const;
 export type OfferingsOutcome = (typeof OFFERINGS_OUTCOMES)[number];
 
@@ -22,7 +25,7 @@ export type SeenToken = (typeof SEEN_TOKENS)[number];
 export const APP_USER_ID_KINDS = ["revenuecat", "local_fallback", "missing"] as const;
 export type AppUserIdKind = (typeof APP_USER_ID_KINDS)[number];
 
-export const PAYWALL_PLANS = ["season", "monthly", "other"] as const;
+export const PAYWALL_PLANS = ["season", "monthly", "pack", "other"] as const;
 export type PaywallPlan = (typeof PAYWALL_PLANS)[number];
 
 export const PAYWALL_PHASES = ["opened", "offerings"] as const;
@@ -101,10 +104,11 @@ export function packageHasPrice(priceString: unknown, price: unknown): boolean {
 export function planForPackage(
   packageId: string,
   productId: string,
-  ids?: { seasonProductId?: string; monthlyProductId?: string },
+  ids?: { seasonProductId?: string; monthlyProductId?: string; packProductId?: string },
 ): PaywallPlan {
   const season = ids?.seasonProductId?.trim() || SEASON_PASS_PRODUCT_ID;
   const monthly = ids?.monthlyProductId?.trim() || MONTHLY_PRODUCT_ID;
+  const pack = ids?.packProductId?.trim() || PACK_PRODUCT_ID;
   if (
     productId === season
     || productId === SEASON_PASS_PRODUCT_ID
@@ -122,12 +126,13 @@ export function planForPackage(
   ) {
     return "monthly";
   }
+  if (productId === pack || productId === PACK_PRODUCT_ID || packageId === "pack") return "pack";
   return "other";
 }
 
 function packageFacts(
   packages: RawPackage[] | undefined,
-  ids?: { seasonProductId?: string; monthlyProductId?: string },
+  ids?: { seasonProductId?: string; monthlyProductId?: string; packProductId?: string },
 ): PaywallPackageFact[] {
   const facts: PaywallPackageFact[] = [];
   for (const pkg of packages ?? []) {
@@ -156,8 +161,13 @@ export function classifyOfferings(input: {
   raw: RawOfferings | null;
   seasonProductId?: string;
   monthlyProductId?: string;
+  packProductId?: string;
 }): ClassifiedOfferings {
-  const ids = { seasonProductId: input.seasonProductId, monthlyProductId: input.monthlyProductId };
+  const ids = {
+    seasonProductId: input.seasonProductId,
+    monthlyProductId: input.monthlyProductId,
+    packProductId: input.packProductId,
+  };
   if (!input.sdkKeyPresent) {
     return {
       offerings: "not_configured",
@@ -220,6 +230,45 @@ export function classifyOfferings(input: {
     errorCode: "",
     errorName: "",
   };
+}
+
+function packLookup(productId: string, storeResult: unknown): { found: boolean; priceString: unknown; price: unknown } {
+  const missed = { found: false, priceString: "", price: 0 };
+  if (!storeResult || typeof storeResult !== "object") return missed;
+  const row = storeResult as { ok?: unknown; data?: unknown };
+  if (row.ok !== true || !Array.isArray(row.data)) return missed;
+  const match = row.data.find((item) => {
+    if (!item || typeof item !== "object") return false;
+    return (item as { identifier?: unknown }).identifier === productId;
+  }) as { priceString?: unknown; price?: unknown } | undefined;
+  if (!match) return missed;
+  return { found: true, priceString: match.priceString, price: match.price };
+}
+
+/**
+ * Adds the Weekend Pack to a loaded offerings report.
+ * The product id and the price stay out of the row. A failed offerings
+ * result is unchanged. A pack row already classified from the offering is kept
+ * when the store lookup did not find the product.
+ */
+export function withPackProduct(
+  classified: ClassifiedOfferings,
+  productId: string,
+  storeResult: unknown,
+): ClassifiedOfferings {
+  const id = productId.trim();
+  if (!id || classified.offerings !== "loaded") return classified;
+  const lookup = packLookup(id, storeResult);
+  const existing = classified.packages.some((pkg) => pkg.plan === "pack" || pkg.id === "pack");
+  if (!lookup.found && existing) return classified;
+  const fact: PaywallPackageFact = {
+    id: "pack",
+    plan: "pack",
+    storeProduct: lookup.found,
+    priced: lookup.found && packageHasPrice(lookup.priceString, lookup.price),
+  };
+  const rest = classified.packages.filter((pkg) => pkg.plan !== "pack" && pkg.id !== "pack");
+  return { ...classified, packages: [...rest, fact].slice(0, 12) };
 }
 
 /** Code and name only. Message text is ignored, including when it contains a key. */

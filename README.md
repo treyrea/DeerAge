@@ -67,7 +67,7 @@ Approved App Store prices to create and attach in RevenueCat. The app does not c
 
 - `deerage_season_2026` — Season Pass, non-renewing subscription, $19.99, no trial, entitlement `deerage_pro`, access through Jan 31, 2027 end of day Central (`2027-01-31T23:59:59-06:00`). RevenueCat may not set an expiry; the app and server enforce that end.
 - `deerage_monthly` — Monthly, $12.99, entitlement `deerage_pro`.
-- `deerage_scans_10` — 10 scans, $2.99. Not offered for purchase. A balance already on the account is still spent.
+- `deerage_scans_10` — Weekend Pack, 10 scans, $2.99, consumable. Sold on the paywall. One-time purchase, not a subscription. Credits never expire. The price on screen is the store price string.
 - `deerage_scans_30` — 30 scans, $7.99. Not offered for purchase. A balance already on the account is still spent.
 - A win-back or promotional offer on the Season Pass, identifier set later in `WIN_BACK_OFFER_ID`. The app will not show a discount until that offer exists on the product.
 

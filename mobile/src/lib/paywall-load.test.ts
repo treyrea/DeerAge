@@ -1,9 +1,10 @@
-import { MONTHLY_PRODUCT_ID, SEASON_PASS_PRODUCT_ID } from "./products";
+import { MONTHLY_PRODUCT_ID, SCAN_PACK_10_ID, SEASON_PASS_PRODUCT_ID } from "./products";
 import {
   classifyAppUserId,
   classifyOfferings,
   offeringsErrorFacts,
   packageHasPrice,
+  withPackProduct,
 } from "../../../shared/paywall-load";
 
 describe("paywall price-load outcomes", () => {
@@ -99,6 +100,54 @@ describe("paywall price-load outcomes", () => {
     });
     expect(outcome.offerings).toBe("not_configured");
     expect(outcome.errorCode).toBe("not_configured");
+  });
+
+  it("labels the weekend pack as pack and leaves the price out of the log", () => {
+    const loaded = classifyOfferings({
+      sdkKeyPresent: true,
+      seasonProductId: SEASON_PASS_PRODUCT_ID,
+      monthlyProductId: MONTHLY_PRODUCT_ID,
+      packProductId: SCAN_PACK_10_ID,
+      raw: {
+        ok: true,
+        currentOfferingId: "default",
+        presentedOfferingId: "default",
+        packages: [
+          { packageId: "season", productId: SEASON_PASS_PRODUCT_ID, priceString: "$19.99", price: 19.99 },
+          { packageId: "monthly", productId: MONTHLY_PRODUCT_ID, priceString: "$12.99", price: 12.99 },
+        ],
+      },
+    });
+    const outcome = withPackProduct(loaded, SCAN_PACK_10_ID, {
+      ok: true,
+      data: [{ identifier: SCAN_PACK_10_ID, priceString: "$2.99", price: 2.99 }],
+    });
+    expect(outcome.packages).toEqual([
+      { id: "season", plan: "season", storeProduct: true, priced: true },
+      { id: "monthly", plan: "monthly", storeProduct: true, priced: true },
+      { id: "pack", plan: "pack", storeProduct: true, priced: true },
+    ]);
+    expect(JSON.stringify(outcome)).not.toContain("$2.99");
+    expect(JSON.stringify(outcome)).not.toContain(SCAN_PACK_10_ID);
+    expect(JSON.stringify(outcome)).not.toContain("19.99");
+  });
+
+  it("records a missing weekend pack without dropping the subscription plans", () => {
+    const loaded = classifyOfferings({
+      sdkKeyPresent: true,
+      raw: {
+        ok: true,
+        currentOfferingId: "default",
+        packages: [{ packageId: "monthly", productId: MONTHLY_PRODUCT_ID, priceString: "$12.99", price: 12.99 }],
+      },
+    });
+    const missed = withPackProduct(loaded, SCAN_PACK_10_ID, { ok: true, data: [] });
+    expect(missed.packages).toEqual([
+      { id: "monthly", plan: "monthly", storeProduct: true, priced: true },
+      { id: "pack", plan: "pack", storeProduct: false, priced: false },
+    ]);
+    const failed = classifyOfferings({ sdkKeyPresent: true, raw: { ok: false, reason: "sdk_error" } });
+    expect(withPackProduct(failed, SCAN_PACK_10_ID, { ok: false })).toEqual(failed);
   });
 
   it("treats a positive price or a price string as priced", () => {
