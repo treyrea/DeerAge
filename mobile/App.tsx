@@ -1,4 +1,5 @@
 import { StatusBar } from "expo-status-bar";
+import * as Updates from "expo-updates";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { createNavigationContainerRef, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -22,6 +23,7 @@ import { useCommunityStore } from "./src/state/communityStore";
 import { Appearance, AppState } from "react-native";
 import { OfflineChip } from "./src/components/OfflineChip";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
+import { runLaunchUpdate, shouldHoldLaunchForUpdate } from "./src/lib/launch-update";
 
 // React Native 0.81 sets overrideUserInterfaceStyle on the current windows.
 // That darkens alerts, the keyboard, and share sheets without an app.json change.
@@ -42,9 +44,32 @@ export default MainApp;
 
 function MainApp() {
   const [showSplash, setShowSplash] = useState(true);
+  const [launchHold, setLaunchHold] = useState(() =>
+    shouldHoldLaunchForUpdate({
+      dev: __DEV__,
+      e2e: e2eEnabled,
+      enabled: Updates.isEnabled,
+      embeddedLaunch: Updates.isEmbeddedLaunch,
+    }),
+  );
   const [routeName, setRouteName] = useState("");
   const isConnected = useNetworkStore((s) => s.isConnected);
   const isInternetReachable = useNetworkStore((s) => s.isInternetReachable);
+
+  useEffect(() => {
+    let live = true;
+    void runLaunchUpdate()
+      .then((result) => {
+        if (!live || result === "reloaded") return;
+        setLaunchHold(false);
+      })
+      .catch(() => {
+        if (live) setLaunchHold(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     applyDarkSystemUi();
@@ -124,7 +149,7 @@ function MainApp() {
     };
   }, []);
 
-  if (showSplash) {
+  if (showSplash || launchHold) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
   }
 
