@@ -5,6 +5,7 @@
 
 import { allowBucket, ensureRedis, kv } from "./kv.js";
 import { dayStamp } from "./limits.js";
+import { emptyOnboardingCounts, readOnboardingCountsByDay, type OnboardingFunnel } from "./onboarding-log.js";
 import { emptyPaywallCounts, paywallUserFilter, readPaywallCountsByDay, readPaywallUsers, type PaywallDayCounts } from "./paywall-log.js";
 import { callerKey, catchApi, fail, limitFromEnv, ok, queryParam, requireAdmin, type Incoming, type Outgoing } from "./wire.js";
 
@@ -65,6 +66,7 @@ export interface DayMetrics {
   rescoreUses: number;
   rejected: Record<string, number>;
   paywall: PaywallDayCounts;
+  onboarding: OnboardingFunnel;
 }
 
 function asCount(value: unknown): number {
@@ -96,7 +98,10 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
   const values = await kv().pipeline(keys.map((key) => ["GET", key]));
   const reasons = [...REJECT_REASONS, "other"];
   const perDay = 4 + reasons.length;
-  const paywall = await readPaywallCountsByDay(dates);
+  const [paywall, onboarding] = await Promise.all([
+    readPaywallCountsByDay(dates),
+    readOnboardingCountsByDay(dates),
+  ]);
   return dates.map((date, index) => {
     const slice = values.slice(index * perDay, (index + 1) * perDay);
     const rejected: Record<string, number> = {};
@@ -112,6 +117,7 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
       rescoreUses: asCount(slice[3]),
       rejected,
       paywall: paywall[index] ?? emptyPaywallCounts(),
+      onboarding: onboarding[index] ?? emptyOnboardingCounts(),
     };
   });
 }

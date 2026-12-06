@@ -39,6 +39,7 @@
     "api/scan-credits-restore.ts": { "maxDuration": 15 },
     "api/admin/config.ts": { "maxDuration": 10 },
     "api/verify-record.ts": { "maxDuration": 10 },
-    "api/paywall-load.ts": { "maxDuration": 15 }
+    "api/paywall-load.ts": { "maxDuration": 15 },
+    "api/onboarding.ts": { "maxDuration": 10 }
   }
 }

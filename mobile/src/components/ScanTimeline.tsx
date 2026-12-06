@@ -15,7 +15,7 @@ const ICON: Record<TimelineIcon, keyof typeof Ionicons.glyphMap> = {
   safe: "shield-outline",
 };
 
-function ScanStep({ step, last }: { step: TimelineStep; last: boolean }) {
+function ScanStep({ step, last, compact }: { step: TimelineStep; last: boolean; compact: boolean }) {
   const done = step.icon === "check";
   const current = step.icon === "now";
   return (
@@ -35,22 +35,22 @@ function ScanStep({ step, last }: { step: TimelineStep; last: boolean }) {
         >
           <Ionicons name={ICON[step.icon]} size={done ? 14 : 10} color={done || current ? "#1a1f16" : GOLD} />
         </View>
-        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: TRACK, minHeight: 22 }} />}
+        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: TRACK, minHeight: compact ? 8 : 22 }} />}
       </View>
-      <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : 18 }}>
-        <Text style={{ color: current ? GOLD : CREAM, fontSize: 16, fontWeight: "800" }}>{step.label}</Text>
-        <Text style={{ color: INK, fontSize: 15, lineHeight: 20, marginTop: 2 }}>{step.detail}</Text>
+      <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : compact ? 10 : 18 }}>
+        <Text style={{ color: current ? GOLD : CREAM, fontSize: compact ? 15 : 16, fontWeight: "800" }}>{step.label}</Text>
+        <Text style={{ color: INK, fontSize: compact ? 14 : 15, lineHeight: compact ? 18 : 20, marginTop: 2 }}>{step.detail}</Text>
       </View>
     </View>
   );
 }
 
-export function ScanTimelineView({ steps }: { steps: TimelineStep[] }) {
+export function ScanTimelineView({ steps, compact = false }: { steps: TimelineStep[]; compact?: boolean }) {
   const label = steps.map((step) => `${step.label}. ${step.detail}`).join(" ");
   return (
-    <View testID="paywall-timeline" accessibilityLabel={label} style={{ marginBottom: 18 }}>
+    <View testID="paywall-timeline" accessibilityLabel={label} style={{ marginBottom: compact ? 0 : 18 }}>
       {steps.map((step, index) => (
-        <ScanStep key={step.id} step={step} last={index === steps.length - 1} />
+        <ScanStep key={step.id} step={step} last={index === steps.length - 1} compact={compact} />
       ))}
     </View>
   );

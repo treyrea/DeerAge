@@ -28,7 +28,8 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `GET` | `/api/admin/harvests` | Admin. CSV of harvest checks. |
 | `GET` `PATCH` | `/api/admin/config` | Admin. Versions, feature flags, and remote copy. |
 | `POST` | `/api/paywall-load` | App. Records whether the paywall loaded store prices. Does not change entitlement or free uses. |
-| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts, plus paywall counts. No per-user rows. `days` is 1 to 30, default 14. |
+| `POST` | `/api/onboarding` | App. Records an onboarding step. Does not change entitlement. A missed call does not block the camera. |
+| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts, plus paywall counts and the onboarding funnel. No per-user rows. `days` is 1 to 30, default 14. |
 | `GET` | `/api/admin/metrics?paywallUsers=1&day=` | Admin. That day's paywall rows: app user id, offerings outcome, and `deerage_free_uses`. |
 
 `POST /api/analyze` body:
@@ -100,6 +101,7 @@ Set these in the Vercel project. Copy `server/.env.example` to `server/.env` for
 | `EMAIL_RATE_LIMIT_PER_MINUTE` | no | Email opt-in and unsubscribe per id. Default `6`. |
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | no | Admin calls per caller. Default `30`. |
 | `PAYWALL_LOG_RATE_LIMIT_PER_MINUTE` | no | Paywall load reports per app user id. Default `30`. |
+| `ONBOARDING_LOG_RATE_LIMIT_PER_MINUTE` | no | Onboarding step reports per app user id. Default `40`. |
 | `FAIR_USE_DAILY` | no | Subscriber analyses per day. Default `10`. |
 | `FAIR_USE_MONTHLY` | no | Subscriber analyses per month. Default `40`. |
 | `FAIR_USE_TIMEZONE` | no | Calendar for those caps. Default `America/Chicago`. |
@@ -209,6 +211,14 @@ npm run admin -- metrics --paywall-users --day 2026-12-05 --free-uses-min 3 --of
 `--seen failed` keeps a user whose offerings failed and a later attempt loaded. `freeUses: null` means the attribute could not be read; that row is omitted from `--free-uses-min`.
 
 Old apps that do not send this body keep working. The paywall does not wait on the log.
+
+## Onboarding funnel
+
+`POST /api/onboarding` stores one row per app user id per Chicago day in the same Redis. `action` is `viewed`, `continued`, or `completed`. `step` is `home`, `goal`, or `sample` for a view or a continue. `completed` is sent when the camera opens and does not need a step. State, region, and goal are short tokens (`TX`, `hill_country`, `shooters_4.5`). `stateDefault`, `regionDefault`, and `goalDefault` are `kept` or `changed` against the value that was already selected. Email, a display name, and any other text are ignored. A token that is not in the list is dropped, and the step still counts.
+
+Daily counts are on `GET /api/admin/metrics` under `onboarding`. Each step has `viewed` and `continued`. `completed` is hunters who opened the camera. `defaults` is how many kept or changed the preselected state, region, and goal. A hunter who keeps a choice and later changes it is counted only in `changed`. Counts are unique hunters that day. The response has no app user id.
+
+Apps that never call this route keep working, including builds already on a phone. The onboarding screen does not wait on the log. Until this route is deployed, the phone still finishes onboarding and the funnel stays empty. The route is limited by `ONBOARDING_LOG_RATE_LIMIT_PER_MINUTE` (default 40) per app user id.
 
 Rate limit: `RATE_LIMIT_PER_MINUTE` (default 8) per app user id, stored in Redis so every instance shares it. Eval tokens use `EVAL_RATE_LIMIT_PER_MINUTE` (default 120).
 
