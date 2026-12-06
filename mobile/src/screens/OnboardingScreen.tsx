@@ -1,85 +1,31 @@
 /**
  * Three steps, then the camera. No account.
+ * The last step is a compact sample plus the free-scan timeline.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { ScanIntroView } from "../components/ScanIntroView";
-import { FREE_LIFETIME_ANALYSES } from "../lib/products";
-import { scanTimeline, shouldShowScanIntro } from "../lib/first-result-paywall";
+import { OnboardingFinaleView } from "../components/OnboardingFinaleView";
+import { scanTimeline } from "../lib/first-result-paywall";
 import { loadLowestPlanPrice } from "../lib/lowest-plan-price";
+import { logOnboarding } from "../lib/onboarding-log";
+import {
+  finaleModel,
+  initialOnboardingAnswers,
+  nextIntroLatch,
+  onboardingStepId,
+  type OnboardingAnswers,
+} from "../lib/onboarding-funnel";
+import { GOALS, LAND, STATES, TEXAS_REGIONS } from "../lib/onboarding-states";
+import { FREE_LIFETIME_ANALYSES } from "../lib/products";
 import { goalToMinimumAge, speciesForEcoregion, useHunterProfile, type HuntGoal, type LandType } from "../state/hunterProfile";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 
 type Nav = NativeStackNavigationProp<Record<string, object | undefined>>;
-
-const STATES: Array<{ code: string; name: string; ecoregion: string }> = [
-  { code: "AL", name: "Alabama", ecoregion: "Southeast" },
-  { code: "AR", name: "Arkansas", ecoregion: "Southeast" },
-  { code: "AZ", name: "Arizona", ecoregion: "West/mule deer" },
-  { code: "CO", name: "Colorado", ecoregion: "West/mule deer" },
-  { code: "FL", name: "Florida", ecoregion: "Southeast" },
-  { code: "GA", name: "Georgia", ecoregion: "Southeast" },
-  { code: "IA", name: "Iowa", ecoregion: "Midwest" },
-  { code: "ID", name: "Idaho", ecoregion: "West/mule deer" },
-  { code: "IL", name: "Illinois", ecoregion: "Midwest" },
-  { code: "IN", name: "Indiana", ecoregion: "Midwest" },
-  { code: "KS", name: "Kansas", ecoregion: "Plains" },
-  { code: "KY", name: "Kentucky", ecoregion: "Southeast" },
-  { code: "LA", name: "Louisiana", ecoregion: "Southeast" },
-  { code: "MD", name: "Maryland", ecoregion: "Northeast/Mid-Atlantic" },
-  { code: "MI", name: "Michigan", ecoregion: "Midwest" },
-  { code: "MN", name: "Minnesota", ecoregion: "Midwest" },
-  { code: "MO", name: "Missouri", ecoregion: "Midwest" },
-  { code: "MS", name: "Mississippi", ecoregion: "Southeast" },
-  { code: "MT", name: "Montana", ecoregion: "West/mule deer" },
-  { code: "NC", name: "North Carolina", ecoregion: "Southeast" },
-  { code: "ND", name: "North Dakota", ecoregion: "Plains" },
-  { code: "NE", name: "Nebraska", ecoregion: "Plains" },
-  { code: "NM", name: "New Mexico", ecoregion: "West/mule deer" },
-  { code: "NY", name: "New York", ecoregion: "Northeast/Mid-Atlantic" },
-  { code: "OH", name: "Ohio", ecoregion: "Midwest" },
-  { code: "OK", name: "Oklahoma", ecoregion: "Plains" },
-  { code: "OR", name: "Oregon", ecoregion: "West/mule deer" },
-  { code: "PA", name: "Pennsylvania", ecoregion: "Northeast/Mid-Atlantic" },
-  { code: "SC", name: "South Carolina", ecoregion: "Southeast" },
-  { code: "SD", name: "South Dakota", ecoregion: "Plains" },
-  { code: "TN", name: "Tennessee", ecoregion: "Southeast" },
-  { code: "TX", name: "Texas", ecoregion: "" },
-  { code: "UT", name: "Utah", ecoregion: "West/mule deer" },
-  { code: "VA", name: "Virginia", ecoregion: "Northeast/Mid-Atlantic" },
-  { code: "WI", name: "Wisconsin", ecoregion: "Midwest" },
-  { code: "WV", name: "West Virginia", ecoregion: "Northeast/Mid-Atlantic" },
-  { code: "WY", name: "Wyoming", ecoregion: "West/mule deer" },
-  { code: "AB", name: "Alberta", ecoregion: "West/mule deer" },
-  { code: "SK", name: "Saskatchewan", ecoregion: "Plains" },
-];
-
-const TEXAS_REGIONS = [
-  "East Texas Pineywoods",
-  "South Texas Brush Country",
-  "Hill Country/Edwards Plateau",
-  "North-Central Texas prairies",
-  "West Texas/Trans-Pecos",
-];
-
-const LAND: Array<{ id: LandType; label: string }> = [
-  { id: "private", label: "Private land" },
-  { id: "lease", label: "Hunting lease" },
-  { id: "public", label: "Public land" },
-  { id: "high_fence", label: "High fence" },
-];
-
-const GOALS: Array<{ id: HuntGoal; label: string }> = [
-  { id: "any_buck", label: "Any buck" },
-  { id: "shooters_3.5", label: "Shooters 3.5+" },
-  { id: "shooters_4.5", label: "Shooters 4.5+" },
-  { id: "trophy", label: "Trophy 5.5+" },
-];
 
 function legacyRegion(ecoregion: string): "midwest" | "south" | "northeast" | "west" {
   const value = ecoregion.toLowerCase();
@@ -87,6 +33,14 @@ function legacyRegion(ecoregion: string): "midwest" | "south" | "northeast" | "w
   if (value.includes("northeast") || value.includes("mid-atlantic")) return "northeast";
   if (value.includes("midwest") || value.includes("plains")) return "midwest";
   return "south";
+}
+
+function safeLog(input: Parameters<typeof logOnboarding>[0]) {
+  try {
+    logOnboarding(input);
+  } catch {
+    // The next step still opens.
+  }
 }
 
 export const OnboardingScreen = () => {
@@ -102,11 +56,25 @@ export const OnboardingScreen = () => {
   const introSeen = useSubscriptionStore((s) => s.scanIntroSeen);
   const entitled = useSubscriptionStore((s) => s.entitled);
   const scanCredits = useSubscriptionStore((s) => s.scanCredits);
-  const [stateCode, setStateCode] = useState(saved.stateCode || "TX");
+  const initial = initialOnboardingAnswers(saved, (code) => STATES.find((state) => state.code === code));
+  const presetRef = useRef<OnboardingAnswers>(initial);
+  const [stateCode, setStateCode] = useState(initial.stateCode);
   const chosen = STATES.find((state) => state.code === stateCode) ?? STATES[0];
-  const [ecoregion, setEcoregion] = useState(saved.ecoregion || (chosen.code === "TX" ? TEXAS_REGIONS[2] : chosen.ecoregion));
+  const [ecoregion, setEcoregion] = useState(initial.ecoregion);
   const [landType, setLandType] = useState<LandType>(saved.landType);
-  const [goal, setGoal] = useState<HuntGoal>(saved.goal || "shooters_4.5");
+  const [goal, setGoal] = useState<HuntGoal>(initial.goal);
+  const [introLatched, setIntroLatched] = useState<boolean | null>(() => {
+    if (!useSubscriptionStore.persist.hasHydrated()) return null;
+    const state = useSubscriptionStore.getState();
+    return nextIntroLatch(null, {
+      alreadyShown: state.scanIntroSeen,
+      entitled: state.entitled,
+      scanCredits: state.scanCredits,
+      editing,
+      hydrated: true,
+    });
+  });
+  const markedIntro = useRef(false);
 
   const selectState = (code: string) => {
     const next = STATES.find((state) => state.code === code);
@@ -114,6 +82,23 @@ export const OnboardingScreen = () => {
     setStateCode(code);
     setEcoregion(code === "TX" ? (ecoregion && TEXAS_REGIONS.includes(ecoregion) ? ecoregion : TEXAS_REGIONS[2]) : next.ecoregion);
   };
+
+  const answers = (): OnboardingAnswers => ({
+    stateCode,
+    ecoregion: stateCode === "TX" ? ecoregion : chosen.ecoregion,
+    goal,
+  });
+
+  const note = (input: Parameters<typeof logOnboarding>[0]) => {
+    if (editing) return;
+    safeLog(input);
+  };
+
+  useEffect(() => {
+    if (editing) return;
+    const id = onboardingStepId(step);
+    if (id) safeLog({ action: "viewed", step: id });
+  }, [editing, step]);
 
   useEffect(() => {
     if (hydrated) return undefined;
@@ -134,14 +119,25 @@ export const OnboardingScreen = () => {
     };
   }, []);
 
+  useEffect(() => {
+    const next = nextIntroLatch(introLatched, {
+      alreadyShown: introSeen,
+      entitled,
+      scanCredits,
+      editing,
+      hydrated,
+    });
+    if (next !== introLatched) setIntroLatched(next);
+  }, [introLatched, introSeen, entitled, scanCredits, editing, hydrated]);
+
+  useEffect(() => {
+    if (step !== 2 || introLatched !== true || markedIntro.current) return;
+    markedIntro.current = true;
+    useSubscriptionStore.getState().markScanIntroSeen();
+  }, [step, introLatched]);
+
   const intro = scanTimeline({ remainingFree: FREE_LIFETIME_ANALYSES, lowestPrice });
-  const showIntro = shouldShowScanIntro({
-    alreadyShown: introSeen,
-    entitled,
-    scanCredits,
-    editing,
-    hydrated,
-  });
+  const finale = finaleModel(introLatched);
 
   const finish = () => {
     const region = stateCode === "TX" ? ecoregion : chosen.ecoregion;
@@ -157,7 +153,11 @@ export const OnboardingScreen = () => {
       species: speciesForEcoregion(region),
       region: legacyRegion(region),
     });
-    if (editing && navigation.canGoBack()) {
+    const opensCamera = !(editing && navigation.canGoBack());
+    if (opensCamera) {
+      note({ action: "completed", preset: presetRef.current, chosen: answers() });
+    }
+    if (!opensCamera) {
       navigation.goBack();
       return;
     }
@@ -168,43 +168,24 @@ export const OnboardingScreen = () => {
   };
 
   const advance = () => {
-    if (step < 2) {
-      setStep(step + 1);
-      return;
-    }
-    const openIntro = () => {
-      const state = useSubscriptionStore.getState();
-      const show = shouldShowScanIntro({
-        alreadyShown: state.scanIntroSeen,
-        entitled: state.entitled,
-        scanCredits: state.scanCredits,
-        editing,
-        hydrated: true,
-      });
-      if (show) {
-        state.markScanIntroSeen();
-        setStep(3);
-        return;
-      }
-      finish();
-    };
-    if (useSubscriptionStore.persist.hasHydrated()) {
-      openIntro();
-      return;
-    }
-    const unsub = useSubscriptionStore.persist.onFinishHydration(() => {
-      unsub();
-      openIntro();
-    });
+    const id = onboardingStepId(step);
+    if (!id || step >= 2) return;
+    note({ action: "continued", step: id, preset: presetRef.current, chosen: answers() });
+    setStep(step + 1);
   };
 
-  if (step === 3) {
+  if (step === 2) {
     return (
-      <ScanIntroView
+      <OnboardingFinaleView
         topInset={insets.top}
         bottomInset={insets.bottom}
+        model={finale}
         steps={intro.steps}
-        onStart={finish}
+        onPress={() => {
+          if (!finale.buttonEnabled) return;
+          note({ action: "continued", step: "sample", preset: presetRef.current, chosen: answers() });
+          finish();
+        }}
       />
     );
   }
@@ -214,14 +195,12 @@ export const OnboardingScreen = () => {
       <View style={{ paddingHorizontal: 24, paddingTop: 12 }}>
         <Text style={{ color: "#D4AF37", fontWeight: "700" }}>{step + 1} of 3</Text>
         <Text style={{ color: "#F5F5DC", fontSize: 28, fontWeight: "800", marginTop: 8 }}>
-          {step === 0 ? "Where's home?" : step === 1 ? "What are you looking for?" : "Here's a sample"}
+          {step === 0 ? "Where's home?" : "What are you looking for?"}
         </Text>
         <Text style={{ color: "#E5D4B8", marginTop: 6 }}>
           {step === 0
             ? "This is where you live. The camera opens next. A hunt region is optional."
-            : step === 1
-              ? "This sets the shoot or let-walk line. You can change it later in Settings."
-              : "Next is a live buck, side view, whole body in the frame. A mount or a doe will not get an age. No account."}
+            : "This sets the shoot or let-walk line. You can change it later in Settings."}
         </Text>
       </View>
 
@@ -282,25 +261,13 @@ export const OnboardingScreen = () => {
         </View>
       ) : null}
 
-      {step === 2 ? (
-        <View style={{ margin: 24, backgroundColor: "#1a1f16", borderRadius: 18, padding: 18 }}>
-          <Text style={{ color: "#D4AF37", fontSize: 12, fontWeight: "700" }}>SAMPLE</Text>
-          <Text style={{ color: "#F5F5DC", fontSize: 32, fontWeight: "800", marginTop: 6 }}>4.5 · SHOOTER</Text>
-          <Text style={{ color: "#D4AF37", fontSize: 16, fontWeight: "700", marginTop: 4 }}>Your lease minimum: 4.5</Text>
-          <Text style={{ color: "#E5D4B8", marginTop: 10 }}>Neck blends into the chest. Belly has some sag. Legs look short for the body.</Text>
-          <Text style={{ color: "#C9B48F", marginTop: 14 }}>Aged with DeerAge</Text>
-        </View>
-      ) : null}
-
       <View style={{ padding: 24 }}>
         <Pressable
           testID="onboarding-continue"
           onPress={advance}
           style={{ backgroundColor: "#D4AF37", borderRadius: 14, paddingVertical: 16, alignItems: "center" }}
         >
-          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
-            {step === 2 && hydrated && !showIntro ? "Open the camera" : "Continue"}
-          </Text>
+          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>Continue</Text>
         </Pressable>
       </View>
     </View>

@@ -139,6 +139,12 @@ async function runtimeFacts(): Promise<Record<string, unknown>> {
   return { appVersion, nativeAppVersion, nativeBuild, updateId, runtimeVersion, channel, embeddedLaunch, platform };
 }
 
+/** The app user id already stored on the paywall log. Onboarding uses the same id. */
+export async function loggedAppUserId(): Promise<string> {
+  const who = await resolveIdentity(isRevenueCatEnabled());
+  return who.appUserId;
+}
+
 async function resolveIdentity(sdkKeyPresent: boolean): Promise<{ appUserId: string; appUserIdKind: AppUserIdKind; sdkKeyPresent: boolean }> {
   if (!sdkKeyPresent) {
     const appUserId = useSubscriptionStore.getState().ensureLocalUserId();
