@@ -13,7 +13,7 @@ import {
   type DefaultFlag,
   type OnboardingAction,
   type OnboardingStep,
-} from "../../shared/onboarding-log.js";
+} from "./onboarding-log-shared.js";
 import { allowBucket, ensureRedis, kv, readJson } from "./kv.js";
 import { dayStamp } from "./limits.js";
 import { ApiError, asRecord, catchApi, fail, limitFromEnv, ok, requireAppUserId, userKey, type Incoming, type Outgoing } from "./wire.js";
