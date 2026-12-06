@@ -204,7 +204,6 @@ export const OnboardingScreen = () => {
         topInset={insets.top}
         bottomInset={insets.bottom}
         steps={intro.steps}
-        line={intro.line}
         onStart={finish}
       />
     );

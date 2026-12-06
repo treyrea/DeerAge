@@ -30,8 +30,10 @@ import { APPROVED_PRICES } from "../lib/approved-prices";
 import { PaywallOffer } from "../components/PaywallOffer";
 import {
   firstResultHeadline,
+  lowestStorePrice,
   paywallPlacement,
   scanTimeline,
+  type StorePrice,
 } from "../lib/first-result-paywall";
 import { paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
 import { reportPaywallLoad } from "../lib/paywall-load-report";
@@ -106,6 +108,7 @@ export const TierPaywallScreen = () => {
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lowestPrice, setLowestPrice] = useState<string | null>(null);
 
   const close = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -205,8 +208,17 @@ export const TierPaywallScreen = () => {
             storeProduct: plan.id === "pack" ? packProduct : null,
           };
         });
+        const prices: StorePrice[] = [];
+        const keep = (id: string, price: unknown, priceString: unknown) => {
+          if (id !== products.seasonPassId && id !== products.monthlyId && id !== SCAN_PACK_10_ID) return;
+          if (typeof price !== "number" || typeof priceString !== "string") return;
+          prices.push({ price, priceString });
+        };
+        for (const pkg of packages) keep(pkg.product.identifier, pkg.product.price, pkg.product.priceString ?? "");
+        if (packProduct) keep(packProduct.identifier, packProduct.price, packProduct.priceString ?? "");
         if (!active) return;
         setPlans(next);
+        setLowestPrice(lowestStorePrice(prices));
         if (choose) setSelected(offer.selected);
         setLoading(false);
       };
@@ -241,7 +253,10 @@ export const TierPaywallScreen = () => {
   const quietDismiss = firstResult;
   const headline = firstResult ? firstResultHeadline(summary?.headline) : (paywallHeadline || "Keep aging deer");
   const timeline = placement === "first_result" || placement === "quota"
-    ? scanTimeline({ remainingFree: Math.max(0, FREE_LIFETIME_ANALYSES - lifetimeUsed) })
+    ? scanTimeline({
+      remainingFree: Math.max(0, FREE_LIFETIME_ANALYSES - lifetimeUsed),
+      lowestPrice,
+    })
     : null;
 
   const buyPlan = async (pkg: PurchasesPackage | null) => {

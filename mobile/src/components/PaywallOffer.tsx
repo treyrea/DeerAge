@@ -52,7 +52,7 @@ export function PaywallOffer({
   summary?: PaywallResultSummary | null;
   headline: string;
   firstResult: boolean;
-  timeline: { steps: TimelineStep[]; line: string } | null;
+  timeline: { steps: TimelineStep[] } | null;
   seasonAvailable: boolean;
   subhead: string;
   fairUsePerDay: number;
@@ -98,7 +98,7 @@ export function PaywallOffer({
           <Text testID="paywall-headline" style={{ color: "#F5F5DC", fontSize: firstResult ? 26 : 28, fontWeight: "800" }}>{headline}</Text>
           {timeline ? (
             <View style={{ marginTop: 16 }}>
-              <ScanTimelineView steps={timeline.steps} line={timeline.line} />
+              <ScanTimelineView steps={timeline.steps} />
             </View>
           ) : null}
           {summary && !firstResult ? (

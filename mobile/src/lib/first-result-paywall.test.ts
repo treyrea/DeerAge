@@ -1,7 +1,7 @@
 import {
   BUDDY_PHOTO_LINE,
-  CHARGE_NOTE,
   GENERIC_RESULT_HEADLINE,
+  NO_SURPRISES,
   GROUP_LINE,
   firstResultHeadline,
   freeScansLeftLine,
@@ -65,53 +65,59 @@ describe("onboarding scan intro, once", () => {
 });
 
 describe("scan timeline", () => {
-  it("describes the first result from the scans still left", () => {
-    const timeline = scanTimeline({ remainingFree: 2 });
+  it("is three vertical steps before any scan, with the store price on the plan step", () => {
+    const timeline = scanTimeline({ remainingFree: 3, lowestPrice: "€2,99" });
+    expect(timeline.steps).toHaveLength(3);
     expect(timeline.steps.map((step) => step.label)).toEqual([
-      "Scan 1 done",
-      "Scan 2 free",
-      "Scan 3 free",
-      "Pick a plan",
+      "Now",
+      "After your 3rd scan",
+      "No surprises",
     ]);
-    expect(timeline.steps.map((step) => step.state)).toEqual(["done", "free", "free", "plan"]);
-    expect(timeline.line).toBe(
-      `Scan 1 done · Scan 2 free · Scan 3 free · then pick a plan. ${CHARGE_NOTE}`,
-    );
-    expect(timeline.line).not.toMatch(/\$/);
+    expect(timeline.steps.map((step) => step.icon)).toEqual(["now", "plan", "safe"]);
+    expect(timeline.steps[0]?.detail).toBe("3 free scans, no card needed");
+    expect(timeline.steps[1]?.detail).toBe("Pick a plan from €2,99");
+    expect(timeline.steps[2]?.detail).toBe(NO_SURPRISES);
+    expect(JSON.stringify(timeline)).not.toMatch(/·|remind|renews|charge date/i);
   });
 
-  it("marks every free scan used on the quota paywall", () => {
+  it("checks off the scan that is done and counts what is left", () => {
+    const timeline = scanTimeline({ remainingFree: 2, lowestPrice: "€2,99" });
+    expect(timeline.steps[0]).toEqual({
+      id: "used",
+      icon: "check",
+      label: "Scan 1 done",
+      detail: "2 free scans left",
+    });
+    expect(timeline.steps[1]?.detail).toBe("Pick a plan from €2,99");
+    expect(timeline.steps).toHaveLength(3);
+  });
+
+  it("shows the free scans as used on the third-scan paywall", () => {
     const timeline = scanTimeline({ remainingFree: 0 });
-    expect(timeline.steps.filter((step) => step.state === "done").map((step) => step.label)).toEqual([
-      "Scan 1 done",
-      "Scan 2 done",
-      "Scan 3 done",
-    ]);
-    expect(timeline.line).toBe(
-      `Scan 1 done · Scan 2 done · Scan 3 done · then pick a plan. ${CHARGE_NOTE}`,
-    );
-    expect(timeline.line).not.toMatch(/\bfree\b/);
+    expect(timeline.steps[0]).toEqual({
+      id: "used",
+      icon: "check",
+      label: "Free scans used",
+      detail: "All 3 free scans are used",
+    });
+    expect(timeline.steps[1]?.detail).toBe("Pick a plan");
+    expect(timeline.steps.map((step) => step.icon)).toEqual(["check", "plan", "safe"]);
+    expect(timeline.steps.some((step) => /left/.test(step.detail))).toBe(false);
   });
 
   it("counts a middle scan and clamps out-of-range remaining", () => {
-    expect(scanTimeline({ remainingFree: 1 }).steps.map((step) => step.state)).toEqual([
-      "done",
-      "done",
-      "free",
-      "plan",
-    ]);
-    expect(scanTimeline({ remainingFree: 3 }).steps.every((step) => step.state !== "done")).toBe(true);
-    expect(scanTimeline({ remainingFree: -4 }).line.startsWith("Scan 1 done · Scan 2 done · Scan 3 done")).toBe(true);
-    expect(scanTimeline({ remainingFree: 9 }).line.startsWith("Scan 1 free · Scan 2 free · Scan 3 free")).toBe(true);
+    expect(scanTimeline({ remainingFree: 1 }).steps[0]).toMatchObject({
+      icon: "check",
+      label: "Scan 2 done",
+      detail: "1 free scan left",
+    });
+    expect(scanTimeline({ remainingFree: 9 }).steps[0]?.icon).toBe("now");
+    expect(scanTimeline({ remainingFree: -4 }).steps[0]?.detail).toBe("All 3 free scans are used");
   });
 
-  it("puts the lowest store price on the intro line and nowhere else", () => {
-    const priced = scanTimeline({ remainingFree: 3, lowestPrice: "€2,99" });
-    expect(priced.line).toBe(
-      `Scan 1 free · Scan 2 free · Scan 3 free · then pick a plan from €2,99. ${CHARGE_NOTE}`,
-    );
-    expect(scanTimeline({ remainingFree: 3, lowestPrice: "  " }).line).not.toMatch(/from/);
-    expect(scanTimeline({ remainingFree: 2, lowestPrice: "€2,99" }).line).not.toMatch(/€2,99/);
+  it("leaves the price off when the store did not return one", () => {
+    expect(scanTimeline({ remainingFree: 3, lowestPrice: "  " }).steps[1]?.detail).toBe("Pick a plan");
+    expect(scanTimeline({ remainingFree: 3 }).steps[1]?.detail).not.toMatch(/\$|\d/);
   });
 });
 

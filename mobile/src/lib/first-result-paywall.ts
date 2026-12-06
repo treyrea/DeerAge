@@ -9,20 +9,22 @@ export type PaywallPlacement = "first_result" | "quota";
 
 export const GROUP_LINE = "Age every deer your buddies text you, too.";
 export const BUDDY_PHOTO_LINE = "Got a pic from a buddy? Pick it from your photos.";
-export const CHARGE_NOTE = "You're never charged unless you choose one.";
+export const NO_SURPRISES = "You're never charged unless you choose a plan.";
 export const GENERIC_RESULT_HEADLINE = "Keep aging every deer this season.";
 
 const NOT_AN_AGE = new Set(["", "age class unavailable", "your last deer"]);
 
+export type TimelineIcon = "now" | "check" | "plan" | "safe";
+
 export interface TimelineStep {
   id: string;
+  icon: TimelineIcon;
   label: string;
-  state: "done" | "free" | "plan";
+  detail: string;
 }
 
 export interface ScanTimeline {
   steps: TimelineStep[];
-  line: string;
 }
 
 export interface StorePrice {
@@ -57,33 +59,41 @@ export function lowestStorePrice(products: StorePrice[]): string | null {
   return best?.priceString ?? null;
 }
 
+function planDetail(lowestPrice: string | null | undefined): string {
+  const price = cleanStorePrice(lowestPrice);
+  return price ? `Pick a plan from ${price}` : "Pick a plan";
+}
+
+/**
+ * Three vertical steps. No reminder and no charge date: nothing bills on its own.
+ * The plan price is a store price string when the caller has one.
+ */
 export function scanTimeline(input: {
   remainingFree: number;
   total?: number;
-  /** Store price string. Included only when the caller has one. */
   lowestPrice?: string | null;
 }): ScanTimeline {
   const total = input.total ?? FREE_LIFETIME_ANALYSES;
   const safeTotal = Number.isFinite(total) && total > 0 ? Math.floor(total) : FREE_LIFETIME_ANALYSES;
   const remaining = clampRemaining(input.remainingFree, safeTotal);
   const used = safeTotal - remaining;
-  const steps: TimelineStep[] = [];
-  for (let n = 1; n <= safeTotal; n += 1) {
-    const done = n <= used;
-    steps.push({
-      id: `scan-${n}`,
-      label: done ? `Scan ${n} done` : `Scan ${n} free`,
-      state: done ? "done" : "free",
-    });
-  }
-  steps.push({ id: "plan", label: "Pick a plan", state: "plan" });
-  // The price belongs on the pre-scan intro only. A paywall already lists each plan's price.
-  const price = remaining === safeTotal ? cleanStorePrice(input.lowestPrice) : "";
-  const plan = price ? `then pick a plan from ${price}` : "then pick a plan";
-  const scans = steps.filter((step) => step.state !== "plan").map((step) => step.label);
+  const progress: TimelineStep = used <= 0
+    ? { id: "now", icon: "now", label: "Now", detail: `${safeTotal} free scans, no card needed` }
+    : used >= safeTotal
+      ? { id: "used", icon: "check", label: "Free scans used", detail: `All ${safeTotal} free scans are used` }
+      : {
+          id: "used",
+          icon: "check",
+          label: `Scan ${used} done`,
+          detail: remaining === 1 ? "1 free scan left" : `${remaining} free scans left`,
+        };
+  const after = safeTotal === 3 ? "After your 3rd scan" : `After scan ${safeTotal}`;
   return {
-    steps,
-    line: `${scans.join(" · ")} · ${plan}. ${CHARGE_NOTE}`,
+    steps: [
+      progress,
+      { id: "plan", icon: "plan", label: after, detail: planDetail(input.lowestPrice) },
+      { id: "safe", icon: "safe", label: "No surprises", detail: NO_SURPRISES },
+    ],
   };
 }
 

@@ -1,43 +1,56 @@
 import React from "react";
 import { Text, View } from "react-native";
-import type { TimelineStep } from "../lib/first-result-paywall";
+import { Ionicons } from "@expo/vector-icons";
+import type { TimelineIcon, TimelineStep } from "../lib/first-result-paywall";
 
+const CREAM = "#F5F5DC";
 const INK = "#E5D4B8";
 const GOLD = "#D4AF37";
-const DONE = "#8B7355";
 const TRACK = "#5A6447";
 
-function dotColor(state: TimelineStep["state"]): string {
-  if (state === "plan") return GOLD;
-  if (state === "done") return DONE;
-  return "transparent";
+const ICON: Record<TimelineIcon, keyof typeof Ionicons.glyphMap> = {
+  now: "ellipse",
+  check: "checkmark",
+  plan: "ellipse-outline",
+  safe: "shield-outline",
+};
+
+function ScanStep({ step, last }: { step: TimelineStep; last: boolean }) {
+  const done = step.icon === "check";
+  return (
+    <View style={{ flexDirection: "row" }}>
+      <View style={{ width: 28, alignItems: "center" }}>
+        <View
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: done || step.icon === "now" ? GOLD : "transparent",
+            borderWidth: 2,
+            borderColor: GOLD,
+          }}
+        >
+          <Ionicons name={ICON[step.icon]} size={done ? 14 : 10} color={done || step.icon === "now" ? "#1a1f16" : GOLD} />
+        </View>
+        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: TRACK, minHeight: 22 }} />}
+      </View>
+      <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : 18 }}>
+        <Text style={{ color: CREAM, fontSize: 16, fontWeight: "800" }}>{step.label}</Text>
+        <Text style={{ color: INK, fontSize: 15, lineHeight: 20, marginTop: 2 }}>{step.detail}</Text>
+      </View>
+    </View>
+  );
 }
 
-export function ScanTimelineView({ steps, line }: { steps: TimelineStep[]; line: string }) {
+export function ScanTimelineView({ steps }: { steps: TimelineStep[] }) {
+  const label = steps.map((step) => `${step.label}. ${step.detail}`).join(" ");
   return (
-    <View testID="paywall-timeline" accessibilityLabel={line} style={{ marginBottom: 18 }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-        {steps.map((step, index) => (
-          <View key={step.id} style={{ flex: 1, alignItems: "center" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", width: "100%", height: 14 }}>
-              <View style={{ flex: 1, height: 2, backgroundColor: index === 0 ? "transparent" : TRACK }} />
-              <View
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 6,
-                  backgroundColor: dotColor(step.state),
-                  borderWidth: 2,
-                  borderColor: step.state === "done" ? DONE : GOLD,
-                }}
-              />
-              <View style={{ flex: 1, height: 2, backgroundColor: index === steps.length - 1 ? "transparent" : TRACK }} />
-            </View>
-            <Text style={{ color: INK, fontSize: 11, lineHeight: 14, textAlign: "center", marginTop: 6 }}>{step.label}</Text>
-          </View>
-        ))}
-      </View>
-      <Text style={{ color: INK, fontSize: 15, lineHeight: 21, marginTop: 12 }}>{line}</Text>
+    <View testID="paywall-timeline" accessibilityLabel={label} style={{ marginBottom: 18 }}>
+      {steps.map((step, index) => (
+        <ScanStep key={step.id} step={step} last={index === steps.length - 1} />
+      ))}
     </View>
   );
 }

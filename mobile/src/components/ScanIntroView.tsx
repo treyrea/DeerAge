@@ -11,13 +11,11 @@ export function ScanIntroView({
   topInset,
   bottomInset,
   steps,
-  line,
   onStart,
 }: {
   topInset: number;
   bottomInset: number;
   steps: TimelineStep[];
-  line: string;
   onStart: () => void;
 }) {
   return (
@@ -25,7 +23,7 @@ export function ScanIntroView({
       <View style={{ flex: 1, paddingHorizontal: 24, justifyContent: "center" }}>
         <Text style={{ color: "#F5F5DC", fontSize: 28, fontWeight: "800" }}>Three free scans</Text>
         <View style={{ marginTop: 22 }}>
-          <ScanTimelineView steps={steps} line={line} />
+          <ScanTimelineView steps={steps} />
         </View>
       </View>
       <View style={{ paddingHorizontal: 24, paddingBottom: 24 }}>
