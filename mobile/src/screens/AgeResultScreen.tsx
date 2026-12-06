@@ -23,6 +23,7 @@ import type { ReviewSubject } from "../lib/reviewPrompt";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
+import { FreeScansLeft } from "../components/FreeScansLeft";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
@@ -79,16 +80,6 @@ export const AgeResultScreen = () => {
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
   const recordsOn = showPreShotRecord(leaseRules, recordFlag);
-  const reviewSubject: ReviewSubject | null = explainable ? {
-    moment: "scan",
-    resultId: currentResult?.analysisId ?? null,
-    fieldCall: explainable.fieldCall,
-    confidence: explainable.overallConfidence,
-    imageQuality: explainable.imageQuality,
-    isRange: explainable.isRange,
-    outcome: pendingPaywall ? "paywall" : explainable.betterAngle || null,
-  } : null;
-  const followUp = useResultFollowUp(Boolean(explainable) && !pendingPaywall, reviewSubject);
   const moment = explainable
     ? paywallMoment({
       imageUri: currentResult?.capturedFrames?.[0]?.imageUri,
@@ -97,7 +88,18 @@ export const AgeResultScreen = () => {
       confidence: explainable.overallConfidence,
     })
     : null;
-  useMomentPaywall(moment);
+  const momentPaywall = useMomentPaywall(moment);
+  const paywallUp = pendingPaywall || momentPaywall.covering;
+  const reviewSubject: ReviewSubject | null = explainable ? {
+    moment: "scan",
+    resultId: currentResult?.analysisId ?? null,
+    fieldCall: explainable.fieldCall,
+    confidence: explainable.overallConfidence,
+    imageQuality: explainable.imageQuality,
+    isRange: explainable.isRange,
+    outcome: paywallUp ? "paywall" : explainable.betterAngle || null,
+  } : null;
+  const followUp = useResultFollowUp(Boolean(explainable) && !paywallUp, reviewSubject);
 
   useEffect(() => {
     if (takeHistorySaveSuppression()) {
@@ -310,6 +312,7 @@ export const AgeResultScreen = () => {
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: BLIND.ink, fontSize: word ? 28 : 40, fontWeight: "800" }}>{ageClassLabel}</Text>
+            <FreeScansLeft />
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
@@ -361,7 +364,7 @@ export const AgeResultScreen = () => {
           ) : null}
           {pendingPaywall ? (
             <Pressable
-              onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", resultSummary: moment ?? undefined })}
+              onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", placement: "quota", resultSummary: moment ?? undefined })}
               style={{ minHeight: 44, justifyContent: "center", marginTop: 14, marginLeft: recordsOn ? 16 : 0 }}
             >
               <Text style={{ color: BLIND.muted, fontSize: 15 }}>See plans</Text>

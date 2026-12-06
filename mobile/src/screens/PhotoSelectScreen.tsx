@@ -10,6 +10,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as ImagePicker from "expo-image-picker";
 import { softPulse } from "../lib/haptics";
+import { BUDDY_PHOTO_LINE } from "../lib/first-result-paywall";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { DeerAnalysisFrame } from "../types/deer-scoring";
 import { e2eEnabled } from "../e2e/flags";
@@ -154,10 +155,13 @@ export const PhotoSelectScreen = () => {
             </View>
 
             <Text className="text-white text-2xl font-bold mb-3">Select a Photo</Text>
-            <Text className="text-gray-400 text-center mb-8 px-8">
+            <Text className="text-gray-400 text-center mb-3 px-8">
               {analysisMode === "age"
                 ? "One live buck, side view, whole body in the frame. A mount, a doe, or a head-only photo will not get an age."
                 : "One live buck, rack in frame from the side. A mount will not get a score."}
+            </Text>
+            <Text style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, textAlign: "center", marginBottom: 24, paddingHorizontal: 24 }}>
+              {BUDDY_PHOTO_LINE}
             </Text>
             {libraryBlocked ? (
               <View style={{ marginBottom: 16, paddingHorizontal: 16 }}>

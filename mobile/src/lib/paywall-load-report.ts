@@ -19,7 +19,7 @@ import {
   type RawOfferings,
   type RawPackage,
 } from "../../../shared/paywall-load";
-import { getRevenueCatAppUserId } from "./revenuecatClient";
+import { getRevenueCatAppUserId, isRevenueCatEnabled } from "./revenuecatClient";
 
 interface PackageSnapshot {
   identifier?: string;
@@ -50,6 +50,8 @@ export interface PaywallLoadWatch {
   offerings: Promise<unknown> | null;
   /** Consumable lookup. The Weekend Pack is not in the subscription offering. */
   storeProducts?: Promise<unknown> | null;
+  /** Omitted by older builds. The server still stores the row. */
+  placement?: "first_result" | "quota" | null;
 }
 
 function asSnapshot(value: unknown): OfferingsSnapshot | null {
@@ -219,7 +221,8 @@ async function run(input: PaywallLoadWatch): Promise<void> {
 
   const who = await resolveIdentity(input.sdkKeyPresent);
   const facts = await runtimeFacts();
-  const common = { ...who, ...facts };
+  const placement = input.placement === "first_result" || input.placement === "quota" ? input.placement : "";
+  const common = { ...who, ...facts, ...(placement ? { placement } : {}) };
 
   if (!input.sdkKeyPresent) {
     await post({ ...common, phase: "opened", hung: false, ...classifyOfferings({ sdkKeyPresent: false, raw: null }) });
@@ -261,6 +264,27 @@ async function run(input: PaywallLoadWatch): Promise<void> {
     return;
   }
   await postOfferings(classifiedFrom(input, rejected ? null : result, rejected), false);
+}
+
+/** The hunter left the first-result paywall to use a remaining free scan. */
+export function reportKeepFree(): void {
+  try {
+    void (async () => {
+      const sdkKeyPresent = isRevenueCatEnabled();
+      const who = await resolveIdentity(sdkKeyPresent);
+      const facts = await runtimeFacts();
+      await post({
+        ...who,
+        ...facts,
+        placement: "first_result",
+        phase: "keep_free",
+        hung: false,
+        ...classifyOfferings({ sdkKeyPresent, raw: null }),
+      });
+    })().catch(() => {});
+  } catch {
+    // A missed log must not change the paywall.
+  }
 }
 
 /** Fire-and-forget. Does not change what the paywall shows or sells. */
