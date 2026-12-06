@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { setKvForTests, type Kv } from "./kv.js";
 import { resetRateGatesForTests } from "./limits.js";
@@ -67,6 +68,14 @@ function admin(query: string): Incoming {
     headers: { authorization: "Bearer admin-test-token" },
   };
 }
+
+test("the server copy of the onboarding tokens matches shared/onboarding-log.ts", () => {
+  const shared = readFileSync(new URL("../../shared/onboarding-log.ts", import.meta.url), "utf8");
+  const copy = readFileSync(new URL("./onboarding-log-shared.ts", import.meta.url), "utf8");
+  assert.equal(copy.endsWith(shared), true);
+  assert.match(shared, /export const GOAL_TOKENS/);
+  assert.equal(copy.includes("from \"../../shared/"), false);
+});
 
 test("onboarding funnel counts steps and default changes, without personal text", async () => {
   setKvForTests(memoryKv());

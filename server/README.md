@@ -220,6 +220,8 @@ Daily counts are on `GET /api/admin/metrics` under `onboarding`. Each step has `
 
 Apps that never call this route keep working, including builds already on a phone. The onboarding screen does not wait on the log. Until this route is deployed, the phone still finishes onboarding and the funnel stays empty. The route is limited by `ONBOARDING_LOG_RATE_LIMIT_PER_MINUTE` (default 40) per app user id.
 
+The token list lives in `server/src/onboarding-log-shared.ts`, a copy of `shared/onboarding-log.ts`. Vercel's file trace does not ship anything outside `server/`, so the API must not import `../../shared`.
+
 Rate limit: `RATE_LIMIT_PER_MINUTE` (default 8) per app user id, stored in Redis so every instance shares it. Eval tokens use `EVAL_RATE_LIMIT_PER_MINUTE` (default 120).
 
 ## Deploy
