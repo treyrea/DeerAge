@@ -220,6 +220,8 @@ async function main() {
     if (seen) params.set("seen", seen);
     const freeUsesMin = one(flags, "free-uses-min");
     if (freeUsesMin) params.set("freeUsesMin", freeUsesMin);
+    const placement = one(flags, "placement");
+    if (placement) params.set("placement", placement);
     if (!users) {
       const days = one(flags, "days");
       if (days) params.set("days", days);

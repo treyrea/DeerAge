@@ -131,6 +131,7 @@ test("paywall load rows are queryable and the daily counts have no user id", asy
     assert.equal(row?.embeddedLaunch, false);
     assert.equal(row?.platform, "ios");
     assert.deepEqual(row?.seen, ["opened", "failed"]);
+    assert.deepEqual(row?.placements, []);
     assert.equal(failedBody.paywall?.freeUses3OfferingsFailed, 1);
     const failedText = JSON.stringify(failedBody);
     assert.equal(failedText.includes("hunter@example.com"), false);
@@ -246,6 +247,61 @@ test("paywall load rows are queryable and the daily counts have no user id", asy
     const unreadQuery = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&offerings=unreported`));
     const unreadBody = unreadQuery.body as { paywallUsers?: Array<Record<string, unknown>> };
     assert.equal(unreadBody.paywallUsers?.some((user) => user.appUserId === "unread-user-0001" && user.freeUses == null), true);
+
+    const firstOpen = await handlePaywallLoad(post({
+      appUserId: RC_ID,
+      phase: "opened",
+      sdkKeyPresent: true,
+      offerings: "pending",
+      placement: "first_result",
+    }));
+    assert.equal(firstOpen.status, 200);
+    const quotaOpen = await handlePaywallLoad(post({
+      appUserId: LOCAL_ID,
+      phase: "opened",
+      sdkKeyPresent: false,
+      offerings: "not_configured",
+      placement: "quota",
+    }));
+    assert.equal(quotaOpen.status, 200);
+    const both = await handlePaywallLoad(post({
+      appUserId: RC_ID,
+      phase: "offerings",
+      sdkKeyPresent: true,
+      offerings: "loaded",
+      placement: "quota",
+      currentOfferingId: "default",
+      presentedOfferingId: "default",
+      packages: [{ id: "season", plan: "season", storeProduct: true, priced: true }],
+    }));
+    assert.equal(both.status, 200);
+    const ignored = await handlePaywallLoad(post({
+      appUserId: "unread-user-0001",
+      phase: "opened",
+      sdkKeyPresent: true,
+      offerings: "pending",
+      placement: "social",
+    }));
+    assert.equal(ignored.status, 200);
+
+    const placed = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&placement=first_result`));
+    const placedBody = placed.body as { paywallUsers?: Array<Record<string, unknown>>; paywall?: { firstResult?: number; quota?: number; opened?: number } };
+    assert.equal(placed.status, 200);
+    assert.equal(placedBody.paywallUsers?.length, 1);
+    assert.equal(placedBody.paywallUsers?.[0]?.appUserId, RC_ID);
+    assert.deepEqual(placedBody.paywallUsers?.[0]?.placements, ["first_result", "quota"]);
+    assert.equal(placedBody.paywall?.firstResult, 1);
+    assert.equal(placedBody.paywall?.quota, 2);
+    assert.equal(placedBody.paywall?.opened, 4);
+    const quotaOnly = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&placement=quota`));
+    const quotaBody = quotaOnly.body as { paywallUsers?: Array<Record<string, unknown>> };
+    assert.equal(quotaBody.paywallUsers?.length, 2);
+    const unreadPlaced = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&offerings=unreported`));
+    const unreadPlacedBody = unreadPlaced.body as { paywallUsers?: Array<Record<string, unknown>> };
+    const unreadRow = unreadPlacedBody.paywallUsers?.find((user) => user.appUserId === "unread-user-0001");
+    assert.deepEqual(unreadRow?.placements, []);
+    const badFilter = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&placement=social`));
+    assert.equal(badFilter.status, 400);
 
     const totals = await handleAdminMetrics(admin("?days=1"));
     assert.equal(totals.status, 200);

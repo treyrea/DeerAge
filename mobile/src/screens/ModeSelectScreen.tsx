@@ -14,6 +14,7 @@ import * as Haptics from "expo-haptics";
 import { softPulse } from "../lib/haptics";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useDeerScoringStore } from "../state/deerScoringStore";
+import { BUDDY_PHOTO_LINE } from "../lib/first-result-paywall";
 import { allowanceLine } from "../lib/products";
 import { refreshScanCredits } from "../api/scan-credits";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
@@ -228,6 +229,9 @@ export const ModeSelectScreen = () => {
             </Text>
           </View>
         </Pressable>
+        <Text style={{ color: "#E5D4B8", fontSize: 15, lineHeight: 21, textAlign: "center", marginTop: -8 }}>
+          {BUDDY_PHOTO_LINE}
+        </Text>
       </View>
     </View>
   );

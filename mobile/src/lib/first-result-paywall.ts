@@ -1,0 +1,149 @@
+/**
+ * When to show the install-day offer, and the scan timeline copy.
+ * Prices are store price strings passed in. This file never names a price.
+ */
+
+import { FREE_LIFETIME_ANALYSES } from "./products";
+
+export type PaywallPlacement = "first_result" | "quota";
+
+export const GROUP_LINE = "Age every deer your buddies text you, too.";
+export const BUDDY_PHOTO_LINE = "Got a pic from a buddy? Pick it from your photos.";
+export const CHARGE_NOTE = "You're never charged unless you choose one.";
+export const GENERIC_RESULT_HEADLINE = "Keep aging every deer this season.";
+
+const NOT_AN_AGE = new Set(["", "age class unavailable", "your last deer"]);
+
+export interface TimelineStep {
+  id: string;
+  label: string;
+  state: "done" | "free" | "plan";
+}
+
+export interface ScanTimeline {
+  steps: TimelineStep[];
+  line: string;
+}
+
+export interface StorePrice {
+  price: number;
+  priceString: string;
+}
+
+function clampRemaining(remaining: number, total: number): number {
+  if (!Number.isFinite(remaining)) return 0;
+  return Math.max(0, Math.min(total, Math.floor(remaining)));
+}
+
+/** A store price string with a digit. Blank when the product did not load. */
+export function cleanStorePrice(value: string | null | undefined): string {
+  const price = (value ?? "").trim();
+  if (!price || !/\d/.test(price)) return "";
+  return price;
+}
+
+/**
+ * Lowest numeric store price, shown with that product's own price string.
+ * A missing number or a blank string is skipped. Ties keep the earlier product.
+ */
+export function lowestStorePrice(products: StorePrice[]): string | null {
+  let best: { price: number; priceString: string } | null = null;
+  for (const product of products) {
+    const priceString = cleanStorePrice(product.priceString);
+    if (!priceString) continue;
+    if (typeof product.price !== "number" || !Number.isFinite(product.price) || product.price <= 0) continue;
+    if (!best || product.price < best.price) best = { price: product.price, priceString };
+  }
+  return best?.priceString ?? null;
+}
+
+export function scanTimeline(input: {
+  remainingFree: number;
+  total?: number;
+  /** Store price string. Included only when the caller has one. */
+  lowestPrice?: string | null;
+}): ScanTimeline {
+  const total = input.total ?? FREE_LIFETIME_ANALYSES;
+  const safeTotal = Number.isFinite(total) && total > 0 ? Math.floor(total) : FREE_LIFETIME_ANALYSES;
+  const remaining = clampRemaining(input.remainingFree, safeTotal);
+  const used = safeTotal - remaining;
+  const steps: TimelineStep[] = [];
+  for (let n = 1; n <= safeTotal; n += 1) {
+    const done = n <= used;
+    steps.push({
+      id: `scan-${n}`,
+      label: done ? `Scan ${n} done` : `Scan ${n} free`,
+      state: done ? "done" : "free",
+    });
+  }
+  steps.push({ id: "plan", label: "Pick a plan", state: "plan" });
+  // The price belongs on the pre-scan intro only. A paywall already lists each plan's price.
+  const price = remaining === safeTotal ? cleanStorePrice(input.lowestPrice) : "";
+  const plan = price ? `then pick a plan from ${price}` : "then pick a plan";
+  const scans = steps.filter((step) => step.state !== "plan").map((step) => step.label);
+  return {
+    steps,
+    line: `${scans.join(" · ")} · ${plan}. ${CHARGE_NOTE}`,
+  };
+}
+
+export function shouldShowFirstResultPaywall(input: {
+  successfulAge: boolean;
+  alreadyShown: boolean;
+  entitled: boolean;
+  scanCredits: number;
+  remainingFree: number | null;
+  hydrated: boolean;
+  total?: number;
+}): boolean {
+  if (!input.hydrated || !input.successfulAge || input.alreadyShown || input.entitled) return false;
+  if (input.scanCredits > 0) return false;
+  if (input.remainingFree == null || !Number.isFinite(input.remainingFree)) return false;
+  const total = input.total ?? FREE_LIFETIME_ANALYSES;
+  return input.remainingFree === total - 1;
+}
+
+/** End of onboarding, once, before the first scan. Not a purchase screen. */
+export function shouldShowScanIntro(input: {
+  alreadyShown: boolean;
+  entitled: boolean;
+  scanCredits: number;
+  editing?: boolean;
+  hydrated: boolean;
+}): boolean {
+  if (!input.hydrated || input.editing || input.alreadyShown || input.entitled) return false;
+  if (input.scanCredits > 0) return false;
+  return true;
+}
+
+export function firstResultHeadline(ageLabel: string | null | undefined): string {
+  const age = (ageLabel ?? "").replace(/\s+/g, " ").trim();
+  if (NOT_AN_AGE.has(age.toLowerCase())) return GENERIC_RESULT_HEADLINE;
+  const withYears = /years?/i.test(age) ? age : `${age} years`;
+  return `Your buck: ${withYears}. ${GENERIC_RESULT_HEADLINE}`;
+}
+
+export function freeScansLeftLine(input: {
+  entitled: boolean;
+  remaining: number | null;
+  scanCredits?: number;
+}): string | null {
+  if (input.entitled || input.remaining == null || !Number.isFinite(input.remaining)) return null;
+  const remaining = Math.max(0, Math.floor(input.remaining));
+  if (remaining === 0 && (input.scanCredits ?? 0) > 0) return null;
+  if (remaining === 1) return "1 free scan left";
+  return `${remaining} free scans left`;
+}
+
+/** `free_limit` is the existing paywall after the free scans are used. */
+export function paywallPlacement(input: {
+  reason?: string | null;
+  placement?: string | null;
+}): PaywallPlacement | null {
+  const placement = (input.placement ?? "").trim();
+  if (placement === "first_result" || placement === "quota") return placement;
+  const reason = (input.reason ?? "").trim();
+  if (reason === "first_result") return "first_result";
+  if (reason === "free_limit" || reason === "quota") return "quota";
+  return null;
+}

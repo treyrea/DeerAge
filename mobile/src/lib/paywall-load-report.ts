@@ -50,6 +50,8 @@ export interface PaywallLoadWatch {
   offerings: Promise<unknown> | null;
   /** Consumable lookup. The Weekend Pack is not in the subscription offering. */
   storeProducts?: Promise<unknown> | null;
+  /** Omitted by older builds. The server still stores the row. */
+  placement?: "first_result" | "quota" | null;
 }
 
 function asSnapshot(value: unknown): OfferingsSnapshot | null {
@@ -219,7 +221,8 @@ async function run(input: PaywallLoadWatch): Promise<void> {
 
   const who = await resolveIdentity(input.sdkKeyPresent);
   const facts = await runtimeFacts();
-  const common = { ...who, ...facts };
+  const placement = input.placement === "first_result" || input.placement === "quota" ? input.placement : "";
+  const common = { ...who, ...facts, ...(placement ? { placement } : {}) };
 
   if (!input.sdkKeyPresent) {
     await post({ ...common, phase: "opened", hung: false, ...classifyOfferings({ sdkKeyPresent: false, raw: null }) });

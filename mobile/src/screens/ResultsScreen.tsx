@@ -15,6 +15,7 @@ import { FieldCallCard } from "../components/FieldCallCard";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
+import { FreeScansLeft } from "../components/FreeScansLeft";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
@@ -181,16 +182,6 @@ export const ResultsScreen = () => {
   const ageRead = currentResult?.explainableAge;
   const receiptCall = currentResult?.shotReceipt?.summary;
   const showResult = Boolean(currentResult?.score && currentResult.age);
-  const reviewSubject: ReviewSubject | null = showResult ? {
-    moment: "scan",
-    resultId: currentResult?.analysisId ?? null,
-    fieldCall: ageRead?.fieldCall || receiptCall?.fieldCall || null,
-    confidence: ageRead ? ageRead.overallConfidence : receiptCall?.confidence ?? 0,
-    imageQuality: ageRead?.imageQuality,
-    isRange: ageRead?.isRange,
-    outcome: pendingPaywall ? "paywall" : ageRead?.betterAngle || null,
-  } : null;
-  const followUp = useResultFollowUp(showResult && !pendingPaywall, reviewSubject);
   const gross = currentResult?.score?.grossTypical;
   const moment = showResult
     ? paywallMoment({
@@ -201,7 +192,18 @@ export const ResultsScreen = () => {
       confidence: currentResult?.explainableAge?.overallConfidence,
     })
     : null;
-  useMomentPaywall(moment);
+  const momentPaywall = useMomentPaywall(moment);
+  const paywallUp = pendingPaywall || momentPaywall.covering;
+  const reviewSubject: ReviewSubject | null = showResult ? {
+    moment: "scan",
+    resultId: currentResult?.analysisId ?? null,
+    fieldCall: ageRead?.fieldCall || receiptCall?.fieldCall || null,
+    confidence: ageRead ? ageRead.overallConfidence : receiptCall?.confidence ?? 0,
+    imageQuality: ageRead?.imageQuality,
+    isRange: ageRead?.isRange,
+    outcome: paywallUp ? "paywall" : ageRead?.betterAngle || null,
+  } : null;
+  const followUp = useResultFollowUp(showResult && !paywallUp, reviewSubject);
 
   if (!currentResult?.score || !currentResult.age) {
     return <RecoveryScreen onHome={() => navigation.navigate("HomeMain")} />;
@@ -471,6 +473,7 @@ export const ResultsScreen = () => {
             <View className="mb-4">
               <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Estimated Age</Text>
               <Text className="text-3xl font-bold text-white">{displayedAge}</Text>
+              <FreeScansLeft />
             </View>
 
             {/* Rack Score */}

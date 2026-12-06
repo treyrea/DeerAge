@@ -2,13 +2,18 @@
  * Three steps, then the camera. No account.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { ScanIntroView } from "../components/ScanIntroView";
+import { FREE_LIFETIME_ANALYSES } from "../lib/products";
+import { scanTimeline, shouldShowScanIntro } from "../lib/first-result-paywall";
+import { loadLowestPlanPrice } from "../lib/lowest-plan-price";
 import { goalToMinimumAge, speciesForEcoregion, useHunterProfile, type HuntGoal, type LandType } from "../state/hunterProfile";
 import { useDeerScoringStore } from "../state/deerScoringStore";
+import { useSubscriptionStore } from "../state/subscriptionStore";
 
 type Nav = NativeStackNavigationProp<Record<string, object | undefined>>;
 
@@ -92,6 +97,11 @@ export const OnboardingScreen = () => {
   const saved = useHunterProfile();
   const setPropertyRules = useDeerScoringStore((s) => s.setPropertyRules);
   const [step, setStep] = useState(0);
+  const [hydrated, setHydrated] = useState(() => useSubscriptionStore.persist.hasHydrated());
+  const [lowestPrice, setLowestPrice] = useState<string | null>(null);
+  const introSeen = useSubscriptionStore((s) => s.scanIntroSeen);
+  const entitled = useSubscriptionStore((s) => s.entitled);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
   const [stateCode, setStateCode] = useState(saved.stateCode || "TX");
   const chosen = STATES.find((state) => state.code === stateCode) ?? STATES[0];
   const [ecoregion, setEcoregion] = useState(saved.ecoregion || (chosen.code === "TX" ? TEXAS_REGIONS[2] : chosen.ecoregion));
@@ -104,6 +114,34 @@ export const OnboardingScreen = () => {
     setStateCode(code);
     setEcoregion(code === "TX" ? (ecoregion && TEXAS_REGIONS.includes(ecoregion) ? ecoregion : TEXAS_REGIONS[2]) : next.ecoregion);
   };
+
+  useEffect(() => {
+    if (hydrated) return undefined;
+    if (useSubscriptionStore.persist.hasHydrated()) {
+      setHydrated(true);
+      return undefined;
+    }
+    return useSubscriptionStore.persist.onFinishHydration(() => setHydrated(true));
+  }, [hydrated]);
+
+  useEffect(() => {
+    let active = true;
+    void loadLowestPlanPrice().then((price) => {
+      if (active && price) setLowestPrice(price);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const intro = scanTimeline({ remainingFree: FREE_LIFETIME_ANALYSES, lowestPrice });
+  const showIntro = shouldShowScanIntro({
+    alreadyShown: introSeen,
+    entitled,
+    scanCredits,
+    editing,
+    hydrated,
+  });
 
   const finish = () => {
     const region = stateCode === "TX" ? ecoregion : chosen.ecoregion;
@@ -128,6 +166,49 @@ export const OnboardingScreen = () => {
       routes: [{ name: "HomeMain" }, { name: "QuickCheckCamera" }],
     });
   };
+
+  const advance = () => {
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
+    const openIntro = () => {
+      const state = useSubscriptionStore.getState();
+      const show = shouldShowScanIntro({
+        alreadyShown: state.scanIntroSeen,
+        entitled: state.entitled,
+        scanCredits: state.scanCredits,
+        editing,
+        hydrated: true,
+      });
+      if (show) {
+        state.markScanIntroSeen();
+        setStep(3);
+        return;
+      }
+      finish();
+    };
+    if (useSubscriptionStore.persist.hasHydrated()) {
+      openIntro();
+      return;
+    }
+    const unsub = useSubscriptionStore.persist.onFinishHydration(() => {
+      unsub();
+      openIntro();
+    });
+  };
+
+  if (step === 3) {
+    return (
+      <ScanIntroView
+        topInset={insets.top}
+        bottomInset={insets.bottom}
+        steps={intro.steps}
+        line={intro.line}
+        onStart={finish}
+      />
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top, paddingBottom: insets.bottom }}>
@@ -215,14 +296,11 @@ export const OnboardingScreen = () => {
       <View style={{ padding: 24 }}>
         <Pressable
           testID="onboarding-continue"
-          onPress={() => {
-            if (step < 2) setStep(step + 1);
-            else finish();
-          }}
+          onPress={advance}
           style={{ backgroundColor: "#D4AF37", borderRadius: 14, paddingVertical: 16, alignItems: "center" }}
         >
           <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
-            {step === 2 ? "Open the camera" : "Continue"}
+            {step === 2 && hydrated && !showIntro ? "Open the camera" : "Continue"}
           </Text>
         </Pressable>
       </View>

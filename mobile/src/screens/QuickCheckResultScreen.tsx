@@ -21,6 +21,7 @@ import { FieldCallCard } from "../components/FieldCallCard";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
+import { FreeScansLeft } from "../components/FreeScansLeft";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton } from "../components/LeaseManagerButton";
@@ -66,19 +67,6 @@ export const QuickCheckResultScreen = () => {
   const leaseMinimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
   const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
-  const reviewSubject: ReviewSubject = {
-    moment: "scan",
-    resultId: result.shotReceipt?.id ?? imageUri,
-    fieldCall: result.fieldCall || (isInvalidImage ? null : result.decision === "SHOOT" ? "SHOOTER" : "LET WALK"),
-    confidence: result.confidence,
-    imageQuality: result.imageQuality,
-    outcome: isInvalidImage
-      ? (result.invalidImageReason ?? "error")
-      : pendingPaywall
-        ? "paywall"
-        : result.betterAngle || null,
-  };
-  const followUp = useResultFollowUp(!isInvalidImage && !pendingPaywall, reviewSubject);
   const moment = !isInvalidImage
     ? paywallMoment({
       imageUri,
@@ -87,7 +75,21 @@ export const QuickCheckResultScreen = () => {
       confidence: result.confidence,
     })
     : null;
-  useMomentPaywall(moment);
+  const momentPaywall = useMomentPaywall(moment);
+  const paywallUp = pendingPaywall || momentPaywall.covering;
+  const reviewSubject: ReviewSubject = {
+    moment: "scan",
+    resultId: result.shotReceipt?.id ?? imageUri,
+    fieldCall: result.fieldCall || (isInvalidImage ? null : result.decision === "SHOOT" ? "SHOOTER" : "LET WALK"),
+    confidence: result.confidence,
+    imageQuality: result.imageQuality,
+    outcome: isInvalidImage
+      ? (result.invalidImageReason ?? "error")
+      : paywallUp
+        ? "paywall"
+        : result.betterAngle || null,
+  };
+  const followUp = useResultFollowUp(!isInvalidImage && !paywallUp, reviewSubject);
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
@@ -305,6 +307,7 @@ export const QuickCheckResultScreen = () => {
               hideCall
             />
           )}
+          <FreeScansLeft />
           <PointsRuleNote line={pointsLine} />
           {keyFeatureDisplay ? (
             <Text style={{ color: SECONDARY, fontSize: 13, marginBottom: 8 }}>{keyFeatureDisplay}</Text>
@@ -321,7 +324,7 @@ export const QuickCheckResultScreen = () => {
               <Text style={{ color: "#F5F5DC", fontSize: 15, fontWeight: "700" }}>Share</Text>
             </Pressable>
             {pendingPaywall ? (
-              <Pressable onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", resultSummary: moment ?? undefined })} style={{ minHeight: 44, justifyContent: "center" }}>
+              <Pressable onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", placement: "quota", resultSummary: moment ?? undefined })} style={{ minHeight: 44, justifyContent: "center" }}>
                 <Text style={{ color: SECONDARY, fontSize: 15 }}>See plans</Text>
               </Pressable>
             ) : null}

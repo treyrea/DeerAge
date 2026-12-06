@@ -22,6 +22,8 @@ interface SubscriptionState {
   lifetimeAnalysesUsed: number;
   scanCredits: number;
   pendingPaywall: boolean;
+  firstResultPaywallSeen: boolean;
+  scanIntroSeen: boolean;
   localUserId: string | null;
   lapsed: boolean;
   winBackSeen: boolean;
@@ -34,6 +36,8 @@ interface SubscriptionState {
   noteServerUsage: (remaining: number | null, scanCredits?: number) => void;
   markPendingPaywall: () => void;
   clearPendingPaywall: () => void;
+  markFirstResultPaywallSeen: () => void;
+  markScanIntroSeen: () => void;
   markWinBackSeen: () => void;
   rememberMoment: (summary: PaywallResultSummary) => void;
   ensureLocalUserId: () => string;
@@ -59,6 +63,8 @@ export const useSubscriptionStore = create<SubscriptionState>()(
       lifetimeAnalysesUsed: 0,
       scanCredits: 0,
       pendingPaywall: false,
+      firstResultPaywallSeen: false,
+      scanIntroSeen: false,
       localUserId: null,
       lapsed: false,
       winBackSeen: false,
@@ -122,6 +128,8 @@ export const useSubscriptionStore = create<SubscriptionState>()(
 
       markPendingPaywall: () => set({ pendingPaywall: true }),
       clearPendingPaywall: () => set({ pendingPaywall: false }),
+      markFirstResultPaywallSeen: () => set({ firstResultPaywallSeen: true }),
+      markScanIntroSeen: () => set({ scanIntroSeen: true }),
       markWinBackSeen: () => set({ winBackSeen: true }),
       rememberMoment: (summary) => {
         const current = get().lastMoment;
@@ -154,6 +162,8 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         lifetimeAnalysesUsed: state.lifetimeAnalysesUsed,
         scanCredits: state.scanCredits,
         localUserId: state.localUserId,
+        firstResultPaywallSeen: state.firstResultPaywallSeen,
+        scanIntroSeen: state.scanIntroSeen,
         lapsed: state.lapsed,
         winBackSeen: state.winBackSeen,
         lastMoment: state.lastMoment,

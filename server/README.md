@@ -194,12 +194,14 @@ A finished scan can be followed once, within 6 hours, by Score this rack or a fu
 
 `errorCode` and `errorName` are short tokens. A value that looks like a key is dropped. Email, IDFA, and IP are not accepted.
 
+`placement` is `first_result` or `quota` when the app sends it. A body without `placement` is still stored, so older builds keep logging. Any other value is ignored. The row lists every placement that user opened that day. Daily counts `firstResult` and `quota` are users, and one user can be in both. Filter rows with `--placement first_result` or `--placement quota`. The app can send the field before this API is deployed: the previous handler ignores unknown JSON fields, and attribution stays empty until this version is deployed.
+
 Daily counts are on `GET /api/admin/metrics` under `paywall`, with no user ids. `offeringsPending` is the hung timeout. `offeringsUnreported` is an open with no offerings result yet. `freeUses3OfferingsFailed` counts users whose latest outcome is `failed` and whose `deerage_free_uses` was at least 3.
 
 Rows for one day:
 
 ```bash
-npm run admin -- metrics --paywall-users --day 2026-12-05 --free-uses-min 3 --offerings failed
+npm run admin -- metrics --paywall-users --day 2026-12-05 --free-uses-min 3 --offerings failed --placement quota
 ```
 
 `--seen failed` keeps a user whose offerings failed and a later attempt loaded. `freeUses: null` means the attribute could not be read; that row is omitted from `--free-uses-min`.
