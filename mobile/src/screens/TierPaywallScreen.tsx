@@ -30,13 +30,14 @@ import { APPROVED_PRICES } from "../lib/approved-prices";
 import { PaywallOffer } from "../components/PaywallOffer";
 import {
   firstResultHeadline,
+  keepScanningLabel,
   lowestStorePrice,
   paywallPlacement,
   scanTimeline,
   type StorePrice,
 } from "../lib/first-result-paywall";
 import { paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
-import { reportPaywallLoad } from "../lib/paywall-load-report";
+import { reportKeepFree, reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
@@ -367,6 +368,11 @@ export const TierPaywallScreen = () => {
       error={error}
       purchasing={purchasing}
       onBuy={() => void buy()}
+      keepScanningLabel={firstResult ? keepScanningLabel(Math.max(0, FREE_LIFETIME_ANALYSES - lifetimeUsed)) : null}
+      onKeepScanning={() => {
+        reportKeepFree();
+        close();
+      }}
       disclosure={selectedPlan ? paywallDisclosure(selectedPlan.id) : null}
     />
   );

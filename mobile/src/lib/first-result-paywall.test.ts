@@ -5,6 +5,7 @@ import {
   GROUP_LINE,
   firstResultHeadline,
   freeScansLeftLine,
+  keepScanningLabel,
   lowestStorePrice,
   paywallPlacement,
   scanTimeline,
@@ -158,6 +159,13 @@ describe("first-result headline and scans left", () => {
     expect(firstResultHeadline("  ")).toBe(GENERIC_RESULT_HEADLINE);
     expect(firstResultHeadline("Your last deer")).toBe(GENERIC_RESULT_HEADLINE);
     expect(firstResultHeadline("Age class unavailable")).toBe(GENERIC_RESULT_HEADLINE);
+  });
+
+  it("names the free-scan exit from the scans still left", () => {
+    expect(keepScanningLabel(2)).toBe("Keep scanning free (2 left)");
+    expect(keepScanningLabel(1)).toBe("Keep scanning free (1 left)");
+    expect(keepScanningLabel(0)).toBeNull();
+    expect(keepScanningLabel(null)).toBeNull();
   });
 
   it("counts free scans left after a free scan", () => {

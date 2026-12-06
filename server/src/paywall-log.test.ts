@@ -303,6 +303,25 @@ test("paywall load rows are queryable and the daily counts have no user id", asy
     const badFilter = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&placement=social`));
     assert.equal(badFilter.status, 400);
 
+    const kept = await handlePaywallLoad(post({
+      appUserId: RC_ID,
+      phase: "keep_free",
+      sdkKeyPresent: true,
+      offerings: "pending",
+      placement: "first_result",
+    }));
+    assert.equal(kept.status, 200);
+    const keptQuery = await handleAdminMetrics(admin(`?paywallUsers=1&day=${day}&placement=first_result`));
+    const keptBody = keptQuery.body as {
+      paywallUsers?: Array<Record<string, unknown>>;
+      paywall?: { keepFree?: number; opened?: number };
+    };
+    assert.equal(keptBody.paywallUsers?.[0]?.keepFree, true);
+    assert.equal(keptBody.paywallUsers?.[0]?.offerings, "loaded");
+    assert.equal(keptBody.paywallUsers?.[0]?.opens, 3);
+    assert.equal(keptBody.paywall?.keepFree, 1);
+    assert.equal(keptBody.paywall?.opened, 4);
+
     const totals = await handleAdminMetrics(admin("?days=1"));
     assert.equal(totals.status, 200);
     const totalsText = JSON.stringify(totals.body);

@@ -24,7 +24,7 @@ type SeenToken = (typeof SEEN_TOKENS)[number];
 const APP_USER_ID_KINDS = ["revenuecat", "local_fallback", "missing"] as const;
 type AppUserIdKind = (typeof APP_USER_ID_KINDS)[number];
 
-const PAYWALL_PHASES = ["opened", "offerings"] as const;
+const PAYWALL_PHASES = ["opened", "offerings", "keep_free"] as const;
 type PaywallPhase = (typeof PAYWALL_PHASES)[number];
 
 const PAYWALL_PLACEMENTS = ["first_result", "quota"] as const;
@@ -93,6 +93,7 @@ export interface PaywallDayCounts {
   freeUses3SdkKeyMissing: number;
   firstResult: number;
   quota: number;
+  keepFree: number;
 }
 
 export interface PaywallUserRow {
@@ -121,6 +122,8 @@ export interface PaywallUserRow {
   freeUses: number | null;
   /** Placements seen that day. Empty when the client did not send one. */
   placements: PaywallPlacement[];
+  /** Tapped Keep scanning free. Absent on rows written before that event. */
+  keepFree?: boolean;
 }
 
 interface StoredRow extends PaywallUserRow {}
@@ -146,6 +149,7 @@ const COUNT_KEYS = [
   "free3_sdk_key_missing",
   "first_result",
   "quota",
+  "keep_free",
 ] as const;
 
 type CountKey = (typeof COUNT_KEYS)[number];
@@ -171,6 +175,7 @@ const COUNT_FIELD: Record<CountKey, keyof PaywallDayCounts> = {
   free3_sdk_key_missing: "freeUses3SdkKeyMissing",
   first_result: "firstResult",
   quota: "quota",
+  keep_free: "keepFree",
 };
 
 const LATEST_COUNT: Record<LatestBucket, CountKey> = {
@@ -227,6 +232,7 @@ export function emptyPaywallCounts(): PaywallDayCounts {
     freeUses3SdkKeyMissing: 0,
     firstResult: 0,
     quota: 0,
+    keepFree: 0,
   };
 }
 
@@ -416,6 +422,7 @@ function mergeRow(existing: StoredRow | null, event: SanitizedEvent, freeUses: n
     platform: keepText(event.platform, existing?.platform ?? ""),
     freeUses: knownFree != null ? knownFree : (existing?.freeUses ?? null),
     placements,
+    keepFree: Boolean(existing?.keepFree) || event.phase === "keep_free",
   };
 }
 
@@ -435,6 +442,7 @@ function membership(row: StoredRow): Set<CountKey> {
     if (!row.sdkKeyPresent) keys.add("free3_sdk_key_missing");
   }
   for (const placement of placementsFrom(row.placements)) keys.add(placement);
+  if (row.keepFree) keys.add("keep_free");
   return keys;
 }
 
@@ -563,7 +571,7 @@ export async function readPaywallUsers(day: string, filter: PaywallUserFilter): 
       const parsed = JSON.parse(value) as unknown;
       if (!isRow(parsed)) continue;
       if (!matches(parsed, filter)) continue;
-      users.push({ ...parsed, placements: placementsFrom(parsed.placements) });
+      users.push({ ...parsed, placements: placementsFrom(parsed.placements), keepFree: parsed.keepFree === true });
     } catch {
       // Skip a corrupt row.
     }

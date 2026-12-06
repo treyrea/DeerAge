@@ -19,7 +19,7 @@ import {
   type RawOfferings,
   type RawPackage,
 } from "../../../shared/paywall-load";
-import { getRevenueCatAppUserId } from "./revenuecatClient";
+import { getRevenueCatAppUserId, isRevenueCatEnabled } from "./revenuecatClient";
 
 interface PackageSnapshot {
   identifier?: string;
@@ -264,6 +264,27 @@ async function run(input: PaywallLoadWatch): Promise<void> {
     return;
   }
   await postOfferings(classifiedFrom(input, rejected ? null : result, rejected), false);
+}
+
+/** The hunter left the first-result paywall to use a remaining free scan. */
+export function reportKeepFree(): void {
+  try {
+    void (async () => {
+      const sdkKeyPresent = isRevenueCatEnabled();
+      const who = await resolveIdentity(sdkKeyPresent);
+      const facts = await runtimeFacts();
+      await post({
+        ...who,
+        ...facts,
+        placement: "first_result",
+        phase: "keep_free",
+        hung: false,
+        ...classifyOfferings({ sdkKeyPresent, raw: null }),
+      });
+    })().catch(() => {});
+  } catch {
+    // A missed log must not change the paywall.
+  }
 }
 
 /** Fire-and-forget. Does not change what the paywall shows or sells. */

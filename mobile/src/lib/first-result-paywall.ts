@@ -140,6 +140,12 @@ export function firstResultHeadline(ageLabel: string | null | undefined): string
   return `Your buck: ${withYears}. ${GENERIC_RESULT_HEADLINE}`;
 }
 
+/** First-result exit. Hidden once no free scans remain. */
+export function keepScanningLabel(remaining: number | null): string | null {
+  if (remaining == null || !Number.isFinite(remaining) || remaining <= 0) return null;
+  return `Keep scanning free (${Math.floor(remaining)} left)`;
+}
+
 export function freeScansLeftLine(input: {
   entitled: boolean;
   remaining: number | null;

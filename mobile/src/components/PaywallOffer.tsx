@@ -43,6 +43,8 @@ export function PaywallOffer({
   error,
   purchasing,
   onBuy,
+  keepScanningLabel,
+  onKeepScanning,
   disclosure,
 }: {
   topInset: number;
@@ -68,6 +70,8 @@ export function PaywallOffer({
   error: string | null;
   purchasing: boolean;
   onBuy: () => void;
+  keepScanningLabel?: string | null;
+  onKeepScanning?: () => void;
   disclosure: string | null;
 }) {
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
@@ -76,7 +80,7 @@ export function PaywallOffer({
       <LinearGradient colors={["#2B3420", "#1a1f16"]} style={{ flex: 1, paddingTop: topInset }}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Pressable testID="paywall-close" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="close" size={quietDismiss ? 18 : 28} color={quietDismiss ? "#E5D4B8" : "#F5F5DC"} />
+            <Ionicons name="close" size={quietDismiss ? 20 : 28} color="#F5F5DC" />
           </Pressable>
           <Pressable onPress={onRestore} disabled={restoring} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}>
             {restoring ? <ActivityIndicator color="#D4AF37" /> : <Text style={{ color: "#D4AF37", fontWeight: "700" }}>Restore</Text>}
@@ -171,6 +175,17 @@ export function PaywallOffer({
               </Text>
             )}
           </Pressable>
+
+          {keepScanningLabel ? (
+            <Pressable
+              testID="paywall-keep-scanning"
+              accessibilityRole="button"
+              onPress={onKeepScanning}
+              style={{ minHeight: 48, width: "100%", alignItems: "center", justifyContent: "center", marginTop: 4, paddingVertical: 12 }}
+            >
+              <Text style={{ color: "#E5D4B8", fontSize: 16, fontWeight: "400" }}>{keepScanningLabel}</Text>
+            </Pressable>
+          ) : null}
 
           {disclosure ? (
             <Text style={{ color: "#8B7355", fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 14 }}>
