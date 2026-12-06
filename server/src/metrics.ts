@@ -131,6 +131,7 @@ export async function handleAdminMetrics(req: Incoming): Promise<Outgoing> {
         offerings: queryParam(req, "offerings"),
         seen: queryParam(req, "seen"),
         freeUsesMin: queryParam(req, "freeUsesMin"),
+        placement: queryParam(req, "placement"),
       });
       const [paywall, users] = await Promise.all([
         readPaywallCountsByDay([day]),

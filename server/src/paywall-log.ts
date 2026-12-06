@@ -24,8 +24,11 @@ type SeenToken = (typeof SEEN_TOKENS)[number];
 const APP_USER_ID_KINDS = ["revenuecat", "local_fallback", "missing"] as const;
 type AppUserIdKind = (typeof APP_USER_ID_KINDS)[number];
 
-const PAYWALL_PHASES = ["opened", "offerings"] as const;
+const PAYWALL_PHASES = ["opened", "offerings", "keep_free"] as const;
 type PaywallPhase = (typeof PAYWALL_PHASES)[number];
+
+const PAYWALL_PLACEMENTS = ["first_result", "quota"] as const;
+type PaywallPlacement = (typeof PAYWALL_PLACEMENTS)[number];
 
 type PaywallPlan = "season" | "monthly" | "pack" | "other";
 
@@ -88,6 +91,9 @@ export interface PaywallDayCounts {
   freeUses3NotConfigured: number;
   freeUses3LocalFallback: number;
   freeUses3SdkKeyMissing: number;
+  firstResult: number;
+  quota: number;
+  keepFree: number;
 }
 
 export interface PaywallUserRow {
@@ -114,6 +120,10 @@ export interface PaywallUserRow {
   embeddedLaunch: boolean | null;
   platform: string;
   freeUses: number | null;
+  /** Placements seen that day. Empty when the client did not send one. */
+  placements: PaywallPlacement[];
+  /** Tapped Keep scanning free. Absent on rows written before that event. */
+  keepFree?: boolean;
 }
 
 interface StoredRow extends PaywallUserRow {}
@@ -137,6 +147,9 @@ const COUNT_KEYS = [
   "free3_not_configured",
   "free3_local_fallback",
   "free3_sdk_key_missing",
+  "first_result",
+  "quota",
+  "keep_free",
 ] as const;
 
 type CountKey = (typeof COUNT_KEYS)[number];
@@ -160,6 +173,9 @@ const COUNT_FIELD: Record<CountKey, keyof PaywallDayCounts> = {
   free3_not_configured: "freeUses3NotConfigured",
   free3_local_fallback: "freeUses3LocalFallback",
   free3_sdk_key_missing: "freeUses3SdkKeyMissing",
+  first_result: "firstResult",
+  quota: "quota",
+  keep_free: "keepFree",
 };
 
 const LATEST_COUNT: Record<LatestBucket, CountKey> = {
@@ -214,6 +230,9 @@ export function emptyPaywallCounts(): PaywallDayCounts {
     freeUses3NotConfigured: 0,
     freeUses3LocalFallback: 0,
     freeUses3SdkKeyMissing: 0,
+    firstResult: 0,
+    quota: 0,
+    keepFree: 0,
   };
 }
 
@@ -233,6 +252,21 @@ function rowKey(day: string, idKey: string): string {
 
 function textField(value: unknown, max: number): string {
   return paywallToken(value, max);
+}
+
+function placementsFrom(value: unknown): PaywallPlacement[] {
+  if (!Array.isArray(value)) return [];
+  const found: PaywallPlacement[] = [];
+  for (const item of value) {
+    if ((item === "first_result" || item === "quota") && !found.includes(item)) found.push(item);
+  }
+  return found;
+}
+
+function eventPlacement(value: unknown): PaywallPlacement | "" {
+  const text = paywallToken(value, 32);
+  if (text === "first_result" || text === "quota") return text;
+  return "";
 }
 
 function boolOrNull(value: unknown): boolean | null {
@@ -282,6 +316,7 @@ interface SanitizedEvent {
   channel: string;
   embeddedLaunch: boolean | null;
   platform: string;
+  placement: PaywallPlacement | "";
 }
 
 function eventFrom(body: Record<string, unknown>): SanitizedEvent {
@@ -315,6 +350,7 @@ function eventFrom(body: Record<string, unknown>): SanitizedEvent {
     channel: textField(body.channel, 32),
     embeddedLaunch: boolOrNull(body.embeddedLaunch),
     platform: platform === "ios" || platform === "android" || platform === "other" ? platform : "",
+    placement: eventPlacement(body.placement),
   };
 }
 
@@ -358,6 +394,8 @@ function mergeRow(existing: StoredRow | null, event: SanitizedEvent, freeUses: n
   }
 
   const knownFree = freeUses != null && Number.isFinite(freeUses) && freeUses >= 0 ? Math.floor(freeUses) : null;
+  const placements = placementsFrom(existing?.placements);
+  if (event.placement && !placements.includes(event.placement)) placements.push(event.placement);
 
   return {
     appUserId: event.appUserId,
@@ -383,6 +421,8 @@ function mergeRow(existing: StoredRow | null, event: SanitizedEvent, freeUses: n
     embeddedLaunch: event.embeddedLaunch != null ? event.embeddedLaunch : (existing?.embeddedLaunch ?? null),
     platform: keepText(event.platform, existing?.platform ?? ""),
     freeUses: knownFree != null ? knownFree : (existing?.freeUses ?? null),
+    placements,
+    keepFree: Boolean(existing?.keepFree) || event.phase === "keep_free",
   };
 }
 
@@ -401,6 +441,8 @@ function membership(row: StoredRow): Set<CountKey> {
     if (row.appUserIdKind === "local_fallback") keys.add("free3_local_fallback");
     if (!row.sdkKeyPresent) keys.add("free3_sdk_key_missing");
   }
+  for (const placement of placementsFrom(row.placements)) keys.add(placement);
+  if (row.keepFree) keys.add("keep_free");
   return keys;
 }
 
@@ -481,9 +523,10 @@ export interface PaywallUserFilter {
   offerings: LatestBucket | "";
   seen: SeenToken | "";
   freeUsesMin: number | null;
+  placement: PaywallPlacement | "";
 }
 
-export function paywallUserFilter(input: { offerings: string; seen: string; freeUsesMin: string }): PaywallUserFilter {
+export function paywallUserFilter(input: { offerings: string; seen: string; freeUsesMin: string; placement?: string }): PaywallUserFilter {
   const offerings = input.offerings.trim();
   if (offerings && !LATEST_BUCKETS.includes(offerings as LatestBucket)) {
     throw new ApiError(400, "invalid_request", "offerings filter is not a known outcome.");
@@ -496,10 +539,15 @@ export function paywallUserFilter(input: { offerings: string; seen: string; free
   if (rawMin && !/^\d{1,4}$/.test(rawMin)) {
     throw new ApiError(400, "invalid_request", "freeUsesMin must be a number.");
   }
+  const placement = (input.placement ?? "").trim();
+  if (placement && !PAYWALL_PLACEMENTS.includes(placement as PaywallPlacement)) {
+    throw new ApiError(400, "invalid_request", "placement filter is not a known placement.");
+  }
   return {
     offerings: offerings as LatestBucket | "",
     seen: seen as SeenToken | "",
     freeUsesMin: rawMin ? Number(rawMin) : null,
+    placement: placement as PaywallPlacement | "",
   };
 }
 
@@ -507,6 +555,7 @@ function matches(row: PaywallUserRow, filter: PaywallUserFilter): boolean {
   if (filter.offerings && latestBucket(row) !== filter.offerings) return false;
   if (filter.seen && !row.seen.includes(filter.seen)) return false;
   if (filter.freeUsesMin != null && (row.freeUses == null || row.freeUses < filter.freeUsesMin)) return false;
+  if (filter.placement && !placementsFrom(row.placements).includes(filter.placement)) return false;
   return true;
 }
 
@@ -522,7 +571,7 @@ export async function readPaywallUsers(day: string, filter: PaywallUserFilter): 
       const parsed = JSON.parse(value) as unknown;
       if (!isRow(parsed)) continue;
       if (!matches(parsed, filter)) continue;
-      users.push(parsed);
+      users.push({ ...parsed, placements: placementsFrom(parsed.placements), keepFree: parsed.keepFree === true });
     } catch {
       // Skip a corrupt row.
     }
