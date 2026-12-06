@@ -87,11 +87,18 @@ export function scanTimeline(input: {
           label: `Scan ${used} done`,
           detail: remaining === 1 ? "1 free scan left" : `${remaining} free scans left`,
         };
-  const after = safeTotal === 3 ? "After your 3rd scan" : `After scan ${safeTotal}`;
+  const plan: TimelineStep = used >= safeTotal
+    ? { id: "plan", icon: "now", label: "Now", detail: "Pick a plan to keep scanning" }
+    : {
+        id: "plan",
+        icon: "plan",
+        label: safeTotal === 3 ? "After your 3rd scan" : `After scan ${safeTotal}`,
+        detail: planDetail(input.lowestPrice),
+      };
   return {
     steps: [
       progress,
-      { id: "plan", icon: "plan", label: after, detail: planDetail(input.lowestPrice) },
+      plan,
       { id: "safe", icon: "safe", label: "No surprises", detail: NO_SURPRISES },
     ],
   };

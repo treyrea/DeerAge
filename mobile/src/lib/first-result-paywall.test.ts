@@ -92,17 +92,23 @@ describe("scan timeline", () => {
     expect(timeline.steps).toHaveLength(3);
   });
 
-  it("shows the free scans as used on the third-scan paywall", () => {
-    const timeline = scanTimeline({ remainingFree: 0 });
+  it("makes picking a plan the current step once the free scans are used", () => {
+    const timeline = scanTimeline({ remainingFree: 0, lowestPrice: "€2,99" });
     expect(timeline.steps[0]).toEqual({
       id: "used",
       icon: "check",
       label: "Free scans used",
       detail: "All 3 free scans are used",
     });
-    expect(timeline.steps[1]?.detail).toBe("Pick a plan");
-    expect(timeline.steps.map((step) => step.icon)).toEqual(["check", "plan", "safe"]);
-    expect(timeline.steps.some((step) => /left/.test(step.detail))).toBe(false);
+    expect(timeline.steps[1]).toEqual({
+      id: "plan",
+      icon: "now",
+      label: "Now",
+      detail: "Pick a plan to keep scanning",
+    });
+    expect(timeline.steps[2]).toMatchObject({ icon: "safe", label: "No surprises" });
+    expect(timeline.steps[1]?.detail).not.toMatch(/€|\$|from/);
+    expect(timeline.steps.some((step) => /left|after your 3rd/i.test(`${step.label} ${step.detail}`))).toBe(false);
   });
 
   it("counts a middle scan and clamps out-of-range remaining", () => {

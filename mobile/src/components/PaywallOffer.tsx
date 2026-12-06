@@ -29,6 +29,8 @@ export function PaywallOffer({
   summary,
   headline,
   firstResult,
+  showMomentLine,
+  showPlanNotes,
   timeline,
   seasonAvailable,
   subhead,
@@ -52,6 +54,8 @@ export function PaywallOffer({
   summary?: PaywallResultSummary | null;
   headline: string;
   firstResult: boolean;
+  showMomentLine: boolean;
+  showPlanNotes: boolean;
   timeline: { steps: TimelineStep[] } | null;
   seasonAvailable: boolean;
   subhead: string;
@@ -72,7 +76,7 @@ export function PaywallOffer({
       <LinearGradient colors={["#2B3420", "#1a1f16"]} style={{ flex: 1, paddingTop: topInset }}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Pressable testID="paywall-close" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="close" size={quietDismiss ? 16 : 28} color={quietDismiss ? "#8B7355" : "#F5F5DC"} />
+            <Ionicons name="close" size={quietDismiss ? 18 : 28} color={quietDismiss ? "#E5D4B8" : "#F5F5DC"} />
           </Pressable>
           <Pressable onPress={onRestore} disabled={restoring} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}>
             {restoring ? <ActivityIndicator color="#D4AF37" /> : <Text style={{ color: "#D4AF37", fontWeight: "700" }}>Restore</Text>}
@@ -101,9 +105,9 @@ export function PaywallOffer({
               <ScanTimelineView steps={timeline.steps} />
             </View>
           ) : null}
-          {summary && !firstResult ? (
+          {showMomentLine ? (
             <Text style={{ color: "#D4AF37", marginTop: 8, marginBottom: 18, lineHeight: 20 }}>{MOMENT_VALUE_PROP}</Text>
-          ) : firstResult ? null : (
+          ) : showPlanNotes ? (
             <>
               <Text style={{ color: seasonAvailable ? "#D4AF37" : "#E5D4B8", marginTop: 8, lineHeight: 20 }}>
                 {seasonAvailable
@@ -116,7 +120,7 @@ export function PaywallOffer({
                 </Text>
               ) : <View style={{ height: recordsOn ? 8 : 18 }} />}
             </>
-          )}
+          ) : null}
           {recordsOn ? (
             <Text style={{ color: "#E5D4B8", marginBottom: 18, lineHeight: 20 }}>
               A plan includes every pre-shot record. The most recent record stays free.

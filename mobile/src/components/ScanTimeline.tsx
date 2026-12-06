@@ -17,6 +17,7 @@ const ICON: Record<TimelineIcon, keyof typeof Ionicons.glyphMap> = {
 
 function ScanStep({ step, last }: { step: TimelineStep; last: boolean }) {
   const done = step.icon === "check";
+  const current = step.icon === "now";
   return (
     <View style={{ flexDirection: "row" }}>
       <View style={{ width: 28, alignItems: "center" }}>
@@ -27,17 +28,17 @@ function ScanStep({ step, last }: { step: TimelineStep; last: boolean }) {
             borderRadius: 11,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: done || step.icon === "now" ? GOLD : "transparent",
+            backgroundColor: done || current ? GOLD : "transparent",
             borderWidth: 2,
             borderColor: GOLD,
           }}
         >
-          <Ionicons name={ICON[step.icon]} size={done ? 14 : 10} color={done || step.icon === "now" ? "#1a1f16" : GOLD} />
+          <Ionicons name={ICON[step.icon]} size={done ? 14 : 10} color={done || current ? "#1a1f16" : GOLD} />
         </View>
         {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: TRACK, minHeight: 22 }} />}
       </View>
       <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : 18 }}>
-        <Text style={{ color: CREAM, fontSize: 16, fontWeight: "800" }}>{step.label}</Text>
+        <Text style={{ color: current ? GOLD : CREAM, fontSize: 16, fontWeight: "800" }}>{step.label}</Text>
         <Text style={{ color: INK, fontSize: 15, lineHeight: 20, marginTop: 2 }}>{step.detail}</Text>
       </View>
     </View>

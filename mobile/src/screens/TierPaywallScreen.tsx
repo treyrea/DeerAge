@@ -353,6 +353,8 @@ export const TierPaywallScreen = () => {
       summary={summary}
       headline={headline}
       firstResult={firstResult}
+      showMomentLine={Boolean(summary) && !firstResult && placement !== "quota"}
+      showPlanNotes={!summary && !firstResult && placement !== "quota"}
       timeline={timeline}
       seasonAvailable={Boolean(season)}
       subhead={paywallSubhead}
