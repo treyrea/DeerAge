@@ -42,6 +42,7 @@ import { reportKeepFree, reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
+import { exactAgeCompareOn } from "../lib/exact-age-compare";
 import { DEFAULT_PRODUCTS, useRemoteConfig } from "../state/remoteConfig";
 
 type NavigationProp = NativeStackNavigationProp<Record<string, object | undefined>>;
@@ -103,6 +104,7 @@ export const TierPaywallScreen = () => {
   const paywallSubhead = useRemoteConfig((s) => s.copy.paywallSubhead);
   const proofLine = useRemoteConfig((s) => s.copy.proofLine);
   const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
+  const showExactAgeCompare = exactAgeCompareOn(useRemoteConfig((s) => s.flags.showExactAgeCompare));
   const recordsOn = useRemoteConfig((s) => s.flags.preShotRecord);
   const products = useRemoteConfig((s) => s.products) ?? DEFAULT_PRODUCTS;
 
@@ -385,6 +387,7 @@ export const TierPaywallScreen = () => {
       disclosure={selectedPlan ? paywallDisclosure(selectedPlan.id) : null}
       proofLine={proofLine}
       proofFootnote={proofFootnote}
+      showExactAgeCompare={showExactAgeCompare}
     />
   );
 };
