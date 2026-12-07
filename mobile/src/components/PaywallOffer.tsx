@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { PaywallResultSummary } from "../lib/products";
 import { GROUP_LINE, type TimelineStep } from "../lib/first-result-paywall";
+import { SHELLS_LINE, STORE_REVIEW_BYLINE, STORE_REVIEW_QUOTE } from "../lib/pack-deal";
 import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
 import { ScanTimelineView } from "./ScanTimeline";
 
@@ -12,6 +13,8 @@ export interface PaywallPlanCard {
   title: string;
   detail: string;
   priceLabel: string;
+  /** Smaller than priceLabel. Hidden when the store price could not be split. */
+  eachScan?: string | null;
   trialLabel: string | null;
 }
 
@@ -131,9 +134,23 @@ export function PaywallOffer({
             </Text>
           ) : null}
 
-          <Text testID="paywall-group-line" style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, marginBottom: 14 }}>
+          <Text testID="paywall-group-line" style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, marginBottom: 6 }}>
             {GROUP_LINE}
           </Text>
+          <Text testID="paywall-shells" style={{ color: "#C9B48F", fontSize: 14, lineHeight: 20, marginBottom: 10 }}>
+            {SHELLS_LINE}
+          </Text>
+          <View testID="paywall-review" style={{ marginBottom: 14 }}>
+            <View style={{ flexDirection: "row", marginBottom: 4 }}>
+              {["s1", "s2", "s3", "s4", "s5"].map((star) => (
+                <Ionicons key={star} name="star" size={12} color="#D4AF37" style={{ marginRight: 2 }} />
+              ))}
+            </View>
+            <Text style={{ color: "#E5D4B8", fontSize: 13, lineHeight: 18 }}>
+              {`"${STORE_REVIEW_QUOTE}"`}
+            </Text>
+            <Text style={{ color: "#8B7355", fontSize: 12, marginTop: 2 }}>{STORE_REVIEW_BYLINE}</Text>
+          </View>
 
           {loading ? <ActivityIndicator color="#D4AF37" /> : null}
 
@@ -152,9 +169,14 @@ export function PaywallOffer({
                   borderColor: isSelected ? "#D4AF37" : "#3D4A2F",
                 }}
               >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: "#F5F5DC", fontSize: 18, fontWeight: "800" }}>{plan.title}</Text>
-                  <Text style={{ color: "#D4AF37", fontSize: isSelected ? 22 : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <Text style={{ color: "#F5F5DC", fontSize: 18, fontWeight: "800", flex: 1, paddingRight: 8 }}>{plan.title}</Text>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={{ color: "#D4AF37", fontSize: isSelected ? 22 : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>
+                    {plan.eachScan ? (
+                      <Text style={{ color: "#8B7355", fontSize: 12, marginTop: 2 }}>{plan.eachScan}</Text>
+                    ) : null}
+                  </View>
                 </View>
                 <Text style={{ color: "#E5D4B8", marginTop: 4 }}>{plan.detail}</Text>
                 {plan.trialLabel ? <Text style={{ color: "#bbf7d0", marginTop: 6 }}>{plan.trialLabel}</Text> : null}

@@ -66,7 +66,7 @@ describe("paywall ordering", () => {
     expect(offer.plans.map((plan) => plan.title)).toEqual(["Season Pass", "Monthly", "Weekend Pack"]);
     expect(offer.plans.map((plan) => plan.priceLabel)).toEqual(["€19,99", "$12.99", "$2.99"]);
     expect(offer.plans[2]?.detail).toBe(WEEKEND_PACK_DETAIL);
-    expect(offer.plans[2]?.detail).toBe("10 scans, no subscription, never expire");
+    expect(offer.plans[2]?.detail).toBe("10 scans · never expire · carry over to next season · no subscription");
     expect(offer.selected).toBe("season");
     expect(offer.seasonHidden).toBe(false);
     expect(paywallDisclosure("pack")).toMatch(/One-time purchase/);
