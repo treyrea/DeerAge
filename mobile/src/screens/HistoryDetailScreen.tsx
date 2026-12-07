@@ -12,6 +12,8 @@ import { formatScore, hasAntlerMeasurements, hasCountedPoints, hasRealScore, mee
 import { ConfidenceLevel, MeasurementRange, DeerScoringResult } from "../types/deer-scoring";
 import { format } from "date-fns";
 import { shownAge } from "../utils/age-class";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
 import { HarvestPanel } from "../components/HarvestPanel";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { WrongCallCard } from "../components/WrongCallCard";
@@ -265,6 +267,15 @@ export const HistoryDetailScreen = () => {
                     <PointsRuleNote line={pointsLine} color="#FFFFFF" />
                   </View>
                 ) : null}
+                    <RangeLeanCoach
+                      ageLabel={explainableAge?.ageLabel}
+                      isRange={explainableAge?.isRange}
+                      cues={cuesForLean(explainableAge)}
+                      ink="#FFFFFF"
+                      muted="rgba(255,255,255,0.75)"
+                      line="rgba(255,255,255,0.25)"
+                      check="#F5D7A1"
+                    />
                     <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
                     {broadsideRetakeTip({ confidence: explainableAge?.overallConfidence, viewAngle: explainableAge?.viewAngle }) ? (
                       <Text style={{ color: "#F5D7A1", fontSize: 15, lineHeight: 21, marginTop: 10 }}>
@@ -455,6 +466,15 @@ export const HistoryDetailScreen = () => {
                   <Text className="text-gray-400 text-sm">Estimated Age</Text>
                   <Text className="text-white text-2xl font-bold">{shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}</Text>
                 </View>
+                <RangeLeanCoach
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
+                  cues={cuesForLean(explainableAge)}
+                  ink="#FFFFFF"
+                  muted="rgba(255,255,255,0.75)"
+                  line="rgba(255,255,255,0.2)"
+                  check="#F5D7A1"
+                />
                 <Text className="text-gray-500 text-xs mt-3">
                   {explainableAge
                     ? "Body age from Age My Deer on this photo."

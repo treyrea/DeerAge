@@ -18,6 +18,7 @@ import { formatAgeClass } from "../utils/age-class";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
+import { cuesForLean } from "../lib/range-lean-cues";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -312,6 +313,9 @@ export const QuickCheckResultScreen = () => {
               note={result.fieldCallNote}
               bodyOnlyAge={result.bodyOnlyAge}
               betterAngle={result.betterAngle}
+              ageLabel={result.ageLabel}
+              isRange={result.isRange}
+              reportedCues={cuesForLean({ cueBullets: result.cueBullets, topCues: result.topCues, overlays: result.overlays })}
               hideCall
             />
           ) : (
@@ -319,6 +323,9 @@ export const QuickCheckResultScreen = () => {
               ageYears={ageYears}
               confidence={result.confidence}
               minimum={leaseMinimum}
+              ageLabel={result.ageLabel}
+              isRange={result.isRange}
+              reportedCues={cuesForLean({ cueBullets: result.cueBullets, topCues: result.topCues, overlays: result.overlays })}
               hideCall
             />
           )}
