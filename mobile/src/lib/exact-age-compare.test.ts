@@ -13,6 +13,7 @@ import {
   TARGET_DEERAGE_CAPTION,
   TARGET_LEGEND,
   TARGET_PROS_CAPTION,
+  TARGET_PROS_TITLE,
   exactAgeCompareOn,
   paywallHeroHeight,
 } from "./exact-age-compare";
@@ -27,6 +28,7 @@ describe("age target facts", () => {
     expect(PROS_BUCKS).toBe(70);
     expect(PROS_EXACT_PERCENT).toBe(36);
     expect(TARGET_DEERAGE_CAPTION).toBe("8 of 10 right");
+    expect(TARGET_PROS_TITLE).toBe("Deer biologists");
     expect(TARGET_PROS_CAPTION).toBe("About 4 of 10 right");
     expect(TARGET_LEGEND).toBe("Red = exact age · Dark ring = within 1 year · Cream = wrong");
     expect(DIFFERENT_PHOTOS_LABEL).toBe("Different photos");

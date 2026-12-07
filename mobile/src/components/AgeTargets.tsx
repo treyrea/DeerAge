@@ -140,7 +140,14 @@ export function AgeTargets() {
           <Text style={{ color: CREAM, fontSize: 12, fontWeight: "700", marginTop: 4 }}>{TARGET_DEERAGE_CAPTION}</Text>
         </View>
         <View style={{ width: TARGET_SIZE, alignItems: "center" }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", marginBottom: 4 }}>{TARGET_PROS_TITLE}</Text>
+          <Text
+            accessibilityRole="header"
+            accessibilityLabel={TARGET_PROS_TITLE}
+            numberOfLines={1}
+            style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", marginBottom: 4 }}
+          >
+            {TARGET_PROS_TITLE}
+          </Text>
           <TargetFace holes={PROS_HOLES} corners={PROS_CORNERS} />
           <Text style={{ color: CREAM, fontSize: 12, fontWeight: "700", marginTop: 4 }}>{TARGET_PROS_CAPTION}</Text>
         </View>

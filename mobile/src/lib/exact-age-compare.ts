@@ -17,7 +17,7 @@ export const PROS_EXACT_PERCENT = 36;
 export const PROS_CITATION_URL = "https://doi.org/10.1002/wsb.359";
 
 export const TARGET_DEERAGE_TITLE = "DeerAge";
-export const TARGET_PROS_TITLE = "Pro biologists";
+export const TARGET_PROS_TITLE = "Deer biologists";
 export const TARGET_DEERAGE_CAPTION = "8 of 10 right";
 export const TARGET_PROS_CAPTION = "About 4 of 10 right";
 export const TARGET_LEGEND = "Red = exact age · Dark ring = within 1 year · Cream = wrong";
