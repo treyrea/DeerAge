@@ -61,11 +61,11 @@ export function useResultFollowUp(enabled: boolean, subject?: ReviewSubject | nu
     markRescan: () => {
       rescan.current = true;
     },
-    noteSavedOrShared: (moment: "save" | "share") => {
+    noteSavedOrShared: (moment: "save" | "share" | "challenge") => {
       if (rescan.current) return;
       const current = subjectRef.current;
       if (!current) return;
-      void maybeRequestStoreReview({ ...current, moment });
+      void maybeRequestStoreReview({ ...current, moment: moment === "challenge" ? "share" : moment });
     },
   };
 }

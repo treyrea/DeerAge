@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { View, Text, Pressable, Image, Dimensions, ScrollView, Share } from "react-native";
+import { View, Text, Pressable, Image, Dimensions, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -25,7 +25,9 @@ import { FreeScansLeft } from "../components/FreeScansLeft";
 import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
-import { LeaseManagerButton } from "../components/LeaseManagerButton";
+import { LeaseManagerButton, shareRead as shareResult } from "../components/LeaseManagerButton";
+import { ChallengeShare } from "../components/ChallengeShare";
+import { ProofLine } from "../components/ProofLine";
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import type { ShotDraft } from "../types/shot-record";
 import { bulletsFrom, fieldRead, normalizeFieldCall } from "../utils/field-call";
@@ -93,6 +95,8 @@ export const QuickCheckResultScreen = () => {
   const followUp = useResultFollowUp(!isInvalidImage && !paywallUp, reviewSubject);
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
+  const proofLine = useRemoteConfig((s) => s.copy.proofLine);
+  const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const recordsOn = showPreShotRecord(leaseRules, recordFlag);
   const readAt = React.useMemo(() => new Date().toLocaleString(), []);
@@ -264,11 +268,19 @@ export const QuickCheckResultScreen = () => {
   ].filter((line): line is string => typeof line === "string" && line.trim().length > 0).join("\n");
   const overlays = withDescribeCues(result.overlays ?? [], describeSource);
 
+  const answerNote = {
+    ageClass: ageClassLabel,
+    call: result.fieldCall || (result.decision === "SHOOT" ? "SHOOTER" : "LET WALK"),
+    minimum: leaseMinimum,
+    region: activeHunt(useHunterProfile.getState()).label,
+    time: readAt,
+    receiptId: result.shotReceipt?.id,
+    photoUri: imageUri,
+  };
+
   const shareRead = () => {
-    const call = result.fieldCall || (result.decision === "SHOOT" ? "SHOOTER" : "LET WALK");
-    void Share.share({ message: `${call} · ${ageClassLabel} · minimum ${leaseMinimum}` }).then((shared) => {
-      if (shared.action === Share.dismissedAction) return;
-      followUp.noteSavedOrShared("share");
+    void shareResult(answerNote, "anyone").then((sent) => {
+      if (sent) followUp.noteSavedOrShared("share");
     }).catch(() => undefined);
   };
 
@@ -308,8 +320,14 @@ export const QuickCheckResultScreen = () => {
               hideCall
             />
           )}
+          <ChallengeShare
+            photoUri={imageUri}
+            answer={answerNote}
+            onShared={(kind) => followUp.noteSavedOrShared(kind)}
+          />
           <FreeScansLeft />
           <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+          <ProofLine line={proofLine} footnote={proofFootnote} />
           <PointsRuleNote line={pointsLine} />
           {keyFeatureDisplay ? (
             <Text style={{ color: SECONDARY, fontSize: 13, marginBottom: 8 }}>{keyFeatureDisplay}</Text>
