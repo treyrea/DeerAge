@@ -36,6 +36,7 @@ import {
   scanTimeline,
   type StorePrice,
 } from "../lib/first-result-paywall";
+import { perScanLine, quotaHeadline } from "../lib/pack-deal";
 import { paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
 import { reportKeepFree, reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
@@ -200,10 +201,12 @@ export const TierPaywallScreen = () => {
           monthlyProductId: products.monthlyId,
           packProductId: SCAN_PACK_10_ID,
         });
+        const eachScan = packProduct ? perScanLine(packProduct.price, packProduct.priceString ?? "") : null;
         const next = offer.plans.map((plan) => {
           const pkg = plan.id === "season" ? seasonPackage : plan.id === "monthly" ? monthlyPackage : null;
           return {
             ...plan,
+            eachScan: plan.id === "pack" ? eachScan : null,
             trialLabel: pkg ? trialCopy(pkg, plan.priceLabel) : null,
             package: pkg,
             storeProduct: plan.id === "pack" ? packProduct : null,
@@ -252,7 +255,11 @@ export const TierPaywallScreen = () => {
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
   const firstResult = placement === "first_result";
   const quietDismiss = firstResult;
-  const headline = firstResult ? firstResultHeadline(summary?.headline) : (paywallHeadline || "Keep aging deer");
+  const headline = firstResult
+    ? firstResultHeadline(summary?.headline)
+    : placement === "quota"
+      ? quotaHeadline(Boolean(summary), paywallHeadline)
+      : (paywallHeadline || "Keep aging deer");
   const timeline = placement === "first_result" || placement === "quota"
     ? scanTimeline({
       remainingFree: Math.max(0, FREE_LIFETIME_ANALYSES - lifetimeUsed),

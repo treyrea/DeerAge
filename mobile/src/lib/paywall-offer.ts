@@ -5,11 +5,12 @@
  */
 
 import { type PaywallResultSummary } from "./products";
+import { PACK_BENEFIT, SEASON_ENDS_LINE } from "./pack-deal";
 import { SEASON_PASS_PRODUCT_ID } from "../../../shared/season-pass";
 
-export const SEASON_PASS_DETAIL = "Through Jan 31 — one payment, no renewal";
+export const SEASON_PASS_DETAIL = `${SEASON_ENDS_LINE}. One payment, no renewal`;
 export const MONTHLY_DETAIL = "Billed every month. Cancel anytime.";
-export const WEEKEND_PACK_DETAIL = "10 scans, no subscription, never expire";
+export const WEEKEND_PACK_DETAIL = PACK_BENEFIT;
 export const MOMENT_VALUE_PROP = "Keep aging bucks like this one.";
 
 export type PaywallPlanId = "season" | "monthly" | "pack";

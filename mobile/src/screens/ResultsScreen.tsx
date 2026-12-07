@@ -16,6 +16,7 @@ import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
 import { FreeScansLeft } from "../components/FreeScansLeft";
+import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
@@ -474,6 +475,7 @@ export const ResultsScreen = () => {
               <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Estimated Age</Text>
               <Text className="text-3xl font-bold text-white">{displayedAge}</Text>
               <FreeScansLeft />
+              <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
             </View>
 
             {/* Rack Score */}

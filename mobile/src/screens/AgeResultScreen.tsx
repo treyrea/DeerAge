@@ -24,6 +24,7 @@ import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
 import { FreeScansLeft } from "../components/FreeScansLeft";
+import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
@@ -313,6 +314,7 @@ export const AgeResultScreen = () => {
           <View style={{ flex: 1 }}>
             <Text style={{ color: BLIND.ink, fontSize: word ? 28 : 40, fontWeight: "800" }}>{ageClassLabel}</Text>
             <FreeScansLeft />
+            <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
