@@ -12,6 +12,9 @@ import { formatScore, hasAntlerMeasurements, hasCountedPoints, hasRealScore, mee
 import { ConfidenceLevel, MeasurementRange, DeerScoringResult } from "../types/deer-scoring";
 import { format } from "date-fns";
 import { shownAge } from "../utils/age-class";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
+import { poseRead, showFreeRetake } from "../lib/pose-why";
 import { HarvestPanel } from "../components/HarvestPanel";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { WrongCallCard } from "../components/WrongCallCard";
@@ -27,7 +30,7 @@ import { PointsRuleNote } from "../components/PointsRuleNote";
 import { PoseWhy } from "../components/PoseWhy";
 import { BodyCueMethod } from "../components/BodyCueMethod";
 import { VerdictMark } from "../components/VerdictMark";
-import { showFreeRetake } from "../lib/pose-why";
+import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus } from "../lib/score-estimate";
@@ -285,7 +288,26 @@ export const HistoryDetailScreen = () => {
                   <Text className="text-white/80 text-sm mt-2">Your lease minimum: {ageCardMinimum}</Text>
                 ) : null}
                 <PointsRuleNote line={pointsLine} color="#FFFFFF" />
-                <BodyCueMethod ink="#FFFFFF" onPress={openGuide} />
+                <RangeLeanCoach
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
+                  cues={cuesForLean(explainableAge)}
+                  viewAngle={explainableAge?.viewAngle}
+                  headPosition={explainableAge?.headPosition}
+                  ink="#FFFFFF"
+                  muted="rgba(255,255,255,0.75)"
+                  line="rgba(255,255,255,0.25)"
+                  tight={Boolean(poseRead({
+                    viewAngle: explainableAge?.viewAngle,
+                    headPosition: explainableAge?.headPosition,
+                    confidence: explainableAge?.overallConfidence,
+                  }))}
+                />
+                <BodyCueMethod
+                  ink="#FFFFFF"
+                  findings={methodChipFindings(regionRows(explainableAge?.bodyFeatureOverlays ?? []))}
+                  onPress={openGuide}
+                />
                     <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
                     <PoseWhy
                       viewAngle={explainableAge?.viewAngle}
@@ -484,7 +506,25 @@ export const HistoryDetailScreen = () => {
                   <Text className="text-gray-400 text-sm">Age</Text>
                   <Text className="text-white text-2xl font-bold">{shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}</Text>
                 </View>
-                <BodyCueMethod onPress={openGuide} />
+                <RangeLeanCoach
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
+                  cues={cuesForLean(explainableAge)}
+                  viewAngle={explainableAge?.viewAngle}
+                  headPosition={explainableAge?.headPosition}
+                  ink="#FFFFFF"
+                  muted="rgba(255,255,255,0.75)"
+                  line="rgba(255,255,255,0.2)"
+                  tight={Boolean(poseRead({
+                    viewAngle: explainableAge?.viewAngle,
+                    headPosition: explainableAge?.headPosition,
+                    confidence: explainableAge?.overallConfidence,
+                  }))}
+                />
+                <BodyCueMethod
+                  findings={methodChipFindings(regionRows(explainableAge?.bodyFeatureOverlays ?? []))}
+                  onPress={openGuide}
+                />
                 <Text className="text-gray-500 text-xs mt-3">
                   {explainableAge
                     ? "Body age from Age My Deer on this photo."

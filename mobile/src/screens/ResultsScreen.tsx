@@ -12,6 +12,9 @@ import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
+import { poseRead, showFreeRetake } from "../lib/pose-why";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -29,7 +32,6 @@ import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
 import { PointsRuleNote } from "../components/PointsRuleNote";
 import { ShareableResultCard } from "../components/ShareableResultCard";
-import { showFreeRetake } from "../lib/pose-why";
 import { VerdictMark } from "../components/VerdictMark";
 import { ageCallFromClass, formatAgeClass } from "../utils/age-class";
 import { useNavigation } from "@react-navigation/native";
@@ -48,6 +50,7 @@ import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
 import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackSoftRead } from "../lib/score-estimate";
 import { RackSoftRow } from "../components/RackSoftRow";
+import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
 import { MIN_TAP, tapSquare } from "../theme/tap";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
@@ -441,6 +444,9 @@ export const ResultsScreen = () => {
               hideCall
               hideAge
               scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
+              ageLabel={currentResult.explainableAge?.ageLabel}
+              isRange={currentResult.explainableAge?.isRange}
+              reportedCues={cuesForLean(currentResult.explainableAge)}
             />
           ) : null}
           <PointsRuleNote line={pointsLine} />
@@ -501,7 +507,24 @@ export const ResultsScreen = () => {
             <View className="mb-4">
               <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Age</Text>
               <Text className="text-2xl font-bold text-white">{displayedAge}</Text>
-              <BodyCueMethod onPress={() => navigation.navigate("OfflineAgeGuide")} />
+              {shootOrPass ? null : (
+                <RangeLeanCoach
+                  ageLabel={currentResult.explainableAge?.ageLabel}
+                  isRange={currentResult.explainableAge?.isRange}
+                  cues={cuesForLean(currentResult.explainableAge)}
+                  viewAngle={currentResult.explainableAge?.viewAngle}
+                  headPosition={currentResult.explainableAge?.headPosition}
+                  tight={Boolean(poseRead({
+                    viewAngle: currentResult.explainableAge?.viewAngle,
+                    headPosition: currentResult.explainableAge?.headPosition,
+                    confidence: currentResult.explainableAge?.overallConfidence,
+                  }))}
+                />
+              )}
+              <BodyCueMethod
+                findings={methodChipFindings(regionRows(currentResult.explainableAge?.bodyFeatureOverlays ?? []))}
+                onPress={() => navigation.navigate("OfflineAgeGuide")}
+              />
               <ChallengeShare
                 photoUri={currentResult.capturedFrames?.[0]?.imageUri}
                 answer={{

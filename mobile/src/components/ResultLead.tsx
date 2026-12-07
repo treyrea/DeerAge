@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { dotCenter } from "../api/body-overlays";
-import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
-import { leadCueLines, leadOverlays, type LeadCueLine } from "../lib/lead-cues";
+import { dotCenter, separateDotCenters } from "../api/body-overlays";
+import { leadOverlays, type LeadCueLine } from "../lib/lead-cues";
 import { CREAM, GOLD, INK } from "../theme/contrast";
 import type { BodyFeatureOverlay } from "../types/deer-scoring";
-import { methodPartNumber, regionRows, shortCue } from "../utils/body-cues";
+import { methodPartNumber, regionRows } from "../utils/body-cues";
 import { VerdictMark } from "./VerdictMark";
 
 const DOT = 26;
-const PHOTO_HEIGHT = 320;
+/** Matches a 16:9 photo in the result column, so the letterbox stays thin. */
+const PHOTO_HEIGHT = 198;
 
 interface ResultLeadProps {
   imageUri: string;
@@ -22,50 +22,19 @@ interface ResultLeadProps {
   callTestID?: string;
 }
 
-function traitFor(name: string): IllustratedTraitId | null {
-  const key = name.toLowerCase();
-  if (key.includes("neck") || key.includes("brisket")) return "neck";
-  if (key.includes("chest")) return "chest";
-  if (key.includes("belly") || key.includes("flank")) return "belly";
-  if (key.includes("leg")) return "legs";
-  if (key.includes("body") || key.includes("build") || key.includes("torso")) return "build";
-  return null;
-}
-
-function CueGlance({ name, text }: { name: string; text: string }) {
-  const trait = traitFor(name);
-  const fragment = shortCue(text, 5) || name;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
-      {trait ? (
-        <Image
-          source={guidePicture(trait, 3)}
-          style={{ width: 56, height: 40, borderRadius: 8, marginRight: 10, backgroundColor: "#193723" }}
-          resizeMode="cover"
-        />
-      ) : (
-        <View style={{ width: 56, height: 40, borderRadius: 8, marginRight: 10, backgroundColor: "#3D4A2F" }} />
-      )}
-      <Text style={{ color: CREAM, fontSize: 16, fontWeight: "700", flex: 1 }}>{fragment}</Text>
-    </View>
-  );
-}
-
-/** Large photo, the call on it, then the cues the read actually returned. */
+/** Large photo, the call under it. Findings live on the method chips, not a second list. */
 export function ResultLead({
   imageUri,
   call,
   ageLabel,
   callColor = CREAM,
   overlays = [],
-  cues = [],
   onPressPhoto,
   callTestID,
   badge,
 }: ResultLeadProps & { badge?: string }) {
   const method = overlays.filter((row) => methodPartNumber(row.featureId, row.name) != null);
   const rows = regionRows(method.length > 0 ? method : leadOverlays(overlays));
-  const lines = rows.length > 0 ? [] : leadCueLines(cues);
   const [photoSize, setPhotoSize] = useState({ width: 0, height: 0 });
   const [frame, setFrame] = useState({ width: 0, height: 0 });
 
@@ -111,8 +80,9 @@ export function ResultLead({
       ) : null}
       {rows.length > 0 && frame.width > 0 ? (
         <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
-          {rows.map((row) => {
-            const center = dotCenter(frame.width, frame.height, photoSize.width, photoSize.height, row.anchor, DOT / 2);
+          {separateDotCenters(rows.map((row) => dotCenter(frame.width, frame.height, photoSize.width, photoSize.height, row.anchor, DOT / 2)), DOT + 6).map((center, index) => {
+            const row = rows[index];
+            if (!row) return null;
             return (
               <View
                 key={row.featureId}
@@ -140,7 +110,7 @@ export function ResultLead({
   );
 
   return (
-    <View style={{ marginBottom: 14 }}>
+    <View style={{ marginBottom: 4 }}>
       {onPressPhoto ? (
         <Pressable accessibilityRole="button" accessibilityLabel="View full size photo" onPress={onPressPhoto}>
           {photo}
@@ -149,12 +119,6 @@ export function ResultLead({
       {call || ageLabel ? (
         <VerdictMark call={call} age={ageLabel} callColor={callColor} callTestID={callTestID} placement="band" />
       ) : null}
-      {rows.map((row) => (
-        <CueGlance key={row.featureId} name={row.name} text={row.cue || row.name} />
-      ))}
-      {lines.map((line) => (
-        <CueGlance key={`${line.area}-${line.text}`} name={line.area} text={line.text} />
-      ))}
     </View>
   );
 }

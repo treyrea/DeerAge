@@ -11,7 +11,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
-import { extraBodyNotes, regionRows, withDescribeCues } from "../utils/body-cues";
+import { extraBodyNotes, methodChipFindings, regionRows, withDescribeCues } from "../utils/body-cues";
 import { tapSquare } from "../theme/tap";
 import { PoseWhy } from "../components/PoseWhy";
 import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
@@ -27,7 +27,7 @@ import { FreeScansLeft } from "../components/FreeScansLeft";
 import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
-import { showFreeRetake } from "../lib/pose-why";
+import { poseRead, showFreeRetake } from "../lib/pose-why";
 import { BodyCueMethod } from "../components/BodyCueMethod";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
@@ -38,6 +38,8 @@ import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorModal } from "../components/ErrorModal";
 import {
@@ -329,7 +331,11 @@ export const AgeResultScreen = () => {
             />
             <FreeScansLeft />
             <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
-            <BodyCueMethod ink={BLIND.ink} onPress={() => navigation.navigate("OfflineAgeGuide")} />
+            <BodyCueMethod
+              ink={BLIND.ink}
+              findings={methodChipFindings(regionRows(overlays))}
+              onPress={() => navigation.navigate("OfflineAgeGuide")}
+            />
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
@@ -341,6 +347,22 @@ export const AgeResultScreen = () => {
             )}
           </View>
         </View>
+
+        <RangeLeanCoach
+          ageLabel={explainableAge.ageLabel}
+          isRange={explainableAge.isRange}
+          cues={cuesForLean(explainableAge)}
+          viewAngle={explainableAge.viewAngle}
+          headPosition={explainableAge.headPosition}
+          ink={BLIND.ink}
+          muted={BLIND.muted}
+          line={BLIND.line}
+          tight={Boolean(poseRead({
+            viewAngle: explainableAge.viewAngle,
+            headPosition: explainableAge.headPosition,
+            confidence: explainableAge.overallConfidence,
+          }))}
+        />
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
         <PoseWhy

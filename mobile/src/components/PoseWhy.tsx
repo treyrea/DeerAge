@@ -21,14 +21,14 @@ interface PoseWhyProps {
   accent?: string;
 }
 
-const ICON_W = 104;
-const ICON_H = 82;
+const ICON_W = 72;
+const ICON_H = 56;
 
 const ROW = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
   minHeight: ICON_H,
-  marginTop: 8,
+  marginTop: 4,
 };
 
 function ReasonRow({
@@ -111,11 +111,11 @@ export function PoseWhy({
         accessibilityLabel={freeRetake ? "Retake free" : "Retake photo from a broadside angle"}
         onPress={onRetake}
         style={({ pressed }) => ({
-          marginTop: 12,
-          minHeight: 52,
+          marginTop: 8,
+          minHeight: 48,
           width: "100%",
           borderRadius: 14,
-          paddingVertical: 16,
+          paddingVertical: 10,
           paddingHorizontal: 16,
           backgroundColor: "#D4AF37",
           alignItems: "center",

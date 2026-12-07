@@ -6,6 +6,8 @@ import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-
 import { bulletsFrom, fieldRead, type CueBullet, type FieldCall } from "../utils/field-call";
 import { shortCue } from "../utils/body-cues";
 import { CREAM, SECONDARY } from "../theme/contrast";
+import { RangeLeanCoach } from "./RangeLeanCoach";
+import type { ReportedCue } from "../lib/range-lean-cues";
 
 function traitFor(name: string): IllustratedTraitId | null {
   const key = name.toLowerCase();
@@ -41,6 +43,10 @@ interface FieldCallCardProps {
   hideCall?: boolean;
   /** The photo already shows the age under the call. */
   hideAge?: boolean;
+  /** Engine flag. False hides the lean block even if the label contains a dash. */
+  isRange?: boolean;
+  /** Cues the engine reported. A check appears only when one of these supports a row. */
+  reportedCues?: readonly ReportedCue[] | null;
 }
 
 const CALL_COLOR: Record<FieldCall, string> = {
@@ -69,6 +75,8 @@ export const FieldCallCard = ({
   hunterCue,
   hideCall = false,
   hideAge = false,
+  isRange: isRangeFlag,
+  reportedCues,
 }: FieldCallCardProps) => {
   const read = fieldRead(ageYears, confidence, minimum);
   const call = fieldCall ?? read.fieldCall;
@@ -91,6 +99,14 @@ export const FieldCallCard = ({
           <Text style={{ color: CREAM, fontSize: 13 }}>{isRange ? "Years" : "Age"}</Text>
         </View>
       )}
+      <RangeLeanCoach
+        ageLabel={ageLabel}
+        isRange={isRangeFlag}
+        cues={reportedCues}
+        viewAngle={viewAngle}
+        headPosition={headPosition}
+        tight={Boolean(why)}
+      />
       <Text style={{ color: "#E5D4B8", marginTop: 12, lineHeight: 20 }}>{note || read.fieldCallNote}</Text>
       {isRange ? (
         <Text style={{ color: "#E5D4B8", marginTop: 8, lineHeight: 20 }}>The body fits both ages.</Text>

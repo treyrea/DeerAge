@@ -50,5 +50,5 @@ export function VerdictMark({
     </View>
   );
   if (placement === "overlay") return card;
-  return <View pointerEvents="none" style={{ paddingHorizontal: 4, paddingTop: 8 }}>{card}</View>;
+  return <View pointerEvents="none" style={{ paddingHorizontal: 4, paddingTop: 2 }}>{card}</View>;
 }

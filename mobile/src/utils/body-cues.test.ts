@@ -1,4 +1,4 @@
-import { ageLean, extraBodyNotes, plainExplanation, regionRows, shortCue, stripFiller, withDescribeCues } from "./body-cues";
+import { ageLean, extraBodyNotes, methodChipFindings, plainExplanation, regionRows, shortCue, stripFiller, withDescribeCues } from "./body-cues";
 
 const DESCRIBE_ONCE = [
   "- **Waist/belly depth vs chest depth:** The chest is slightly deeper than the rear flank, though the midsection is fairly full and only tapers modestly toward the waist.",
@@ -113,6 +113,19 @@ describe("withDescribeCues", () => {
         repaired,
       ).length,
     ).toBe(1);
+  });
+});
+
+describe("method chip findings", () => {
+  it("keeps one to three words and skips a part with no finding", () => {
+    const findings = methodChipFindings([
+      { featureId: "neck", name: "Neck", cue: "thick, blends into the shoulders" },
+      { featureId: "belly", name: "Belly", cue: "" },
+    ]);
+    expect(findings.neck).toBe("thick, blends");
+    expect(findings.neck?.split(/\s+/).length).toBeLessThanOrEqual(3);
+    expect(findings.belly).toBeUndefined();
+    expect(findings.chest).toBeUndefined();
   });
 });
 

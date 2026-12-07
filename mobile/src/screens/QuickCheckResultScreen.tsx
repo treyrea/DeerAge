@@ -18,6 +18,7 @@ import { formatAgeClass } from "../utils/age-class";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
+import { cuesForLean } from "../lib/range-lean-cues";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -40,7 +41,7 @@ import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
-import { withDescribeCues } from "../utils/body-cues";
+import { methodChipFindings, regionRows, withDescribeCues } from "../utils/body-cues";
 import { INK, SECONDARY } from "../theme/contrast";
 import { tapSquare } from "../theme/tap";
 
@@ -305,7 +306,10 @@ export const QuickCheckResultScreen = () => {
             overlays={overlays}
             cues={cueLines}
           />
-          <BodyCueMethod onPress={() => navigation.navigate("OfflineAgeGuide")} />
+          <BodyCueMethod
+            findings={methodChipFindings(regionRows(overlays))}
+            onPress={() => navigation.navigate("OfflineAgeGuide")}
+          />
           {shootOrPass ? (
             <FieldCallCard
               ageYears={ageYears}
@@ -319,6 +323,9 @@ export const QuickCheckResultScreen = () => {
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
               freeRetake={freeRetake}
+              ageLabel={result.ageLabel}
+              isRange={result.isRange}
+              reportedCues={cuesForLean({ cueBullets: result.cueBullets, topCues: result.topCues, overlays: result.overlays })}
               hideCall
               hideAge
             />
@@ -331,6 +338,9 @@ export const QuickCheckResultScreen = () => {
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
               freeRetake={freeRetake}
+              ageLabel={result.ageLabel}
+              isRange={result.isRange}
+              reportedCues={cuesForLean({ cueBullets: result.cueBullets, topCues: result.topCues, overlays: result.overlays })}
               hideCall
               hideAge
             />

@@ -1,0 +1,18 @@
+{
+  "age": "3.5–4.5",
+  "call": "SHOOTER",
+  "sure": 58,
+  "pose": { "viewAngle": "BROADSIDE", "headPosition": "DOWN_FEEDING" },
+  "findings": [
+    { "part": "neck", "text": "thick", "x": 58, "y": 44, "visible": false },
+    { "part": "chest", "text": "deep", "x": 70, "y": 52 },
+    { "part": "belly", "text": "full", "x": 76, "y": 66 },
+    { "part": "legs", "text": "long", "x": 62, "y": 80 }
+  ],
+  "cues": [
+    { "name": "neck", "text": "not visible", "visible": false },
+    { "name": "chest", "text": "Waist as deep as chest" },
+    { "name": "belly", "text": "Full belly, not sagging" }
+  ],
+  "rack": { "min": 135, "max": 150, "quality": "fair", "angle": "angled" }
+}

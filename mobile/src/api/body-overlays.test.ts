@@ -1,4 +1,4 @@
-import { containedRect, dotCenter, overlaysFrom } from "./body-overlays";
+import { containedRect, dotCenter, overlaysFrom, separateDotCenters } from "./body-overlays";
 
 describe("overlaysFrom", () => {
   it("keeps the server's percent boxes and labels", () => {
@@ -74,5 +74,14 @@ describe("dotCenter", () => {
 
   it("keeps an edge anchor inside the photo so the dot is not clipped", () => {
     expect(dotCenter(400, 300, 1600, 900, { x: 0, y: 0 }, 11)).toEqual({ x: 11, y: 48.5 });
+  });
+});
+
+describe("separateDotCenters", () => {
+  it("nudges overlapping dots apart and leaves a gap between them", () => {
+    const [left, right] = separateDotCenters([{ x: 100, y: 100 }, { x: 110, y: 104 }], 30);
+    const gap = Math.hypot(right.x - left.x, right.y - left.y);
+    expect(gap).toBeGreaterThanOrEqual(30 - 1e-6);
+    expect(Math.abs(((left.x + right.x) / 2) - 105)).toBeLessThan(1);
   });
 });

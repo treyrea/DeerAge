@@ -5,13 +5,13 @@
 
 import React from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { GOLD, INK } from "../theme/contrast";
-import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
-import { CREAM } from "../theme/contrast";
+import { CREAM, GOLD, INK } from "../theme/contrast";
+import { guidePicture } from "../lib/offline-age-guide-art";
+import type { MethodChipId } from "../utils/body-cues";
 
 export const BODY_CUE_METHOD_LABEL = "Body cues biologists use";
 
-const PARTS: { id: IllustratedTraitId; label: string; number: 1 | 2 | 3 | 4 }[] = [
+const PARTS: { id: MethodChipId; label: string; number: 1 | 2 | 3 | 4 }[] = [
   { id: "neck", label: "Neck", number: 1 },
   { id: "chest", label: "Chest", number: 2 },
   { id: "belly", label: "Belly", number: 3 },
@@ -21,21 +21,31 @@ const PARTS: { id: IllustratedTraitId; label: string; number: 1 | 2 | 3 | 4 }[] 
 export function BodyCueMethod({
   onPress,
   ink = CREAM,
+  findings,
 }: {
   onPress: () => void;
   ink?: string;
+  /** One to three words from the read. Omitted when that part had no finding. */
+  findings?: Partial<Record<MethodChipId, string>>;
 }) {
+  const spoken = PARTS.map((part) => {
+    const finding = findings?.[part.id]?.trim();
+    return finding ? `${part.number} ${part.label}. ${finding}` : `${part.number} ${part.label}`;
+  }).join(", ");
   return (
     <Pressable
       testID="body-cue-method"
       accessibilityRole="button"
-      accessibilityLabel={`${BODY_CUE_METHOD_LABEL}. Neck, chest, belly, and legs. Opens the aging guide.`}
+      accessibilityLabel={`${BODY_CUE_METHOD_LABEL}. ${spoken}. Opens the aging guide.`}
       onPress={onPress}
-      style={{ marginTop: 12, marginBottom: 4, minHeight: 44, justifyContent: "center" }}
+      style={{ marginTop: 4, marginBottom: 2, minHeight: 44, justifyContent: "center" }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        {PARTS.map((part) => (
-          <View key={part.id} style={{ alignItems: "center", marginRight: 8 }}>
+      <Text style={{ color: ink, fontSize: 13, fontWeight: "700", marginBottom: 6 }}>{BODY_CUE_METHOD_LABEL}</Text>
+      <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+        {PARTS.map((part) => {
+          const finding = findings?.[part.id]?.trim();
+          return (
+          <View key={part.id} style={{ alignItems: "center", width: 72, marginRight: 4 }}>
             <View>
               <Image
                 source={guidePicture(part.id, 3)}
@@ -63,12 +73,13 @@ export function BodyCueMethod({
                 <Text style={{ color: INK, fontSize: 10, fontWeight: "800" }}>{part.number}</Text>
               </View>
             </View>
-            <Text style={{ color: ink, fontSize: 11, fontWeight: "700", marginTop: 2 }}>{part.label}</Text>
+            <Text style={{ color: ink, fontSize: 12, fontWeight: "700", marginTop: 4 }}>{part.label}</Text>
+            {finding ? (
+              <Text numberOfLines={2} style={{ color: ink, fontSize: 11, fontWeight: "600", marginTop: 1, textAlign: "center" }}>{finding}</Text>
+            ) : null}
           </View>
-        ))}
-        <Text style={{ color: ink, fontSize: 13, fontWeight: "700", flex: 1, lineHeight: 17 }}>
-          {BODY_CUE_METHOD_LABEL}
-        </Text>
+          );
+        })}
       </View>
     </Pressable>
   );

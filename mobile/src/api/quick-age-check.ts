@@ -45,6 +45,10 @@ export interface QuickAgeResult {
   overlays?: BodyFeatureOverlay[];
   /** Server scan id, so a full age read of this photo can be free. */
   scanJobId?: string;
+  /** Engine label, such as 3.5 or 3.5–4.5. Absent on an older payload. */
+  ageLabel?: string;
+  /** True only when the engine called a range. The display class is not this flag. */
+  isRange?: boolean;
 }
 
 interface FeatureRead {
@@ -127,6 +131,9 @@ export async function quickAgeCheck(imageUri: string, minimumShooterAge: number 
   const featuresRaw = (result.features ?? {}) as Record<string, unknown>;
   // No age back means the read failed. Show an error, never the lease minimum as a stand-in.
   const years = requireQuickAge(result.ageYears);
+  const serverLabel = typeof result.ageLabel === "string" ? result.ageLabel.trim() : "";
+  const serverClass = typeof result.estimatedAgeClass === "string" ? result.estimatedAgeClass : undefined;
+  const isRange = result.isRange === true;
   const key = quickKeyFeature(result.keyFeature);
   const quality = result.imageQuality === "good" || result.imageQuality === "poor" ? result.imageQuality : "fair";
   const topCues = Array.isArray(result.topCues) ? result.topCues.filter((cue): cue is string => typeof cue === "string") : [];
@@ -134,7 +141,9 @@ export async function quickAgeCheck(imageUri: string, minimumShooterAge: number 
   return {
     decision: result.decision === "SHOOT" ? "SHOOT" : "LET WALK",
     isValidImage: result.isValidImage !== false,
-    estimatedAgeClass: ageClass(result.estimatedAgeClass, years),
+    estimatedAgeClass: ageClass(serverClass, years),
+    ageLabel: serverLabel || (isRange ? serverClass : undefined),
+    isRange,
     confidence: quickConfidence(result.confidence),
     explanation: typeof result.explanation === "string" ? result.explanation : "",
     features: {

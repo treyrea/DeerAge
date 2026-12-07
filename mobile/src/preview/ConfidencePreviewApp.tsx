@@ -11,6 +11,11 @@ import { PaywallOffer } from "../components/PaywallOffer";
 import { ResultLead } from "../components/ResultLead";
 import { BodyCueMethod } from "../components/BodyCueMethod";
 import { PoseWhy } from "../components/PoseWhy";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import type { ReportedCue } from "../lib/range-lean-cues";
+import { poseRead } from "../lib/pose-why";
+import { previewPhoto, previewRead, type PreviewRead } from "./preview-input";
+import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { ageCallBadge, keepScanningLabel, scanTimeline } from "../lib/first-result-paywall";
 import { exactAgeCompareOn } from "../lib/exact-age-compare";
@@ -25,24 +30,52 @@ import type { BodyFeatureOverlay } from "../types/deer-scoring";
 const BUCK = require("../../assets/sample-buck.jpg") as number;
 const REMAINING_FREE = 2;
 
-function part(featureId: string, name: string, x: number, y: number): BodyFeatureOverlay {
+function part(featureId: string, name: string, x: number, y: number, finding?: string): BodyFeatureOverlay {
   return {
     featureId,
     name,
     boundingBox: { x: x - 8, y: y - 8, width: 16, height: 16 },
-    label: name,
+    label: finding ? `${name}: ${finding}` : name,
     confidence: 70,
     anchor: { x, y },
+    ...(finding ? { shortCue: finding } : {}),
   };
 }
 
-/** Percents of sample-buck.jpg. anchor-set-c: neck, chest, belly, front leg. */
+/** Percents of sample-buck.jpg. anchor-set-d: spaced neck, chest, belly, front leg. */
 const SAMPLE_OVERLAYS: BodyFeatureOverlay[] = [
-  part("neck", "Neck", 61, 48),
-  part("chest", "Chest", 68, 55),
-  part("belly", "Belly", 66, 64),
-  part("legs", "Legs", 63, 78),
+  part("neck", "Neck", 58, 44, "thick"),
+  part("chest", "Chest", 70, 52, "deep"),
+  part("belly", "Belly", 76, 66),
+  part("legs", "Legs", 62, 80, "long"),
 ];
+
+const PART_NAME: Record<string, string> = { neck: "Neck", chest: "Chest", belly: "Belly", legs: "Legs" };
+const PART_ANCHOR: Record<string, { x: number; y: number }> = {
+  neck: { x: 58, y: 44 },
+  chest: { x: 70, y: 52 },
+  belly: { x: 76, y: 66 },
+  legs: { x: 62, y: 80 },
+};
+
+function overlaysFor(read: PreviewRead | null): BodyFeatureOverlay[] {
+  if (!read?.findings?.length) return SAMPLE_OVERLAYS;
+  return read.findings.map((finding) => {
+    const id = finding.part.trim().toLowerCase();
+    const spot = PART_ANCHOR[id] ?? { x: 50, y: 50 };
+    return part(id, PART_NAME[id] ?? finding.part, finding.x ?? spot.x, finding.y ?? spot.y, finding.text);
+  });
+}
+
+function cuesFor(read: PreviewRead | null): ReportedCue[] {
+  if (read?.cues?.length) return read.cues;
+  return (read?.findings ?? []).map((finding) => ({
+    name: finding.part,
+    featureId: finding.part,
+    text: finding.text,
+    visible: finding.visible,
+  }));
+}
 
 function buckUri(): string {
   const asset = BUCK as unknown;
@@ -55,10 +88,10 @@ function buckUri(): string {
   return resolved?.uri ?? "";
 }
 
-function frameName(): "result" | "paywall" | "rack" {
+function frameName(): "result" | "range" | "range-angle" | "paywall" | "rack" {
   if (typeof window === "undefined") return "result";
   const value = new URLSearchParams(window.location.search).get("frame");
-  if (value === "paywall" || value === "rack") return value;
+  if (value === "range" || value === "range-angle" || value === "paywall" || value === "rack") return value;
   return "result";
 }
 
@@ -67,29 +100,53 @@ const PHONE = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-function ResultFrame() {
+function ResultFrame({ variant, read, photo }: { variant: "exact" | "range" | "range-angle"; read: PreviewRead | null; photo: string }) {
   const insets = useSafeAreaInsets();
-  const uri = buckUri();
+  const ageLabel = read?.age?.trim() || (variant === "exact" ? "3.5" : "3.5–4.5");
+  const range = read ? (typeof read.isRange === "boolean" ? read.isRange : /[–-]/.test(ageLabel)) : variant !== "exact";
+  const viewAngle = read ? (read.pose?.viewAngle ?? "BROADSIDE") : "BROADSIDE";
+  const headPosition = read ? (read.pose?.headPosition ?? "UP") : variant === "range" ? "UP" : "DOWN_FEEDING";
+  const sure = typeof read?.sure === "number" ? read.sure : 58;
+  const weak = Boolean(poseRead({ viewAngle, headPosition, confidence: sure }));
+  const overlays = overlaysFor(read);
+  const call = read?.call?.trim() || "SHOOTER";
   return (
-    <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}>
+    <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
         <ResultLead
-          imageUri={uri}
-          call="SHOOTER"
-          ageLabel="3.5"
-          callColor={BLIND.take}
-          overlays={SAMPLE_OVERLAYS}
+          imageUri={photo}
+          call={call}
+          ageLabel={ageLabel}
+          callColor={call === "LET WALK" ? BLIND.walk : BLIND.take}
+          overlays={overlays}
         />
-        <BodyCueMethod ink={BLIND.ink} onPress={() => undefined} />
-        <PoseWhy
-          viewAngle="BROADSIDE"
-          headPosition="DOWN_FEEDING"
-          confidence={58}
-          freeRetake
-          onRetake={() => undefined}
+        <BodyCueMethod
           ink={BLIND.ink}
-          accent={BLIND.walk}
+          findings={methodChipFindings(regionRows(overlays))}
+          onPress={() => undefined}
         />
+        <RangeLeanCoach
+          ageLabel={ageLabel}
+          isRange={range}
+          cues={cuesFor(read)}
+          viewAngle={viewAngle}
+          headPosition={headPosition}
+          ink={BLIND.ink}
+          muted={BLIND.muted}
+          line={BLIND.line}
+          tight={weak}
+        />
+        {weak ? (
+          <PoseWhy
+            viewAngle={viewAngle}
+            headPosition={headPosition}
+            confidence={sure}
+            freeRetake={read?.freeRetake !== false}
+            onRetake={() => undefined}
+            ink={BLIND.ink}
+            accent={BLIND.walk}
+          />
+        ) : null}
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 12, backgroundColor: BLIND.bg }}>
         <View style={{ flexDirection: "row", gap: 12 }}>
@@ -105,28 +162,31 @@ function ResultFrame() {
   );
 }
 
-function RackFrame() {
+function RackFrame({ read, photo }: { read: PreviewRead | null; photo: string }) {
   const insets = useSafeAreaInsets();
-  const uri = buckUri();
-  const read = rackSoftRead({
-    measurementQuality: "fair",
-    angleQuality: "angled",
-    headPosition: "DOWN_FEEDING",
-    net: { min: 135, max: 150 },
+  const rack = read?.rack;
+  const min = rack?.min;
+  const max = rack?.max;
+  const score = rack?.score ?? (typeof min === "number" && typeof max === "number" ? (min + max) / 2 : 142.5);
+  const soft = rackSoftRead({
+    measurementQuality: rack?.quality ?? "fair",
+    angleQuality: rack?.angle ?? "angled",
+    headPosition: read?.pose?.headPosition ?? "DOWN_FEEDING",
+    net: typeof min === "number" && typeof max === "number" ? { min, max } : { min: 135, max: 150 },
   });
   return (
-    <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>
+    <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
         <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#121410", marginBottom: 16 }}>
-          <Image source={{ uri }} style={{ width: "100%", height: 220 }} resizeMode="contain" />
+          <Image source={{ uri: photo }} style={{ width: "100%", height: 220 }} resizeMode="contain" />
         </View>
         <Text style={{ color: "#E5D4B8", fontSize: 14 }}>Rack Score (Boone & Crockett)</Text>
         <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 4 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800" }}>142.5</Text>
+          <Text style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800" }}>{score.toFixed(1)}</Text>
           <Text style={{ color: "#E5D4B8", fontSize: 18, marginLeft: 8, marginBottom: 2 }}>inches</Text>
         </View>
         <ScoreEstimateNote viewpoints={1} color="#F5F5DC" />
-        <RackSoftRow read={read} />
+        <RackSoftRow read={soft} />
       </ScrollView>
       <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 12 }}>
         <Pressable style={{ flex: 1, minHeight: 52, borderRadius: 14, backgroundColor: "#8B7355", alignItems: "center", justifyContent: "center" }}>
@@ -140,11 +200,13 @@ function RackFrame() {
   );
 }
 
-function PaywallFrame() {
+function PaywallFrame({ read, photo }: { read: PreviewRead | null; photo: string }) {
   const proofLine = useRemoteConfig((s) => s.copy.proofLine);
   const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
   const showExact = exactAgeCompareOn(useRemoteConfig((s) => s.flags.showExactAgeCompare));
-  const known = ageCallBadge("3.5", "SHOOTER");
+  const age = read?.age?.trim() || "3.5";
+  const call = read?.call?.trim() || "SHOOTER";
+  const known = ageCallBadge(age, call);
   return (
     <PaywallOffer
       topInset={47}
@@ -153,7 +215,7 @@ function PaywallFrame() {
       restoring={false}
       onClose={() => undefined}
       onRestore={() => undefined}
-      summary={{ imageUri: buckUri(), headline: "3.5", call: "SHOOTER" }}
+      summary={{ imageUri: photo, headline: age, call }}
       headline="You know this buck"
       firstResult
       showMomentLine={false}
@@ -188,6 +250,8 @@ function PaywallFrame() {
 
 export function ConfidencePreviewApp() {
   const frame = frameName();
+  const read = previewRead();
+  const photo = previewPhoto(buckUri());
   const [ready] = useState(() => {
     useRemoteConfig.getState().applyPayload(liveConfig);
     return true;
@@ -208,7 +272,11 @@ export function ConfidencePreviewApp() {
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: "#121410" }} />;
 
-  const body = frame === "paywall" ? <PaywallFrame /> : frame === "rack" ? <RackFrame /> : <ResultFrame />;
+  const body = frame === "paywall"
+    ? <PaywallFrame read={read} photo={photo} />
+    : frame === "rack"
+      ? <RackFrame read={read} photo={photo} />
+      : <ResultFrame variant={frame === "range" ? "range" : frame === "range-angle" ? "range-angle" : "exact"} read={read} photo={photo} />;
   return (
     <SafeAreaProvider initialMetrics={PHONE}>
       <View style={{ width: 390, height: 844, overflow: "hidden" }}>{body}</View>

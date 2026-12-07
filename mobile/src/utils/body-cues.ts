@@ -173,6 +173,24 @@ function plain(value: string): string {
   return stripMarkdown(value).replace(/\s+/g, " ").trim();
 }
 
+export type MethodChipId = "neck" | "chest" | "belly" | "legs";
+
+const METHOD_CHIP_IDS: MethodChipId[] = ["neck", "chest", "belly", "legs"];
+
+/** One to three words from the read, keyed to the four method parts. */
+export function methodChipFindings(rows: { featureId: string; name?: string; cue?: string }[]): Partial<Record<MethodChipId, string>> {
+  const out: Partial<Record<MethodChipId, string>> = {};
+  for (const row of rows) {
+    const number = methodPartNumber(row.featureId, row.name ?? "");
+    if (!number) continue;
+    const id = METHOD_CHIP_IDS[number - 1];
+    if (!id || out[id]) continue;
+    const finding = shortCue(row.cue ?? "", 3);
+    if (finding) out[id] = finding;
+  }
+  return out;
+}
+
 /** Neck 1, chest 2, belly 3, legs 4. Other parts stay unnumbered by this map. */
 export function methodPartNumber(featureId: string, name = ""): 1 | 2 | 3 | 4 | null {
   const id = featureId.trim().toLowerCase();
