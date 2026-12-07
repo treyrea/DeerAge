@@ -6,6 +6,7 @@ import { leadCueLines, leadOverlays, type LeadCueLine } from "../lib/lead-cues";
 import { CREAM, GOLD, INK } from "../theme/contrast";
 import type { BodyFeatureOverlay } from "../types/deer-scoring";
 import { regionRows, shortCue } from "../utils/body-cues";
+import { VerdictMark } from "./VerdictMark";
 
 const DOT = 26;
 const PHOTO_HEIGHT = 320;
@@ -13,6 +14,7 @@ const PHOTO_HEIGHT = 320;
 interface ResultLeadProps {
   imageUri: string;
   call?: string;
+  ageLabel?: string;
   callColor?: string;
   overlays?: BodyFeatureOverlay[];
   cues?: LeadCueLine[];
@@ -53,6 +55,7 @@ function CueGlance({ name, text }: { name: string; text: string }) {
 export function ResultLead({
   imageUri,
   call,
+  ageLabel,
   callColor = CREAM,
   overlays = [],
   cues = [],
@@ -96,15 +99,13 @@ export function ResultLead({
           setFrame({ width, height });
         }}
       />
-      {(badge || call) ? (
+      {call || ageLabel ? (
+        <VerdictMark call={call} age={ageLabel} callColor={callColor} callTestID={callTestID} edge="top" />
+      ) : badge ? (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "flex-end", alignItems: "flex-start", padding: 12 }}>
           <View style={{ borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "rgba(18, 20, 16, 0.78)" }}>
-            <Text
-              testID={callTestID}
-              numberOfLines={1}
-              style={{ color: badge ? CREAM : callColor, fontSize: 22, fontWeight: "800" }}
-            >
-              {badge || call}
+            <Text testID={callTestID} numberOfLines={1} style={{ color: CREAM, fontSize: 22, fontWeight: "800" }}>
+              {badge}
             </Text>
           </View>
         </View>

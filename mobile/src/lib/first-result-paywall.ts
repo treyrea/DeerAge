@@ -10,7 +10,8 @@ export type PaywallPlacement = "first_result" | "quota";
 export const GROUP_LINE = "Age every deer your buddies text you, too.";
 export const BUDDY_PHOTO_LINE = "Got a pic from a buddy? Pick it from your photos.";
 export const NO_SURPRISES = "No charge unless you pick";
-export const GENERIC_RESULT_HEADLINE = "Keep aging this season.";
+export const BUCK_HEADLINE = "You know this buck";
+export const GENERIC_RESULT_HEADLINE = BUCK_HEADLINE;
 
 const NOT_AN_AGE = new Set(["", "age class unavailable", "your last deer"]);
 
@@ -24,6 +25,8 @@ export interface TimelineStep {
   detail: string;
   /** Highlighted step. The lock is current once the free scans are used. */
   current?: boolean;
+  /** Scan count. Smaller than the buck he already knows. */
+  small?: boolean;
 }
 
 export interface ScanTimeline {
@@ -66,15 +69,24 @@ export function lowestStorePrice(products: StorePrice[]): string | null {
  * Three icon steps. The store price stays on the plan cards, not in this list.
  * Nothing here names a reminder or a charge date.
  */
+function scanCountLabel(used: number, total: number): string {
+  if (used <= 0) return `${total} free scans`;
+  if (used >= total) return "Scans used";
+  return used === 1 ? "1 scan used" : `${used} scans used`;
+}
+
 export function scanTimeline(input: {
   remainingFree: number;
   total?: number;
   lowestPrice?: string | null;
+  /** What this photo already showed, e.g. "3.5 yrs · SHOOTER". */
+  known?: string | null;
 }): ScanTimeline {
   const total = input.total ?? FREE_LIFETIME_ANALYSES;
   const safeTotal = Number.isFinite(total) && total > 0 ? Math.floor(total) : FREE_LIFETIME_ANALYSES;
   const remaining = clampRemaining(input.remainingFree, safeTotal);
   const used = safeTotal - remaining;
+  const known = (input.known ?? "").replace(/\s+/g, " ").trim();
   const progress: TimelineStep = used <= 0
     ? { id: "now", icon: "now", label: `${safeTotal} free scans`, detail: "" }
     : used >= safeTotal
@@ -84,11 +96,16 @@ export function scanTimeline(input: {
   const plan: TimelineStep = used >= safeTotal
     ? { id: "plan", icon: "lock", label: "Pick a plan", detail: "", current: true }
     : { id: "plan", icon: "lock", label: planLabel, detail: "" };
+  const safe: TimelineStep = { id: "safe", icon: "safe", label: NO_SURPRISES, detail: "" };
+  if (!known) {
+    return { steps: [progress, plan, safe] };
+  }
   return {
     steps: [
-      progress,
+      { id: "known", icon: "check", label: known, detail: "", current: used < safeTotal },
+      { id: "count", icon: used >= safeTotal ? "check" : "now", label: scanCountLabel(used, safeTotal), detail: "", small: true },
       plan,
-      { id: "safe", icon: "safe", label: NO_SURPRISES, detail: "" },
+      safe,
     ],
   };
 }
@@ -122,9 +139,9 @@ export function shouldShowScanIntro(input: {
   return true;
 }
 
-/** Short headline. The age and the call sit on the photo badge, not in this line. */
+/** Short headline about the buck he just read. The age and the call sit on the photo. */
 export function firstResultHeadline(_ageLabel: string | null | undefined): string {
-  return GENERIC_RESULT_HEADLINE;
+  return BUCK_HEADLINE;
 }
 
 /** Bold overlay, e.g. "3.5 yrs · SHOOTER". A missing age or call is left out. */

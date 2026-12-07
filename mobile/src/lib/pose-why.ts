@@ -8,6 +8,17 @@ import { isLowReportedConfidence, reportedAgeConfidence } from "./low-confidence
 
 export const BEST_POSE_LABEL = "Best: broadside, head up";
 export const RETAKE_BUTTON_LABEL = "Retake photo";
+export const RETAKE_FREE_LABEL = "Retake free";
+
+/** Free only when the next scan would spend a free analysis, not a pack credit. */
+export function showFreeRetake(input: { entitled: boolean; scanCredits: number }): boolean {
+  if (input.entitled) return false;
+  return !(Number.isFinite(input.scanCredits) && input.scanCredits > 0);
+}
+
+export function retakeButtonLabel(freeRetake: boolean): string {
+  return freeRetake ? RETAKE_FREE_LABEL : RETAKE_BUTTON_LABEL;
+}
 
 export type HiddenPart = "chest" | "neck" | "face" | "rump" | "side";
 

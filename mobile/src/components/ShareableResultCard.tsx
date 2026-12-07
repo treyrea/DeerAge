@@ -184,7 +184,7 @@ const AgeResultCardContent: React.FC<AgeResultCardContentProps> = ({
               {formatAgeClass(data.ageRange || data.ageEstimate)}
             </Text>
             <Text className="text-sm" style={{ color: "#C9B48F" }}>
-              {/[–-]/.test(formatAgeClass(data.ageRange || data.ageEstimate)) ? "Age range" : "Age class"}
+              {/[–-]/.test(formatAgeClass(data.ageRange || data.ageEstimate)) ? "Years" : "Age"}
             </Text>
             {data.call ? (
               <Text className="text-base font-bold mt-1" style={{ color: "#D4AF37" }}>{data.call}</Text>

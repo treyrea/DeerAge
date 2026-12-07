@@ -82,6 +82,19 @@ describe("scan timeline", () => {
     expect(NO_SURPRISES.toLowerCase()).not.toMatch(/auto-charged|never charged/);
   });
 
+  it("leads with the buck he already knows and keeps the scan count small", () => {
+    const timeline = scanTimeline({ remainingFree: 2, known: "3.5 yrs · SHOOTER" });
+    expect(timeline.steps.map((step) => step.label)).toEqual([
+      "3.5 yrs · SHOOTER",
+      "1 scan used",
+      "Scan 3: pick a plan",
+      "No charge unless you pick",
+    ]);
+    expect(timeline.steps[0]?.current).toBe(true);
+    expect(timeline.steps[1]?.small).toBe(true);
+    expect(timeline.steps[1]?.label.split(/\s+/).length).toBeLessThanOrEqual(5);
+  });
+
   it("checks off the scan that is done", () => {
     const timeline = scanTimeline({ remainingFree: 2, lowestPrice: "€2,99" });
     expect(timeline.steps[0]).toEqual({
@@ -152,6 +165,8 @@ describe("lowest store price", () => {
 describe("first-result headline and scans left", () => {
   it("keeps the headline to a glance and puts the age on the badge", () => {
     expect(firstResultHeadline("3.5")).toBe(GENERIC_RESULT_HEADLINE);
+    expect(GENERIC_RESULT_HEADLINE).toBe("You know this buck");
+    expect(GENERIC_RESULT_HEADLINE).not.toMatch(/scan/i);
     expect(firstResultHeadline("3.5").split(/\s+/).length).toBeLessThanOrEqual(6);
     expect(ageCallBadge("3.5", "SHOOTER")).toBe("3.5 yrs · SHOOTER");
     expect(ageCallBadge("3.5–4.5", "LET WALK")).toBe("3.5–4.5 yrs · LET WALK");

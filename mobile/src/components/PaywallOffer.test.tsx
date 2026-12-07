@@ -68,12 +68,16 @@ describe("PaywallOffer exact age comparison", () => {
     const hidden = renderOffer(false);
     const hiddenJson = JSON.stringify(hidden.toJSON());
     expect(hiddenJson).toContain("Right on 8 in 10 bucks");
+    expect(hiddenJson).toContain("Super accurate");
+    expect(hiddenJson).toContain("The Roachster");
+    expect(hiddenJson.indexOf("paywall-review")).toBeGreaterThan(hiddenJson.indexOf("proof-line"));
     expect(hiddenJson).not.toContain("exact-age-compare");
     expect(flat(hidden.root.findByProps({ testID: "paywall-hero" }).props.style).height).toBe(PAYWALL_HERO_HEIGHT);
 
     const shown = renderOffer(true);
     const shownJson = JSON.stringify(shown.toJSON());
-    expect(shownJson.indexOf("exact-age-compare")).toBeGreaterThan(shownJson.indexOf("proof-line"));
+    expect(shownJson.indexOf("exact-age-compare")).toBeGreaterThan(shownJson.indexOf("paywall-review"));
+    expect(shownJson.indexOf("paywall-review")).toBeGreaterThan(shownJson.indexOf("proof-line"));
     expect(shownJson).toContain("DeerAge 55%");
     expect(shownJson).toContain("Wildlife pros 36%");
     expect(flat(shown.root.findByProps({ testID: "paywall-hero" }).props.style).height).toBe(paywallHeroHeight(true, true));

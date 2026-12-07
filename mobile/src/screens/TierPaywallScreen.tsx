@@ -29,6 +29,7 @@ import { purchaseNotice, purchaseWasCancelled } from "../lib/access";
 import { APPROVED_PRICES } from "../lib/approved-prices";
 import { PaywallOffer } from "../components/PaywallOffer";
 import {
+  ageCallBadge,
   firstResultHeadline,
   keepScanningLabel,
   lowestStorePrice,
@@ -268,6 +269,7 @@ export const TierPaywallScreen = () => {
     ? scanTimeline({
       remainingFree: Math.max(0, FREE_LIFETIME_ANALYSES - lifetimeUsed),
       lowestPrice,
+      known: summary ? ageCallBadge(summary.headline, summary.call) : null,
     })
     : null;
 

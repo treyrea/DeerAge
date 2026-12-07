@@ -189,14 +189,13 @@ export function PaywallOffer({
 
           {proof ? (
             <ProofLine line={proof.line} footnote={proof.footnote} tone="badge" />
-          ) : (
-            <View testID="paywall-review" style={{ flexDirection: "row", alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
-              <Text style={{ color: "#D4AF37", fontSize: 14, marginRight: 6 }}>★★★★★</Text>
-              <Text style={{ color: "#E5D4B8", fontSize: 14, lineHeight: 20 }}>
-                {`"${STORE_REVIEW_QUOTE.split("!")[0]}!" — The Roachster`}
-              </Text>
-            </View>
-          )}
+          ) : null}
+          <View testID="paywall-review" style={{ flexDirection: "row", alignItems: "center", marginTop: proof ? (compact ? 4 : 6) : 0, marginBottom: compact ? 6 : 14 }}>
+            <Text style={{ color: "#D4AF37", fontSize: 14, marginRight: 6 }}>★★★★★</Text>
+            <Text style={{ color: "#E5D4B8", fontSize: compact ? 13 : 14, lineHeight: compact ? 17 : 20, flex: 1 }}>
+              {`"${STORE_REVIEW_QUOTE.split("!")[0]}!" — The Roachster`}
+            </Text>
+          </View>
           {showExactAgeCompare ? <ExactAgeCompare /> : null}
 
           {loading ? <ActivityIndicator color="#D4AF37" /> : null}

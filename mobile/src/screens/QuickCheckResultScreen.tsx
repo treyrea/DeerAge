@@ -27,7 +27,8 @@ import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead as shareResult } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
-import { ProofLine } from "../components/ProofLine";
+import { BodyCueMethod } from "../components/BodyCueMethod";
+import { showFreeRetake } from "../lib/pose-why";
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import type { ShotDraft } from "../types/shot-record";
 import { bulletsFrom, fieldRead, normalizeFieldCall } from "../utils/field-call";
@@ -39,7 +40,6 @@ import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
-import { ageCallBadge } from "../lib/first-result-paywall";
 import { withDescribeCues } from "../utils/body-cues";
 import { INK, SECONDARY } from "../theme/contrast";
 import { tapSquare } from "../theme/tap";
@@ -71,6 +71,9 @@ export const QuickCheckResultScreen = () => {
   const leaseMinimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
   const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
+  const entitled = useSubscriptionStore((s) => s.entitled);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
+  const freeRetake = showFreeRetake({ entitled, scanCredits });
   const moment = !isInvalidImage
     ? paywallMoment({
       imageUri,
@@ -96,8 +99,6 @@ export const QuickCheckResultScreen = () => {
   const followUp = useResultFollowUp(!isInvalidImage && !paywallUp, reviewSubject);
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
-  const proofLine = useRemoteConfig((s) => s.copy.proofLine);
-  const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const recordsOn = showPreShotRecord(leaseRules, recordFlag);
   const readAt = React.useMemo(() => new Date().toLocaleString(), []);
@@ -298,11 +299,13 @@ export const QuickCheckResultScreen = () => {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
           <ResultLead
             imageUri={imageUri}
-            badge={ageCallBadge(ageClassLabel, callWord)}
             call={callWord}
+            ageLabel={ageClassLabel}
+            callColor={callWord === "SHOOTER" ? "#D4AF37" : "#F5F5DC"}
             overlays={overlays}
             cues={cueLines}
           />
+          <BodyCueMethod onPress={() => navigation.navigate("OfflineAgeGuide")} />
           {shootOrPass ? (
             <FieldCallCard
               ageYears={ageYears}
@@ -315,7 +318,9 @@ export const QuickCheckResultScreen = () => {
               viewAngle={result.viewAngle}
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
+              freeRetake={freeRetake}
               hideCall
+              hideAge
             />
           ) : (
             <FieldCallCard
@@ -325,7 +330,9 @@ export const QuickCheckResultScreen = () => {
               viewAngle={result.viewAngle}
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
+              freeRetake={freeRetake}
               hideCall
+              hideAge
             />
           )}
           <ChallengeShare
@@ -335,7 +342,6 @@ export const QuickCheckResultScreen = () => {
           />
           <FreeScansLeft />
           <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
-          <ProofLine line={proofLine} footnote={proofFootnote} />
           <PointsRuleNote line={pointsLine} />
           {keyFeatureDisplay ? (
             <Text style={{ color: SECONDARY, fontSize: 13, marginBottom: 8 }}>{keyFeatureDisplay}</Text>

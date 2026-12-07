@@ -7,12 +7,14 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { DeerPose } from "./DeerPose";
-import { BEST_POSE_LABEL, RETAKE_BUTTON_LABEL, poseRead, type PoseMark } from "../lib/pose-why";
+import { BEST_POSE_LABEL, poseRead, retakeButtonLabel, type PoseMark } from "../lib/pose-why";
 
 interface PoseWhyProps {
   viewAngle?: string | null;
   headPosition?: string | null;
   confidence?: number | null;
+  /** The next scan will not spend a free analysis. */
+  freeRetake?: boolean;
   onRetake?: () => void;
   ink?: string;
   muted?: string;
@@ -72,12 +74,14 @@ export function PoseWhy({
   viewAngle,
   headPosition,
   confidence,
+  freeRetake = false,
   onRetake,
   ink = "#F5F5DC",
   accent = "#E0A45A",
 }: PoseWhyProps) {
   const read = poseRead({ viewAngle, headPosition, confidence });
   if (!read) return null;
+  const buttonLabel = retakeButtonLabel(freeRetake);
   const note = read.confidence?.label;
   const marks = read.marks;
   const last = marks.length - 1;
@@ -104,7 +108,7 @@ export function PoseWhy({
       <Pressable
         testID="pose-retake"
         accessibilityRole="button"
-        accessibilityLabel="Retake photo from a broadside angle"
+        accessibilityLabel={freeRetake ? "Retake free" : "Retake photo from a broadside angle"}
         onPress={onRetake}
         style={({ pressed }) => ({
           marginTop: 12,
@@ -128,7 +132,7 @@ export function PoseWhy({
         >
           <Ionicons name="camera" size={20} color="#1a1f16" />
           <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
-            {RETAKE_BUTTON_LABEL}
+            {buttonLabel}
           </Text>
         </View>
         <View

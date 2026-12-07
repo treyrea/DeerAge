@@ -34,6 +34,7 @@ import { consumeCredit, readCredits, returnCredit } from "./scan-credits.js";
 import { fingerprintsOf } from "./image-fingerprint.js";
 import { recordScanMetric } from "./metrics.js";
 import { claimFollowUpWaiver, isScoreJobId, releaseFollowUpWaiver, saveFollowUpTicket } from "./rescore-waiver.js";
+import { claimRetakePass, nextFreeCharge, qualifiesForFreeRetake, releaseRetakePass, saveRetakePass } from "./retake-pass.js";
 import { keepAlive, loadJob, newJobId, saveJob, saveProgress, type ScanJob } from "./jobs.js";
 import { ageProgress, initialProgress } from "./progress.js";
 import { optionalHuntRegion } from "./hunt-context.js";
@@ -212,6 +213,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
   let access: AccessSnapshot | null = null;
   let creditHeld = false;
   let freeHeld = false;
+  let retakePassHeld = false;
   let waivedJob: string | null = null;
   const imageHashes = isEval ? [] : await fingerprintsOf(images);
   if (!isEval) {
@@ -236,9 +238,21 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
       } catch {
         return fail(503, "busy", "DeerAge is busy right now. Try again in a little while.");
       }
-      if (spentCredit) {
+      let claimedRetake = false;
+      try {
+        claimedRetake = await claimRetakePass(appUserId);
+      } catch {
+        claimedRetake = false;
+      }
+      const charge = nextFreeCharge({
+        spentCredit,
+        claimedRetake,
+        freeUsesRemaining: access.freeUsesRemaining == null ? 1 : access.freeUsesRemaining,
+      });
+      if (claimedRetake) retakePassHeld = true;
+      if (charge === "credit") {
         creditHeld = true;
-      } else if (access.freeUsesRemaining === 0) {
+      } else if (charge === "quota") {
         await recordScanMetric("quota");
         return fail(402, "quota", "You've used your 3 free analyses.");
       } else {
@@ -253,6 +267,10 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
   }
 
   const refund = async () => {
+    if (retakePassHeld) {
+      retakePassHeld = false;
+      await releaseRetakePass(appUserId).catch(() => undefined);
+    }
     if (waivedJob) {
       const id = waivedJob;
       waivedJob = null;
@@ -344,6 +362,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
       countRescore: Boolean(waivedJob),
       imageHashes,
       recordMetrics: !isEval,
+      grantRetakePass: !isEval && !access?.entitled && !retakePassHeld,
       refund,
       releaseFairUse: async () => {
         if (fairUseHeld) await releaseFairUse(appUserId);
@@ -414,9 +433,13 @@ interface CountedJob {
   countRescore?: boolean;
   imageHashes?: string[];
   recordMetrics?: boolean;
+  grantRetakePass?: boolean;
 }
 
-async function noteFinished(input: CountedJob): Promise<void> {
+async function noteFinished(input: CountedJob, ageResult?: unknown): Promise<void> {
+  if (input.grantRetakePass && qualifiesForFreeRetake(ageResult)) {
+    await saveRetakePass(input.appUserId);
+  }
   if (input.issueFollowUp) {
     await saveFollowUpTicket({
       jobId: input.job.id,
@@ -454,6 +477,7 @@ async function finishJob(input: {
   countRescore?: boolean;
   imageHashes?: string[];
   recordMetrics?: boolean;
+  grantRetakePass?: boolean;
   refund: () => Promise<void>;
   releaseFairUse: () => Promise<void>;
 }): Promise<void> {
@@ -580,7 +604,7 @@ async function finishJob(input: {
         result,
         minimum: input.minimum,
       });
-      await noteFinished(input);
+      await noteFinished(input, result);
       await saveJob({
         ...input.job,
         status: "done",
@@ -645,7 +669,7 @@ async function finishJob(input: {
       result: age.result,
       minimum: input.minimum,
     });
-    await noteFinished(input);
+    await noteFinished(input, age.result);
     await saveJob({
       ...input.job,
       status: "done",
@@ -773,7 +797,7 @@ async function finishQuickHydrogen(
     result,
     minimum: input.minimum,
   });
-  await noteFinished(input);
+  await noteFinished(input, result);
   await saveJob({
     ...input.job,
     status: "done",

@@ -1,5 +1,5 @@
 import { broadsideRetakeTip } from "./low-confidence-retake";
-import { labelWords, poseRead } from "./pose-why";
+import { labelWords, poseRead, retakeButtonLabel, showFreeRetake } from "./pose-why";
 
 function expectFragment(label: string) {
   const words = labelWords(label);
@@ -90,6 +90,14 @@ describe("pose why", () => {
     expect(broadsideRetakeTip({ viewAngle: "HEAD_ON", confidence: 80 })).not.toBeNull();
     expect(broadsideRetakeTip({ viewAngle: "FRONT", confidence: 80 })).not.toBeNull();
     expect(broadsideRetakeTip({ viewAngle: "BROADSIDE", confidence: 50 })).not.toBeNull();
+  });
+
+  it("names a free retake only when the next scan would use the free quota", () => {
+    expect(retakeButtonLabel(true)).toBe("Retake free");
+    expect(retakeButtonLabel(false)).toBe("Retake photo");
+    expect(showFreeRetake({ entitled: false, scanCredits: 0 })).toBe(true);
+    expect(showFreeRetake({ entitled: false, scanCredits: 2 })).toBe(false);
+    expect(showFreeRetake({ entitled: true, scanCredits: 0 })).toBe(false);
   });
 
   it("does not invent a pose for an unknown angle or an unreported percent", () => {
