@@ -21,6 +21,10 @@ interface SubscriptionState {
   activeProductIds: string[];
   lifetimeAnalysesUsed: number;
   scanCredits: number;
+  /** True after this phone has held a pack balance. Distinguishes a spent pack from a free hunter. */
+  packBuyer: boolean;
+  /** Credit count at which the low-pack nudge was dismissed. */
+  lowPackDismissedAt: number | null;
   pendingPaywall: boolean;
   firstResultPaywallSeen: boolean;
   scanIntroSeen: boolean;
@@ -38,6 +42,7 @@ interface SubscriptionState {
   clearPendingPaywall: () => void;
   markFirstResultPaywallSeen: () => void;
   markScanIntroSeen: () => void;
+  dismissLowPack: (credits: number) => void;
   markWinBackSeen: () => void;
   rememberMoment: (summary: PaywallResultSummary) => void;
   ensureLocalUserId: () => string;
@@ -62,6 +67,8 @@ export const useSubscriptionStore = create<SubscriptionState>()(
       activeProductIds: [],
       lifetimeAnalysesUsed: 0,
       scanCredits: 0,
+      packBuyer: false,
+      lowPackDismissedAt: null,
       pendingPaywall: false,
       firstResultPaywallSeen: false,
       scanIntroSeen: false,
@@ -114,14 +121,16 @@ export const useSubscriptionStore = create<SubscriptionState>()(
 
       noteServerUsage: (remaining, scanCredits) => {
         const credits = typeof scanCredits === "number" ? Math.max(0, Math.floor(scanCredits)) : get().scanCredits;
+        const packBuyer = get().packBuyer || credits > 0;
         if (remaining == null) {
-          set({ scanCredits: credits, pendingPaywall: false });
+          set({ scanCredits: credits, packBuyer, pendingPaywall: false });
           return;
         }
         const used = Math.max(0, Math.min(FREE_LIFETIME_ANALYSES, FREE_LIFETIME_ANALYSES - remaining));
         set({
           lifetimeAnalysesUsed: used,
           scanCredits: credits,
+          packBuyer,
           pendingPaywall: !get().entitled && remaining <= 0 && credits <= 0,
         });
       },
@@ -130,6 +139,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
       clearPendingPaywall: () => set({ pendingPaywall: false }),
       markFirstResultPaywallSeen: () => set({ firstResultPaywallSeen: true }),
       markScanIntroSeen: () => set({ scanIntroSeen: true }),
+      dismissLowPack: (credits) => set({ lowPackDismissedAt: Math.max(0, Math.floor(credits)) }),
       markWinBackSeen: () => set({ winBackSeen: true }),
       rememberMoment: (summary) => {
         const current = get().lastMoment;
@@ -161,6 +171,8 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         activeProductIds: state.activeProductIds,
         lifetimeAnalysesUsed: state.lifetimeAnalysesUsed,
         scanCredits: state.scanCredits,
+        packBuyer: state.packBuyer,
+        lowPackDismissedAt: state.lowPackDismissedAt,
         localUserId: state.localUserId,
         firstResultPaywallSeen: state.firstResultPaywallSeen,
         scanIntroSeen: state.scanIntroSeen,

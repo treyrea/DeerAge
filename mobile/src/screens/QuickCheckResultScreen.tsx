@@ -22,6 +22,7 @@ import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
 import { FreeScansLeft } from "../components/FreeScansLeft";
+import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton } from "../components/LeaseManagerButton";
@@ -308,6 +309,7 @@ export const QuickCheckResultScreen = () => {
             />
           )}
           <FreeScansLeft />
+          <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
           <PointsRuleNote line={pointsLine} />
           {keyFeatureDisplay ? (
             <Text style={{ color: SECONDARY, fontSize: 13, marginBottom: 8 }}>{keyFeatureDisplay}</Text>
