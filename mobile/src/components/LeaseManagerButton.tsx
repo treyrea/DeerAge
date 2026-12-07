@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { Modal, Pressable, Share, Text, TextInput, View } from "react-native";
 import * as SMS from "expo-sms";
 import { apiBaseUrl } from "../api/proxy";
+import { answerMessage, challengeText, storeFooter } from "../lib/challenge-share";
 import { leaseButtonLabel, leaseManagerMessage } from "../lib/lease-text";
 import { useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -41,9 +42,21 @@ function messageFor(note: LeaseNote, template: string): string {
   }, template);
 }
 
+export async function sharePhotoMessage(message: string, photoUri?: string | null): Promise<boolean> {
+  const photo = photoUri?.trim() ?? "";
+  const payload = photo ? { message, url: photo } : { message };
+  const shared = await Share.share(payload);
+  return shared.action !== Share.dismissedAction;
+}
+
+/** Photo plus the challenge copy. No age and no call. */
+export async function shareChallenge(photoUri: string | null | undefined, remoteText: string): Promise<boolean> {
+  return sharePhotoMessage(challengeText(remoteText), photoUri);
+}
+
 export async function shareRead(note: LeaseNote, target: "lease" | "anyone"): Promise<boolean> {
-  const template = useRemoteConfig.getState().copy.leaseManagerText;
-  const message = messageFor(note, template);
+  const copy = useRemoteConfig.getState().copy;
+  const message = answerMessage(messageFor(note, copy.leaseManagerText), storeFooter(copy.shareStoreLine));
   const photo = note.photoUri?.trim() ?? "";
   const payload = photo ? { message, url: photo } : { message };
   if (target === "anyone") {

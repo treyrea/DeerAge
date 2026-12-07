@@ -20,6 +20,8 @@ import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
+import { ChallengeShare } from "../components/ChallengeShare";
+import { ProofLine } from "../components/ProofLine";
 import { activeHunt, useHunterProfile } from "../state/hunterProfile";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -177,6 +179,8 @@ export const ResultsScreen = () => {
 
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
+  const proofLine = useRemoteConfig((s) => s.copy.proofLine);
+  const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const recordsOn = showPreShotRecord(leaseRules, recordFlag);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
@@ -341,6 +345,19 @@ export const ResultsScreen = () => {
             <Ionicons name="share-outline" size={24} color="#F5F5DC" />
           </Pressable>
         </View>
+        <ChallengeShare
+          photoUri={currentResult.capturedFrames?.[0]?.imageUri}
+          answer={{
+            ageClass: displayedAge,
+            call: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
+            minimum: leaseMinimum,
+            region: activeHunt(useHunterProfile.getState()).label,
+            time: new Date(currentResult.timestamp).toLocaleString(),
+            receiptId: currentResult.shotReceipt?.id,
+            photoUri: currentResult.capturedFrames?.[0]?.imageUri,
+          }}
+          onShared={(kind) => followUp.noteSavedOrShared(kind)}
+        />
       </View>
 
       <ScrollView ref={scrollViewRef} className="flex-1" contentContainerStyle={{ paddingBottom: 100 }}>
@@ -476,6 +493,7 @@ export const ResultsScreen = () => {
               <Text className="text-3xl font-bold text-white">{displayedAge}</Text>
               <FreeScansLeft />
               <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+              <ProofLine line={proofLine} footnote={proofFootnote} />
             </View>
 
             {/* Rack Score */}

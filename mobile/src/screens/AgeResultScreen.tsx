@@ -28,6 +28,8 @@ import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
+import { ChallengeShare } from "../components/ChallengeShare";
+import { ProofLine } from "../components/ProofLine";
 import { activeHunt, huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { RealAgeRow } from "../components/RealAgeRow";
 import { optionalStandLocation } from "../state/shotRecordStore";
@@ -315,6 +317,7 @@ export const AgeResultScreen = () => {
             <Text style={{ color: BLIND.ink, fontSize: word ? 28 : 40, fontWeight: "800" }}>{ageClassLabel}</Text>
             <FreeScansLeft />
             <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+            <ProofLine line={copy.proofLine} footnote={copy.proofFootnote} color={BLIND.ink} />
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
@@ -327,6 +330,11 @@ export const AgeResultScreen = () => {
           </View>
         </View>
 
+        <ChallengeShare
+          photoUri={imageUri}
+          answer={readNote}
+          onShared={(kind) => followUp.noteSavedOrShared(kind)}
+        />
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
         {retakeTip ? (
           <Text testID="age-low-confidence" style={{ color: BLIND.walk, fontSize: 16, lineHeight: 22, marginTop: 8 }}>{retakeTip}</Text>
