@@ -20,6 +20,7 @@ import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useHunterProfile } from "../state/hunterProfile";
 import { DeerMark } from "../components/DeerMark";
+import { HeardAboutCard } from "../components/HeardAboutCard";
 import { UpdateAvailableBanner } from "../components/UpdateAvailableBanner";
 import { FeedHomeCard } from "../components/FeedHomeCard";
 import { E2ePanel } from "../e2e/E2ePanel";
@@ -77,6 +78,7 @@ export const HomeScreen = () => {
   const setAnalysisMode = useDeerScoringStore((s) => s.setAnalysisMode);
 
   const canStartAnalysis = useSubscriptionStore((s) => s.canStartAnalysis);
+  const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
   const onboardingDone = useHunterProfile((s) => s.completed);
   const profileHydrated = useHunterProfile((s) => s.hydrated);
   const homeTips = useRemoteConfig((s) => s.copy.homeTips);
@@ -107,6 +109,7 @@ export const HomeScreen = () => {
       <WinBackPrompt />
       <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
         <View className="px-6 py-8">
+          <HeardAboutCard placement="home" paywallUp={pendingPaywall} />
           <E2ePanel />
           <HomeBannerStack>
             <UpdateAvailableBanner />

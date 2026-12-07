@@ -13,6 +13,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { QuickAgeResult } from "../api/quick-age-check";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useResultFollowUp } from "../hooks/useResultFollowUp";
+import { useHeardAboutResultLeave } from "../hooks/useHeardAboutResultLeave";
+import { HeardAboutCard } from "../components/HeardAboutCard";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { formatAgeClass } from "../utils/age-class";
 import { showPreShotRecord } from "../lib/lease-rules";
@@ -98,6 +100,7 @@ export const QuickCheckResultScreen = () => {
         : result.betterAngle || null,
   };
   const followUp = useResultFollowUp(!isInvalidImage && !paywallUp, reviewSubject);
+  useHeardAboutResultLeave(!isInvalidImage);
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
@@ -455,6 +458,13 @@ export const QuickCheckResultScreen = () => {
               onShared={() => followUp.noteSavedOrShared("share")}
             />
           ) : null}
+          <HeardAboutCard
+            placement="result"
+            paywallUp={paywallUp}
+            ratingRequestedHere={followUp.ratingRequested}
+            ratingSettled={followUp.ratingSettled}
+            resetKey={result.shotReceipt?.id ?? imageUri}
+          />
         </ScrollView>
 
         <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
