@@ -203,6 +203,25 @@ export const HomeScreen = () => {
           <Pressable
             onPress={() => {
               softPulse();
+              navigation.navigate("HitList");
+            }}
+            style={{ marginBottom: 12 }}
+          >
+            <View
+              className="rounded-xl p-4 flex-row items-center"
+              style={{ backgroundColor: "#3D4A2F", borderWidth: 1, borderColor: "#5A6447" }}
+            >
+              <Ionicons name="bookmark" size={22} color={GOLD} />
+              <View className="flex-1 ml-3">
+                <Text className="text-white font-semibold">Hit list</Text>
+                <Text className="text-xs mt-0.5" style={{ color: CREAM }}>Named bucks on this phone</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={SECONDARY} />
+            </View>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              softPulse();
               navigation.navigate("OfflineAgeGuide");
             }}
           >

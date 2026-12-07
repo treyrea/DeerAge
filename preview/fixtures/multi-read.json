@@ -1,0 +1,18 @@
+{
+  "age": "3.5–4.5",
+  "call": "LET WALK",
+  "isRange": true,
+  "pose": { "viewAngle": "BROADSIDE", "headPosition": "UP" },
+  "findings": [
+    { "part": "neck", "text": "swollen", "x": 58, "y": 44, "visible": true },
+    { "part": "chest", "text": "deep", "x": 70, "y": 52, "visible": true },
+    { "part": "belly", "text": "lean", "x": 76, "y": 66, "visible": true },
+    { "part": "legs", "text": "Not visible", "x": 62, "y": 80, "visible": false }
+  ],
+  "cues": [
+    { "name": "neck", "text": "Swollen, still distinct", "visible": true },
+    { "name": "chest", "text": "Deep chest, lean waist", "visible": true },
+    { "name": "belly", "text": "Lean waist", "visible": true },
+    { "name": "legs", "visible": false, "text": "Not visible" }
+  ]
+}

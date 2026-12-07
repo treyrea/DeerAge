@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { keptFromResult } from "../lib/own-reads";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
 import { extraBodyNotes, methodChipFindings, regionRows, withDescribeCues } from "../utils/body-cues";
@@ -18,6 +19,7 @@ import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, take
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useDeerScoringStore } from "../state/deerScoringStore";
+import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { PreShotBar } from "../components/PreShotBar";
@@ -39,6 +41,12 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { OwnReadsList } from "../components/OwnReadsList";
+import { PhotoStrip, photoLetter } from "../components/PhotoStrip";
+import { SaveBuckView } from "../components/SaveBuckView";
+import { agedHero, type StoredRead } from "../lib/hit-list";
+import type { MethodChipId } from "../utils/body-cues";
+import { useHitList } from "../state/hitListStore";
 import { cuesForLean } from "../lib/range-lean-cues";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorModal } from "../components/ErrorModal";
@@ -71,6 +79,11 @@ export const AgeResultScreen = () => {
   const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const [hasSaved, setHasSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [showSave, setShowSave] = useState(false);
+  const [pickedPhoto, setPickedPhoto] = useState<number | null>(null);
+  const bucks = useHitList((s) => s.bucks);
+  const createBuck = useHitList((s) => s.createBuck);
+  const saveToBuck = useHitList((s) => s.saveToBuck);
   const [showWhy, setShowWhy] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [showModelCard, setShowModelCard] = useState(false);
@@ -155,6 +168,8 @@ export const AgeResultScreen = () => {
 
   const explainableAge = currentResult.explainableAge;
   const frames = currentResult.capturedFrames ?? [];
+  const ownReads = currentResult.ownReads ?? [];
+  const listed = ownReads.length > 1;
   const imageUri = frames[0]?.imageUri;
   const rackAction = rackCta({
     imageUri,
@@ -272,6 +287,97 @@ export const AgeResultScreen = () => {
     setShowSuccessModal(true);
   };
 
+  const sighting = () => ({
+    uris: frames.map((frame) => frame.imageUri).filter(Boolean),
+    seenAt: Date.now(),
+    read: readOf(explainableAge),
+  });
+
+  const keepOnBuck = async (id: string) => {
+    if (listed) {
+      for (const item of ownReads) {
+        const ok = await saveToBuck(id, { uris: [item.imageUri], seenAt: Date.now(), read: item.read });
+        if (!ok) return;
+      }
+      softPulse();
+      setShowSave(false);
+      return;
+    }
+    const ok = await saveToBuck(id, sighting());
+    if (!ok) return;
+    softPulse();
+    setShowSave(false);
+  };
+
+  const keepOnNewBuck = async (name: string) => {
+    if (listed) {
+      const [first, ...rest] = ownReads;
+      if (!first) return;
+      const id = await createBuck(name, { uris: [first.imageUri], seenAt: Date.now(), read: first.read });
+      if (!id) return;
+      for (const item of rest) {
+        const ok = await saveToBuck(id, { uris: [item.imageUri], seenAt: Date.now(), read: item.read });
+        if (!ok) return;
+      }
+      softPulse();
+      setShowSave(false);
+      return;
+    }
+    const id = await createBuck(name, sighting());
+    if (!id) return;
+    softPulse();
+    setShowSave(false);
+  };
+
+  const sources = explainableAge.cueSources ?? [];
+  const cueKey = (id: string): MethodChipId | null => {
+    const name = id.toLowerCase();
+    if (name.includes("neck")) return "neck";
+    if (name.includes("chest")) return "chest";
+    if (name.includes("belly") || name.includes("waist") || name.includes("flank")) return "belly";
+    if (name.includes("leg")) return "legs";
+    return null;
+  };
+  const photoLetters = sources.reduce<Partial<Record<MethodChipId, string>>>((acc, source) => {
+    const parsed = Number(source.photoId);
+    const key = source.cue === "neck" || source.cue === "chest" || source.cue === "belly" || source.cue === "legs" ? source.cue : null;
+    if (key && source.visible !== false && Number.isFinite(parsed)) acc[key] = photoLetter(parsed);
+    return acc;
+  }, {});
+  const cueCounts = new Map<number, number>();
+  for (const letter of Object.values(photoLetters)) {
+    const index = letter.charCodeAt(0) - 65;
+    if (index >= 0) cueCounts.set(index, (cueCounts.get(index) ?? 0) + 1);
+  }
+  let bestPhoto = 0;
+  let mostCues = -1;
+  for (const [index, count] of cueCounts) {
+    if (count > mostCues) {
+      mostCues = count;
+      bestPhoto = index;
+    }
+  }
+  const selectedPhoto = pickedPhoto ?? bestPhoto;
+  const selectedLetter = photoLetter(selectedPhoto);
+  const heroUri = frames[selectedPhoto]?.imageUri ?? imageUri;
+  const heroOverlays = sources.length === 0
+    ? overlays
+    : overlays.filter((row) => {
+      const key = cueKey(row.featureId || row.name || "");
+      if (!key) return false;
+      return photoLetters[key] === selectedLetter;
+    });
+  const chipRows = sources.length > 0
+    ? sources.map((source) => {
+      const cue = explainableAge.detectedCues.find((item) => (item.featureId || item.name) === source.cue);
+      return {
+        featureId: source.cue,
+        cue: source.visible ? (cue?.detectedPattern || cue?.explanation || "") : "Not visible",
+        visible: source.visible,
+      };
+    })
+    : regionRows(overlays);
+
   return (
     <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
       <StatusBar barStyle="light-content" />
@@ -291,14 +397,26 @@ export const AgeResultScreen = () => {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
       >
-        {imageUri ? (
+        {listed ? (
+          <>
+            <OwnReadsList
+              reads={ownReads.map((item) => ({
+                imageUri: item.imageUri,
+                ageLabel: item.ageLabel,
+                callLabel: item.callLabel,
+                dateLabel: "Today",
+              }))}
+            />
+            <Text style={{ color: BLIND.muted, fontSize: 13, fontWeight: "700", marginTop: 8 }}>Each photo keeps its own read.</Text>
+          </>
+        ) : heroUri ? (
           <ResultLead
-            imageUri={imageUri}
+            imageUri={heroUri}
             call={heroCall || undefined}
             ageLabel={ageClassLabel}
             callTestID="age-verdict"
             callColor={verdictColor(kind)}
-            overlays={overlays}
+            overlays={heroOverlays}
             onPressPhoto={() => {
               softPulse();
               setPhotoOpen(true);
@@ -315,6 +433,14 @@ export const AgeResultScreen = () => {
             {heroCall}
           </Text>
         ) : null}
+        {listed || frames.length < 2 ? null : (
+          <PhotoStrip
+            photos={frames.map((frame, index) => ({ uri: frame.imageUri, letter: photoLetter(index) }))}
+            selected={selectedLetter}
+            onSelect={(letter) => setPickedPhoto(letter.charCodeAt(0) - 65)}
+            ink={BLIND.ink}
+          />
+        )}
 
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ flex: 1 }}>
@@ -331,11 +457,12 @@ export const AgeResultScreen = () => {
             />
             <FreeScansLeft />
             <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
-            <BodyCueMethod
+            {listed ? null : <BodyCueMethod
               ink={BLIND.ink}
-              findings={methodChipFindings(regionRows(overlays))}
+              findings={methodChipFindings(chipRows)}
+              photoLetters={photoLetters}
               onPress={() => navigation.navigate("OfflineAgeGuide")}
-            />
+            />}
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
@@ -348,7 +475,7 @@ export const AgeResultScreen = () => {
           </View>
         </View>
 
-        <RangeLeanCoach
+        {listed ? null : <RangeLeanCoach
           ageLabel={explainableAge.ageLabel}
           isRange={explainableAge.isRange}
           cues={cuesForLean(explainableAge)}
@@ -361,7 +488,7 @@ export const AgeResultScreen = () => {
             viewAngle: explainableAge.viewAngle,
             headPosition: explainableAge.headPosition,
           })}
-        />
+        />}
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
         <PoseWhy
@@ -372,6 +499,10 @@ export const AgeResultScreen = () => {
           isRange={explainableAge.isRange}
           freeRetake={freeRetake}
           onRetake={() => leave("scan")}
+          onAddAngle={frames.length < 3 && imageUri ? () => navigation.navigate("MultiPhoto", {
+            uris: [...new Set([...ownReads.map((item) => item.imageUri), ...frames.map((frame) => frame.imageUri)].filter(Boolean))].slice(0, 3),
+            known: keptFromResult(currentResult),
+          }) : undefined}
           ink={BLIND.ink}
           muted="#8E877C"
           accent={BLIND.walk}
@@ -508,6 +639,15 @@ export const AgeResultScreen = () => {
             <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>{scoreSummary}</Text>
           </Pressable>
         ) : null}
+        <Pressable
+          testID="save-to-buck"
+          accessibilityRole="button"
+          accessibilityLabel="Save to a buck"
+          onPress={() => setShowSave(true)}
+          style={{ minHeight: 44, alignItems: "center", justifyContent: "center", marginBottom: 8 }}
+        >
+          <Text style={{ color: BLIND.button, fontSize: 17, fontWeight: "800" }}>Save to a buck</Text>
+        </Pressable>
         <View style={{ flexDirection: "row", gap: 12 }}>
         <Pressable
           testID="age-scan-again"
@@ -582,10 +722,52 @@ export const AgeResultScreen = () => {
         onDismiss={() => setShowSuccessModal(false)}
         confirmText="OK"
       />
-      {imageUri ? <PhotoViewer visible={photoOpen} imageUri={imageUri} onClose={() => setPhotoOpen(false)} /> : null}
+      {heroUri ? <PhotoViewer visible={photoOpen} imageUri={heroUri} onClose={() => setPhotoOpen(false)} /> : null}
+      <Modal visible={showSave} animationType="slide" onRequestClose={() => setShowSave(false)}>
+        <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 12, paddingHorizontal: 16 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, marginBottom: 8 }}>
+            <Pressable accessibilityLabel="Close" onPress={() => setShowSave(false)} hitSlop={8} style={tapSquare}>
+              <Ionicons name="chevron-back" size={26} color={BLIND.ink} />
+            </Pressable>
+            <Text style={{ color: BLIND.ink, fontSize: 20, fontWeight: "800", marginLeft: 4 }}>Save to a buck</Text>
+          </View>
+          <SaveBuckView
+            photo={listed ? ownReads[0]?.imageUri ?? "" : imageUri ?? ""}
+            ageLabel={listed ? ownReads[0]?.ageLabel ?? ageClassLabel : ageClassLabel}
+            call={listed ? ownReads[0]?.callLabel || "BORDERLINE" : heroCall || "BORDERLINE"}
+            note={listed ? "Each photo keeps its own age." : undefined}
+            bucks={bucks.map((buck) => ({ id: buck.id, name: buck.name, photo: agedHero(buck) }))}
+            onPick={(id) => { void keepOnBuck(id); }}
+            onCreate={(name) => { void keepOnNewBuck(name); }}
+          />
+        </View>
+      </Modal>
     </View>
   );
 };
+
+function readOf(explainable: ExplainableAgeEstimation): StoredRead {
+  const label = explainable.ageLabel?.trim() || String(explainable.estimatedAgeYears);
+  const pair = label.match(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)/);
+  const low = pair ? Number(pair[1]) : explainable.estimatedAgeYears;
+  const high = pair ? Number(pair[2]) : low;
+  return {
+    ageLabel: label,
+    isRange: Boolean(pair) || explainable.isRange === true,
+    low,
+    high,
+    viewAngle: explainable.viewAngle,
+    headPosition: explainable.headPosition,
+    cues: explainable.detectedCues.map((cue) => ({
+      name: cue.featureId || cue.name,
+      featureId: cue.featureId || cue.name,
+      text: cue.detectedPattern || cue.explanation,
+      visible: cue.visible,
+    })),
+    hunterCue: explainable.hunterCue,
+    reason: explainable.reasons?.[0],
+  };
+}
 
 function MoreRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (

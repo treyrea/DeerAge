@@ -14,7 +14,7 @@ import { PoseWhy } from "../components/PoseWhy";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import type { ReportedCue } from "../lib/range-lean-cues";
 import { hasPoseProblem, poseRead } from "../lib/pose-why";
-import { normalizePreviewRead, previewCoachOpen, previewPhoto, previewRead, previewReadUrl, type PreviewRead } from "./preview-input";
+import { normalizePreviewRead, previewAlbum, previewCoachOpen, previewPhoto, previewRead, previewReadUrl, type PreviewRead } from "./preview-input";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { ageCallBadge, keepScanningLabel, scanTimeline } from "../lib/first-result-paywall";
@@ -25,6 +25,7 @@ import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { liveConfig } from "./live-config";
 import { BLIND } from "../utils/blind-verdict";
+import { featureFrame } from "./FeatureFrames";
 import type { BodyFeatureOverlay } from "../types/deer-scoring";
 
 const BUCK = require("../../assets/sample-buck.jpg") as number;
@@ -93,11 +94,9 @@ function buckUri(): string {
   return resolved?.uri ?? "";
 }
 
-function frameName(): "result" | "range" | "range-angle" | "paywall" | "rack" {
+function frameName(): string {
   if (typeof window === "undefined") return "result";
-  const value = new URLSearchParams(window.location.search).get("frame");
-  if (value === "range" || value === "range-angle" || value === "paywall" || value === "rack") return value;
-  return "result";
+  return new URLSearchParams(window.location.search).get("frame") || "result";
 }
 
 const PHONE = {
@@ -308,11 +307,13 @@ export function ConfidencePreviewApp() {
 
   if (!ready || (readUrl && !read)) return <View testID="confidence-preview-loading" style={{ flex: 1, backgroundColor: "#121410" }} />;
 
-  const body = frame === "paywall"
-    ? <PaywallFrame read={read} photo={photo} />
-    : frame === "rack"
-      ? <RackFrame read={read} photo={photo} />
-      : <ResultFrame variant={frame === "range" ? "range" : frame === "range-angle" ? "range-angle" : "exact"} read={read} photo={photo} />;
+  const featured = featureFrame(frame, previewAlbum(photo), read);
+  const body = featured
+    ?? (frame === "paywall"
+      ? <PaywallFrame read={read} photo={photo} />
+      : frame === "rack"
+        ? <RackFrame read={read} photo={photo} />
+        : <ResultFrame variant={frame === "range" ? "range" : frame === "range-angle" ? "range-angle" : "exact"} read={read} photo={photo} />);
   return (
     <SafeAreaProvider initialMetrics={PHONE}>
       <View style={{ width: 390, height: 844, overflow: "hidden" }}>{body}</View>

@@ -1,3 +1,4 @@
+import { MULTI_PHOTO_COMBINE_ENABLED } from "../../../shared/multi-photo";
 import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 import {
   ageAnalysisRequest,
@@ -82,6 +83,17 @@ describe("age request identity", () => {
       species: "whitetail",
     });
     expect(recallCachedAge(otherDeer)).toBeNull();
+  });
+
+  it("sends one photo while combining is off", () => {
+    expect(MULTI_PHOTO_COMBINE_ENABLED).toBe(false);
+    const request = ageAnalysisRequest({
+      imageUri: "file://trail-cam.jpg",
+      extraImageUris: ["file://other-angle.jpg"],
+      minimumShooterAge: 4.5,
+      species: "whitetail",
+    });
+    expect(request.imageUris).toEqual(["file://trail-cam.jpg"]);
   });
 
   it("does not reuse an age after the lease minimum changes", () => {

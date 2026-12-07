@@ -49,6 +49,13 @@ export function previewPhoto(fallback: string): string {
   return queryValue("photo") || fallback;
 }
 
+/** Extra angles passed as photo2 and photo3. */
+export function previewAlbum(fallback: string): string[] {
+  const first = previewPhoto(fallback);
+  const extras = ["photo2", "photo3"].map(queryValue).filter((value): value is string => Boolean(value));
+  return [first, ...extras];
+}
+
 type FixtureCue = {
   id?: string;
   label?: string;
