@@ -112,17 +112,15 @@ export const FieldCallCard = ({
       {bodyOnlyAge != null ? (
         <Text style={{ color: "#E5D4B8", marginTop: 8 }}>Body-only read: {bodyOnlyAge}</Text>
       ) : null}
-      {why ? (
-        <PoseWhy
-          viewAngle={viewAngle}
-          headPosition={headPosition}
-          confidence={reported}
-          onRetake={onRetake}
-          ink="#F5F5DC"
-          muted="#8E877C"
-          accent="#E0A45A"
-        />
-      ) : null}
+      <PoseWhy
+        viewAngle={viewAngle}
+        headPosition={headPosition}
+        confidence={reported}
+        onRetake={onRetake}
+        ink="#F5F5DC"
+        muted="#8E877C"
+        accent="#E0A45A"
+      />
       {betterAngle ? (
         <Text style={{ color: "#D4AF37", marginTop: 8, lineHeight: 20 }}>{betterAngle}</Text>
       ) : null}

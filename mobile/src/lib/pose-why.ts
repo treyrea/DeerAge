@@ -6,7 +6,8 @@
 
 import { isLowReportedConfidence, reportedAgeConfidence } from "./low-confidence-retake";
 
-export const BEST_POSE_LABEL = "Broadside, head up";
+export const BEST_POSE_LABEL = "Best: broadside, head up";
+export const RETAKE_BUTTON_LABEL = "Retake photo";
 
 export type HiddenPart = "chest" | "neck" | "face" | "rump" | "side";
 

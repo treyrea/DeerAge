@@ -7,7 +7,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { DeerPose } from "./DeerPose";
-import { poseRead, type PoseMark } from "../lib/pose-why";
+import { BEST_POSE_LABEL, RETAKE_BUTTON_LABEL, poseRead, type PoseMark } from "../lib/pose-why";
 
 interface PoseWhyProps {
   viewAngle?: string | null;
@@ -77,15 +77,15 @@ export function PoseWhy({
   accent = "#E0A45A",
 }: PoseWhyProps) {
   const read = poseRead({ viewAngle, headPosition, confidence });
-  if (!read) return null;
-  const note = read.confidence?.label;
-  const last = read.marks.length - 1;
+  const note = read?.confidence?.label;
+  const marks = read?.marks ?? [];
+  const last = marks.length - 1;
   return (
-    <View testID="age-low-confidence" style={{ marginTop: 4 }}>
-      {read.marks.length === 0 && note ? (
-        <ReasonRow mark={read.confidence!} ink={ink} accent={accent} />
+    <View testID={read ? "age-low-confidence" : undefined} style={{ marginTop: 4 }}>
+      {marks.length === 0 && note && read?.confidence ? (
+        <ReasonRow mark={read.confidence} ink={ink} accent={accent} />
       ) : null}
-      {read.marks.map((mark, index) => (
+      {marks.map((mark, index) => (
         <ReasonRow
           key={mark.id}
           mark={mark}
@@ -94,32 +94,45 @@ export function PoseWhy({
           note={index === last ? note : undefined}
         />
       ))}
+      <View accessible accessibilityRole="image" accessibilityLabel={BEST_POSE_LABEL} style={ROW}>
+        <DeerPose hidden={[]} width={ICON_W} height={ICON_H} />
+        <Text accessible={false} style={{ color: ink, fontSize: 17, fontWeight: "700", lineHeight: 22, marginLeft: 10, flex: 1 }}>
+          {BEST_POSE_LABEL}
+        </Text>
+      </View>
       <Pressable
         testID="pose-retake"
         accessibilityRole="button"
-        accessibilityLabel={read.retake.label}
+        accessibilityLabel="Retake photo from a broadside angle"
         onPress={onRetake}
-        disabled={!onRetake}
-        style={{
+        style={({ pressed }) => ({
           marginTop: 12,
           minHeight: 52,
-          borderRadius: 16,
-          borderWidth: 1.5,
-          borderColor: accent,
-          backgroundColor: "rgba(224,164,90,0.16)",
-          flexDirection: "row",
+          width: "100%",
+          borderRadius: 14,
+          paddingVertical: 16,
+          paddingHorizontal: 16,
+          backgroundColor: "#D4AF37",
           alignItems: "center",
-          paddingHorizontal: 10,
-          paddingVertical: 8,
-        }}
+          justifyContent: "center",
+          opacity: pressed ? 0.72 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        })}
       >
-        <DeerPose hidden={[]} width={ICON_W} height={ICON_H} />
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name="camera" size={22} color={accent} style={{ marginLeft: 10 }} />
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ flexDirection: "row", alignItems: "center", width: "100%" }}
+        >
+          <View style={{ flex: 1 }} />
+          <Ionicons name="camera" size={20} color="#1a1f16" />
+          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17, marginLeft: 8 }}>
+            {RETAKE_BUTTON_LABEL}
+          </Text>
+          <View style={{ flex: 1, alignItems: "flex-end" }}>
+            <Ionicons name="chevron-forward" size={20} color="#1a1f16" />
+          </View>
         </View>
-        <Text accessible={false} style={{ color: accent, fontSize: 17, fontWeight: "700", lineHeight: 22, marginLeft: 8, flex: 1 }}>
-          {read.retake.label}
-        </Text>
       </Pressable>
     </View>
   );

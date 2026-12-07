@@ -13,7 +13,7 @@ function expectRead(read: ReturnType<typeof poseRead>) {
   for (const mark of [...read.marks, read.confidence, read.retake]) {
     if (mark) expectFragment(mark.label);
   }
-  expect(read.retake.label).toBe("Broadside, head up");
+  expect(read.retake.label).toBe("Best: broadside, head up");
 }
 
 describe("pose why", () => {
