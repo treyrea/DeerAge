@@ -40,7 +40,7 @@ describe("multi-photo read", () => {
     expect(rows.find((row) => row.trait === "belly")?.notVisible).toBe(true);
     expect(rows.find((row) => row.trait === "neck" && row.side === "younger")?.seen).toBe(true);
     expect(rows.find((row) => row.trait === "belly")?.seen).toBe(false);
-    expect(block?.summary).toBe("Leans 3.5 · 2 of 2 cues");
+    expect(block?.summary).toBe("Leans 3.5 · 1 of 2 cues");
     expect(block?.summary).not.toContain("%");
     for (const source of combined.sources) {
       const words = wordCount(source.label);
