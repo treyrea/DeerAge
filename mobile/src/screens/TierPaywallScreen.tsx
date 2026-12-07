@@ -101,6 +101,8 @@ export const TierPaywallScreen = () => {
   const fairUsePerDay = useFairUseAllowance();
   const paywallHeadline = useRemoteConfig((s) => s.copy.paywallHeadline);
   const paywallSubhead = useRemoteConfig((s) => s.copy.paywallSubhead);
+  const proofLine = useRemoteConfig((s) => s.copy.proofLine);
+  const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
   const recordsOn = useRemoteConfig((s) => s.flags.preShotRecord);
   const products = useRemoteConfig((s) => s.products) ?? DEFAULT_PRODUCTS;
 
@@ -381,6 +383,8 @@ export const TierPaywallScreen = () => {
         close();
       }}
       disclosure={selectedPlan ? paywallDisclosure(selectedPlan.id) : null}
+      proofLine={proofLine}
+      proofFootnote={proofFootnote}
     />
   );
 };

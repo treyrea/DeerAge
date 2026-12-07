@@ -21,7 +21,15 @@ export function leaseButtonLabel(name: string, phone: string, remote = ""): { re
   return { ready: true, label: `Text ${name.trim() || "Lease Manager"} · Lease Manager` };
 }
 
-const MISSING_LINK = "Verification link isn't available for this read.";
+/** A missing link is left out. The share never explains that the link is missing. */
+function dropMissingLink(template: string, link: string): string {
+  if (link) return template;
+  return template
+    .replace(/[ \t]*\n[ \t]*\{link\}[ \t]*/g, "")
+    .replace(/[ \t]*\{link\}[ \t]*/g, " ")
+    .replace(/[ ]{2,}/g, " ")
+    .replace(/[ \t]+\n/g, "\n");
+}
 
 export function leaseManagerMessage(input: LeaseTextInput, template = ""): string {
   const link = input.link.trim();
@@ -31,9 +39,9 @@ export function leaseManagerMessage(input: LeaseTextInput, template = ""): strin
     minimum: String(input.minimum),
     region: input.region.trim() || "Hunt region not set",
     time: input.time.trim(),
-    link: link || MISSING_LINK,
+    link,
   };
-  const source = template.trim() || DEFAULT_LEASE_TEXT;
+  const source = dropMissingLink(template.trim() || DEFAULT_LEASE_TEXT, link);
   return source
     .replaceAll("{age}", values.age)
     .replaceAll("{call}", values.call)

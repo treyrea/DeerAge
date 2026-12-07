@@ -4,8 +4,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { PaywallResultSummary } from "../lib/products";
 import { GROUP_LINE, type TimelineStep } from "../lib/first-result-paywall";
+import { proofCopy } from "../lib/challenge-share";
 import { SHELLS_LINE, STORE_REVIEW_BYLINE, STORE_REVIEW_QUOTE } from "../lib/pack-deal";
 import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
+import { ProofLine } from "./ProofLine";
 import { ScanTimelineView } from "./ScanTimeline";
 
 export interface PaywallPlanCard {
@@ -49,6 +51,8 @@ export function PaywallOffer({
   keepScanningLabel,
   onKeepScanning,
   disclosure,
+  proofLine = "",
+  proofFootnote = "",
 }: {
   topInset: number;
   bottomInset: number;
@@ -76,6 +80,8 @@ export function PaywallOffer({
   keepScanningLabel?: string | null;
   onKeepScanning?: () => void;
   disclosure: string | null;
+  proofLine?: string;
+  proofFootnote?: string;
 }) {
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
   return (
@@ -134,9 +140,13 @@ export function PaywallOffer({
             </Text>
           ) : null}
 
-          <Text testID="paywall-group-line" style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, marginBottom: 6 }}>
-            {GROUP_LINE}
-          </Text>
+          {proofCopy(proofLine, proofFootnote) ? (
+            <ProofLine line={proofLine} footnote={proofFootnote} tone="shells" />
+          ) : (
+            <Text testID="paywall-group-line" style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, marginBottom: 6 }}>
+              {GROUP_LINE}
+            </Text>
+          )}
           <Text testID="paywall-shells" style={{ color: "#C9B48F", fontSize: 14, lineHeight: 20, marginBottom: 10 }}>
             {SHELLS_LINE}
           </Text>

@@ -129,6 +129,8 @@ Commands
              [--region-note "Hunting {hunt}. Home is {home}. {sourced}"]
              [--lease-text "{age} · {call} · lease minimum {minimum}"]
              [--lease-button "Text this to my lease manager"]
+             [--challenge-text "..."] [--share-store-line "..."]
+             [--proof-line "..."] [--proof-footnote "..."]
              [--flag shootOrPass=true]
 
 Omitted announcement status is published. Omitted poll status is open.
@@ -242,6 +244,10 @@ async function main() {
     if (flags.has("region-note")) body.regionHeadsUp = one(flags, "region-note");
     if (flags.has("lease-text")) body.leaseManagerText = one(flags, "lease-text");
     if (flags.has("lease-button")) body.leaseManagerButton = one(flags, "lease-button");
+    if (flags.has("challenge-text")) body.challengeText = one(flags, "challenge-text");
+    if (flags.has("share-store-line")) body.shareStoreLine = one(flags, "share-store-line");
+    if (flags.has("proof-line")) body.proofLine = one(flags, "proof-line");
+    if (flags.has("proof-footnote")) body.proofFootnote = one(flags, "proof-footnote");
     const tips = flags.get("home-tip");
     if (tips) body.homeTips = tips;
     const flagArgs = flags.get("flag") ?? [];

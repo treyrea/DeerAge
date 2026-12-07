@@ -309,6 +309,43 @@ describe("community endpoints", { concurrency: 1 }, () => {
     assert.equal(payload(config).flags.feed, true);
   });
 
+  test("challenge, store line, and proof copy validate and stay empty when unset", async () => {
+    const before = await route(request("GET", "/api/config"));
+    assert.equal(
+      payload(before).copy.challengeText,
+      "How old is he? Make your call, then I'll show you DeerAge's second opinion.\n\nGet DeerAge: https://apps.apple.com/us/app/deerage/id6755117006",
+    );
+    assert.equal(payload(before).copy.proofLine, "");
+    assert.equal(payload(before).copy.proofFootnote, "");
+    assert.match(payload(before).copy.shareStoreLine, /Aged with DeerAge/);
+
+    const saved = await route(request("PATCH", "/api/admin/config", {
+      challengeText: "Guess his age first.",
+      shareStoreLine: "Aged with DeerAge\nhttps://apps.apple.com/us/app/deerage/id6755117006",
+      proofLine: "Checked on 40 jawbones.",
+      proofFootnote: "Sample method note.",
+    }, ADMIN));
+    assert.equal(saved.status, 200);
+    assert.equal(payload(saved).config.copy.challengeText, "Guess his age first.");
+    assert.equal(payload(saved).config.copy.proofLine, "Checked on 40 jawbones.");
+    assert.equal(payload(saved).config.copy.proofFootnote, "Sample method note.");
+
+    const cleared = await route(request("PATCH", "/api/admin/config", {
+      challengeText: "",
+      proofLine: "",
+      proofFootnote: "",
+    }, ADMIN));
+    assert.equal(cleared.status, 200);
+    assert.match(payload(cleared).config.copy.challengeText, /second opinion/);
+    assert.equal(payload(cleared).config.copy.proofLine, "");
+    assert.equal(payload(cleared).config.copy.proofFootnote, "");
+
+    const tooLong = await route(request("PATCH", "/api/admin/config", {
+      proofLine: "x".repeat(161),
+    }, ADMIN));
+    assert.equal(tooLong.status, 400);
+  });
+
   test("a harvest is stored once per scan and exports as CSV", async () => {
     const marked = await route(request("POST", "/api/harvest", {
       appUserId: "free_harvest_user",
