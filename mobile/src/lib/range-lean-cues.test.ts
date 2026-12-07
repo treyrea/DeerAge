@@ -224,6 +224,20 @@ describe("range lean cues", () => {
     expect(block!.summary).not.toContain("%");
   });
 
+  it("calls a 2-2 split too close when the legs lean the other way", () => {
+    const block = rangeLeanBlock({
+      ageLabel: "2.5–3.5",
+      cues: [
+        { name: "Neck", featureId: "neck", lean: "older", text: "The neck is moderately thick and muscular, blending smoothly into the shoulders and brisket without a sharp dip or thin pinch." },
+        { name: "Chest", featureId: "chest", lean: "older", text: "The shoulders and front chest appear slightly heavier and deeper than the hindquarters." },
+        { name: "Waist", featureId: "belly", lean: "younger", text: "Mostly straight through the middle, with a slight upward tuck at the flanks." },
+        { name: "Legs", featureId: "legs", lean: "younger", text: "The legs look slightly longer than the vertical depth of the torso." },
+      ],
+    });
+    expect(block!.summary).toBe("Too close to call");
+    expect(block!.summary).not.toMatch(/Leans|%/);
+  });
+
   it("treats a cue marked not visible the same as a hidden part", () => {
     const block = rangeLeanBlock({
       ageLabel: "3.5–4.5",

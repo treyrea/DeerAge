@@ -32,6 +32,7 @@ import { useSubscriptionStore } from "./subscriptionStore";
 import { useNetworkStore } from "./networkStore";
 import { useDistanceStore } from "./distanceStore";
 import { computeDistanceAdjustment, calculateOverallConfidence } from "../utils/distance-adjustment";
+import { reportedAgeConfidence } from "../lib/low-confidence-retake";
 import { migratePropertyRules } from "../lib/points-rule";
 
 // Directory for storing deer images permanently
@@ -309,8 +310,10 @@ export const useDeerScoringStore = create<DeerScoringState>()(
         );
 
         // Calculate adjusted confidence based on explainable age confidence
-        const baseAgeConfidence = (explainableAge?.overallConfidence ?? 50) / 100;
-        const analysisConfidenceAge = calculateOverallConfidence(baseAgeConfidence, distanceAdjustmentAge) / 100;
+        const reportedAge = reportedAgeConfidence(explainableAge?.overallConfidence);
+        const analysisConfidenceAge = reportedAge == null
+          ? undefined
+          : calculateOverallConfidence(reportedAge / 100, distanceAdjustmentAge) / 100;
 
         const result: DeerScoringResult = createAgeResult({
           analysisId: `deer-age-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,

@@ -38,6 +38,22 @@ describe("FieldCallCard verdict", () => {
     expect(json).toContain("Age");
     expect(json).not.toContain("Age class");
     expect(json).toContain("80% sure");
+    let quiet!: ReturnType<typeof TestRenderer.create>;
+    TestRenderer.act(() => {
+      quiet = TestRenderer.create(
+        <FieldCallCard ageYears={4.5} confidence={0} minimum={4.5} viewAngle="BROADSIDE" headPosition="UP" ageLabel="4.5" />,
+      );
+    });
+    const quietJson = JSON.stringify(quiet.toJSON());
+    expect(quietJson).not.toContain("% sure");
+    expect(quietJson).not.toContain("0%");
+    let missing!: ReturnType<typeof TestRenderer.create>;
+    TestRenderer.act(() => {
+      missing = TestRenderer.create(
+        <FieldCallCard ageYears={4.5} confidence={Number.NaN} minimum={4.5} viewAngle="BROADSIDE" headPosition="UP" />,
+      );
+    });
+    expect(JSON.stringify(missing.toJSON())).not.toContain("%");
     expect(json).not.toContain("% read from the photo");
   });
 });

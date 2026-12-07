@@ -14,7 +14,8 @@ import { format } from "date-fns";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { cuesForLean } from "../lib/range-lean-cues";
-import { poseRead, showFreeRetake } from "../lib/pose-why";
+import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
+import { reportedAgeConfidence, sureLabel } from "../lib/low-confidence-retake";
 import { HarvestPanel } from "../components/HarvestPanel";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { WrongCallCard } from "../components/WrongCallCard";
@@ -127,7 +128,7 @@ export const HistoryDetailScreen = () => {
   const ageCardMinimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
   const ageCardYears = explainableAge?.estimatedAgeYears ?? 0;
   const ageCardRead = ageCardYears
-    ? fieldRead(ageCardYears, explainableAge?.overallConfidence ?? 60, ageCardMinimum)
+    ? fieldRead(ageCardYears, reportedAgeConfidence(explainableAge?.overallConfidence) ?? 0, ageCardMinimum)
     : null;
   const ageCardCall = normalizeFieldCall(explainableAge?.fieldCall) ?? ageCardRead?.fieldCall ?? explainableAge?.shooterPassLabel;
   const scoreCall = normalizeFieldCall(
@@ -207,7 +208,7 @@ export const HistoryDetailScreen = () => {
                 receipt: result.shotReceipt ?? null,
                 ageClass: linked?.ageClass || result.shotReceipt?.summary.ageClass || shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge),
                 ageRange: linked?.ageRange || result.shotReceipt?.summary.ageRange || String(explainableAge?.estimatedAge || age.estimatedAge || ""),
-                confidence: linked?.confidence ?? result.shotReceipt?.summary.confidence ?? explainableAge?.overallConfidence ?? 0,
+                confidence: reportedAgeConfidence(linked?.confidence ?? result.shotReceipt?.summary.confidence ?? explainableAge?.overallConfidence) ?? 0,
                 leaseMinimum: linked?.leaseMinimum ?? explainableAge?.minimumAgeThreshold ?? savedMinimum,
                 fieldCall: linked?.fieldCall || result.shotReceipt?.summary.fieldCall || explainableAge?.fieldCall || "",
                 fieldCallNote: linked?.fieldCallNote || result.shotReceipt?.summary.fieldCallNote || "",
@@ -276,13 +277,11 @@ export const HistoryDetailScreen = () => {
                   <Text className="text-white text-2xl font-bold">
                     {shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}
                   </Text>
-                  {explainableAge?.overallConfidence ? (
+                  {sureLabel(explainableAge?.overallConfidence) ? (
                     <View className="bg-white/20 px-3 py-1 rounded-full">
-                      <Text className="text-white text-xs font-bold">{explainableAge.overallConfidence}% sure</Text>
+                      <Text className="text-white text-xs font-bold">{sureLabel(explainableAge?.overallConfidence)}</Text>
                     </View>
-                  ) : (
-                    <ConfidenceBadge confidence={age.confidence} />
-                  )}
+                  ) : null}
                 </View>
                 {ageCardCall ? (
                   <Text className="text-white/80 text-sm mt-2">Your lease minimum: {ageCardMinimum}</Text>
@@ -297,11 +296,10 @@ export const HistoryDetailScreen = () => {
                   ink="#FFFFFF"
                   muted="rgba(255,255,255,0.75)"
                   line="rgba(255,255,255,0.25)"
-                  tight={Boolean(poseRead({
+                  tight={hasPoseProblem({
                     viewAngle: explainableAge?.viewAngle,
                     headPosition: explainableAge?.headPosition,
-                    confidence: explainableAge?.overallConfidence,
-                  }))}
+                  })}
                 />
                 <BodyCueMethod
                   ink="#FFFFFF"
@@ -313,6 +311,8 @@ export const HistoryDetailScreen = () => {
                       viewAngle={explainableAge?.viewAngle}
                       headPosition={explainableAge?.headPosition}
                       confidence={explainableAge?.overallConfidence}
+                      ageLabel={explainableAge?.ageLabel}
+                      isRange={explainableAge?.isRange}
                       freeRetake={freeRetake}
                       onRetake={retakeAge}
                       ink="#FFFFFF"
@@ -332,7 +332,7 @@ export const HistoryDetailScreen = () => {
                     <View key={idx} className="mb-3">
                       <View className="flex-row items-center justify-between mb-1">
                         <Text className="text-white text-sm font-semibold">{cue.displayName}</Text>
-                        <Text className="text-gray-400 text-xs">{cue.confidence}% sure</Text>
+                        {sureLabel(cue.confidence) ? <Text className="text-gray-400 text-xs">{sureLabel(cue.confidence)}</Text> : null}
                       </View>
                       <Text className="text-gray-400 text-xs leading-relaxed">{cue.explanation}</Text>
                     </View>
@@ -515,11 +515,10 @@ export const HistoryDetailScreen = () => {
                   ink="#FFFFFF"
                   muted="rgba(255,255,255,0.75)"
                   line="rgba(255,255,255,0.2)"
-                  tight={Boolean(poseRead({
+                  tight={hasPoseProblem({
                     viewAngle: explainableAge?.viewAngle,
                     headPosition: explainableAge?.headPosition,
-                    confidence: explainableAge?.overallConfidence,
-                  }))}
+                  })}
                 />
                 <BodyCueMethod
                   findings={methodChipFindings(regionRows(explainableAge?.bodyFeatureOverlays ?? []))}
@@ -534,6 +533,8 @@ export const HistoryDetailScreen = () => {
                   viewAngle={explainableAge?.viewAngle}
                   headPosition={explainableAge?.headPosition}
                   confidence={explainableAge?.overallConfidence}
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
                   freeRetake={freeRetake}
                   onRetake={retakeAge}
                   ink="#F5F5DC"

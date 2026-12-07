@@ -13,6 +13,8 @@ interface PoseWhyProps {
   viewAngle?: string | null;
   headPosition?: string | null;
   confidence?: number | null;
+  ageLabel?: string | null;
+  isRange?: boolean | null;
   /** The next scan will not spend a free analysis. */
   freeRetake?: boolean;
   onRetake?: () => void;
@@ -74,12 +76,14 @@ export function PoseWhy({
   viewAngle,
   headPosition,
   confidence,
+  ageLabel,
+  isRange,
   freeRetake = false,
   onRetake,
   ink = "#F5F5DC",
   accent = "#E0A45A",
 }: PoseWhyProps) {
-  const read = poseRead({ viewAngle, headPosition, confidence });
+  const read = poseRead({ viewAngle, headPosition, confidence, ageLabel, isRange });
   if (!read) return null;
   const buttonLabel = retakeButtonLabel(freeRetake);
   const note = read.confidence?.label;

@@ -20,6 +20,9 @@ interface ResultLeadProps {
   cues?: LeadCueLine[];
   onPressPhoto?: () => void;
   callTestID?: string;
+  /** Known pixel size. Skips a late measure so the dots land on the first paint. */
+  photoWidth?: number;
+  photoHeight?: number;
 }
 
 /** Large photo, the call under it. Findings live on the method chips, not a second list. */
@@ -32,10 +35,15 @@ export function ResultLead({
   onPressPhoto,
   callTestID,
   badge,
+  photoWidth,
+  photoHeight,
 }: ResultLeadProps & { badge?: string }) {
   const method = overlays.filter((row) => methodPartNumber(row.featureId, row.name) != null);
   const rows = regionRows(method.length > 0 ? method : leadOverlays(overlays));
-  const [photoSize, setPhotoSize] = useState({ width: 0, height: 0 });
+  const [photoSize, setPhotoSize] = useState({
+    width: photoWidth && photoWidth > 0 ? photoWidth : 0,
+    height: photoHeight && photoHeight > 0 ? photoHeight : 0,
+  });
   const [frame, setFrame] = useState({ width: 0, height: 0 });
 
   useEffect(() => {

@@ -14,7 +14,8 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { cuesForLean } from "../lib/range-lean-cues";
-import { poseRead, showFreeRetake } from "../lib/pose-why";
+import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
+import { reportedAgeConfidence, sureLabel } from "../lib/low-confidence-retake";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -317,7 +318,7 @@ export const ResultsScreen = () => {
     || Number(currentResult.shotReceipt?.summary.ageClass)
     || Number(String(age.estimatedAge).match(/[\d.]+/)?.[0])
     || leaseMinimum;
-  const cardConfidence = currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60;
+  const cardConfidence = reportedAgeConfidence(currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence) ?? 0;
   const cardMinimum = currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum;
   const storedCall = normalizeFieldCall(currentResult.explainableAge?.fieldCall ?? currentResult.shotReceipt?.summary.fieldCall);
   const storedNote = currentResult.explainableAge?.fieldCallNote ?? currentResult.shotReceipt?.summary.fieldCallNote;
@@ -375,7 +376,7 @@ export const ResultsScreen = () => {
                 netScore: typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average,
                 pointCount: score.measurements.totalPoints + score.measurements.totalAbnormalPoints,
                 category: score.category,
-                confidence: typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : 70,
+                confidence: reportedAgeConfidence(typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : null) ?? 0,
                 meetsMinimum: (typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average) >= 160,
               }}
             />
@@ -430,7 +431,7 @@ export const ResultsScreen = () => {
           {shootOrPass && currentResult ? (
             <FieldCallCard
               ageYears={Number(currentResult.explainableAge?.estimatedAgeYears) || Number(currentResult.shotReceipt?.summary.ageClass) || Number(String(age.estimatedAge).match(/[\d.]+/)?.[0]) || leaseMinimum}
-              confidence={currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60}
+              confidence={cardConfidence}
               minimum={currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum}
               cueBullets={currentResult.explainableAge?.cueBullets ?? currentResult.explainableAge?.detectedCues}
               fallbackCues={currentResult.shotReceipt?.summary.cues}
@@ -471,7 +472,7 @@ export const ResultsScreen = () => {
               receipt: currentResult.shotReceipt ?? null,
               ageClass: currentResult.shotReceipt?.summary.ageClass || formatAgeClass(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge),
               ageRange: currentResult.shotReceipt?.summary.ageRange || String(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge ?? ""),
-              confidence: currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60,
+              confidence: cardConfidence,
               leaseMinimum: currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum,
               fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
               fieldCallNote: currentResult.explainableAge?.fieldCallNote || currentResult.shotReceipt?.summary.fieldCallNote || "",
@@ -514,11 +515,10 @@ export const ResultsScreen = () => {
                   cues={cuesForLean(currentResult.explainableAge)}
                   viewAngle={currentResult.explainableAge?.viewAngle}
                   headPosition={currentResult.explainableAge?.headPosition}
-                  tight={Boolean(poseRead({
+                  tight={hasPoseProblem({
                     viewAngle: currentResult.explainableAge?.viewAngle,
                     headPosition: currentResult.explainableAge?.headPosition,
-                    confidence: currentResult.explainableAge?.overallConfidence,
-                  }))}
+                  })}
                 />
               )}
               <BodyCueMethod
@@ -872,7 +872,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -913,7 +913,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -954,7 +954,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -995,7 +995,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -1038,7 +1038,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -1342,6 +1342,8 @@ export const ResultsScreen = () => {
               viewAngle={currentResult.explainableAge?.viewAngle}
               headPosition={currentResult.explainableAge?.headPosition}
               confidence={currentResult.explainableAge?.overallConfidence}
+              ageLabel={currentResult.explainableAge?.ageLabel}
+              isRange={currentResult.explainableAge?.isRange}
               freeRetake={freeRetake}
               onRetake={retakeAge}
               ink="#F5F5DC"

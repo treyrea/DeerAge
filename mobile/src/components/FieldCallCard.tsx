@@ -1,7 +1,8 @@
 import React from "react";
 import { Image, Text, View } from "react-native";
 import { PoseWhy } from "./PoseWhy";
-import { poseRead } from "../lib/pose-why";
+import { hasPoseProblem, poseRead } from "../lib/pose-why";
+import { sureLabel } from "../lib/low-confidence-retake";
 import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
 import { bulletsFrom, fieldRead, type CueBullet, type FieldCall } from "../utils/field-call";
 import { shortCue } from "../utils/body-cues";
@@ -84,7 +85,7 @@ export const FieldCallCard = ({
   const isRange = Boolean(ageLabel && /[–-]/.test(ageLabel));
   const lines: CueBullet[] = bulletsFrom(cueBullets, fallbackCues);
   const reported = readConfidence === undefined ? confidence : readConfidence;
-  const why = poseRead({ viewAngle, headPosition, confidence: reported });
+  const why = poseRead({ viewAngle, headPosition, confidence: reported, ageLabel, isRange: isRangeFlag });
   return (
     <View style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: "#8B7355" }}>
       <Text style={{ color: SECONDARY, fontSize: 13, fontWeight: "700" }}>
@@ -105,7 +106,7 @@ export const FieldCallCard = ({
         cues={reportedCues}
         viewAngle={viewAngle}
         headPosition={headPosition}
-        tight={Boolean(why)}
+        tight={hasPoseProblem({ viewAngle, headPosition })}
       />
       <Text style={{ color: "#E5D4B8", marginTop: 12, lineHeight: 20 }}>{note || read.fieldCallNote}</Text>
       {isRange ? (
@@ -138,6 +139,8 @@ export const FieldCallCard = ({
         viewAngle={viewAngle}
         headPosition={headPosition}
         confidence={reported}
+        ageLabel={ageLabel}
+        isRange={isRangeFlag}
         freeRetake={freeRetake}
         onRetake={onRetake}
         ink="#F5F5DC"
@@ -150,8 +153,8 @@ export const FieldCallCard = ({
       {scoreLabel ? (
         <Text style={{ color: SECONDARY, marginTop: 10, fontSize: 13 }}>{scoreLabel}</Text>
       ) : null}
-      {!why && confidence > 0 ? (
-        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 13 }}>{`${confidence}% sure`}</Text>
+      {!why && sureLabel(confidence) ? (
+        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 13 }}>{sureLabel(confidence)}</Text>
       ) : null}
     </View>
   );
