@@ -1,4 +1,4 @@
-import { ageLean, extraBodyNotes, methodChipFindings, plainExplanation, regionRows, shortCue, stripFiller, withDescribeCues } from "./body-cues";
+import { ageLean, chipFinding, extraBodyNotes, methodChipFindings, plainExplanation, regionRows, shortCue, stripFiller, withDescribeCues } from "./body-cues";
 
 const DESCRIBE_ONCE = [
   "- **Waist/belly depth vs chest depth:** The chest is slightly deeper than the rear flank, though the midsection is fairly full and only tapers modestly toward the waist.",
@@ -117,15 +117,34 @@ describe("withDescribeCues", () => {
 });
 
 describe("method chip findings", () => {
-  it("keeps one to three words and skips a part with no finding", () => {
+  it("maps a sentence to a whole word and skips a part with no finding", () => {
     const findings = methodChipFindings([
-      { featureId: "neck", name: "Neck", cue: "thick, blends into the shoulders" },
-      { featureId: "belly", name: "Belly", cue: "" },
+      { featureId: "neck", name: "Neck", cue: "The neck is thick and muscular, swelling smoothly down into the chest." },
+      { featureId: "chest", name: "Chest", cue: "The chest is deep and prominent; shoulders and brisket are heavy and broad." },
+      { featureId: "belly", name: "Belly", cue: "Mostly straight through the middle, with a slight upward tuck at the flanks." },
+      { featureId: "legs", name: "Legs", cue: "The legs appear moderate to somewhat short relative to the deep torso." },
     ]);
-    expect(findings.neck).toBe("thick, blends");
-    expect(findings.neck?.split(/\s+/).length).toBeLessThanOrEqual(3);
-    expect(findings.belly).toBeUndefined();
-    expect(findings.chest).toBeUndefined();
+    expect(findings).toEqual({ neck: "Thick", chest: "Deep", belly: "Straight", legs: "Short-looking" });
+    for (const word of Object.values(findings)) {
+      expect(word.split(/\s+/).length).toBeLessThanOrEqual(3);
+      expect(word).not.toMatch(/\.\.\.|…$/);
+    }
+  });
+
+  it("does not clip a longer sentence into a fragment", () => {
+    expect(chipFinding("chest", "The chest is noticeably deeper than the waist/flank.")).toBe("Deep");
+    expect(chipFinding("legs", "Leg length appears roughly equal to or slightly greater than the depth of the torso.")).toBe("Proportional");
+    expect(chipFinding("legs", "The legs look slightly longer than the vertical depth of the torso.")).toBe("Long-looking");
+    expect(chipFinding("belly", "The middle belly is nearly as deep as the chest before tapering slightly.")).toBe("Full");
+    expect(chipFinding("neck", "no cue here")).toBeNull();
+  });
+
+  it("names a hidden part instead of leaving the chip blank", () => {
+    expect(chipFinding("neck", "The neck is thick and muscular.", false)).toBe("Not visible");
+    const findings = methodChipFindings([
+      { featureId: "neck", name: "Neck", cue: "The neck is thick.", visible: false },
+    ]);
+    expect(findings.neck).toBe("Not visible");
   });
 });
 

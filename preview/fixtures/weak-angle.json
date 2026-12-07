@@ -1,11 +1,89 @@
 {
-  "age": "3.5–4.5",
-  "call": "LET WALK",
-  "isRange": true,
-  "pose": { "viewAngle": "QUARTERING", "headPosition": "UP" },
+  "case": "weak-angle",
+  "photo": "photos/weak-angle.jpg",
+  "photoSize": [
+    442,
+    480
+  ],
+  "sourceId": "MSU-4_0",
+  "knownAge": {
+    "label": "4.5",
+    "point": 4.5,
+    "basis": "known history, same buck photographed over years; Mississippi State Extension guide P2206 (photo (c) Mike Biggs Photography)"
+  },
+  "read": {
+    "ageLabel": "3.5–4.5",
+    "isRange": true,
+    "low": 3.5,
+    "high": 4.5,
+    "minimumAge": 4.5,
+    "verdict": "BORDERLINE",
+    "percentSure": null,
+    "percentSureNote": "Not reported by the Hydrogen pipeline (overallConfidence 0). The weak-angle signal here is the pose, not a percent.",
+    "hunterCue": "Age it up toward 4.5 if the chest looks deep and heavy down to the belly line in person, or down toward 3.5 if the tucked waist and moderately long legs stand out more than overall chest mass.",
+    "model": "gemini-4-hydrogen",
+    "storedFrom": [
+      "rubric/runs/gemini_hydrogen_e5_range35_45v12_msu40.jsonl (live range_45_v12 prompt, 3.5–4.5)",
+      "rubric/runs/official_v3_51.jsonl (fresh walk, also 3.5–4.5)"
+    ],
+    "steps": "5.5 vs 4.5 YOUNGER; 4.5 vs 3.5 RANGE -> 3.5–4.5"
+  },
+  "pose": {
+    "viewAngle": "QUARTERING_TOWARD",
+    "headPosition": "UP",
+    "source": "hand tag rubric/pose_tags_v2.csv (quartering-toward, head face-on, body recedes left, full_body y, quality good, a bit dim). Head is up and the neck is in view. The rump is the side turned away."
+  },
   "cues": [
-    { "name": "neck", "text": "Swollen, still distinct", "visible": true },
-    { "name": "chest", "visible": false, "text": "Not visible" },
-    { "name": "belly", "visible": false, "text": "Not visible" }
-  ]
+    {
+      "id": "neck",
+      "label": "Neck",
+      "finding": "The neck is thick and muscular, blending smoothly into the shoulders without a sharp dip or narrow transition.",
+      "lean": "older",
+      "visible": true,
+      "counted": true,
+      "x": 0.66,
+      "y": 0.45,
+      "visibilityNote": "Head is up. The neck is readable from this angle, so it stays in the count. The rump is the part turned away."
+    },
+    {
+      "id": "chest",
+      "label": "Chest",
+      "finding": "The chest is clearly deeper than the waist/flank area.",
+      "lean": "younger",
+      "visible": true,
+      "counted": true,
+      "x": 0.6,
+      "y": 0.58
+    },
+    {
+      "id": "belly",
+      "label": "Waist",
+      "finding": "Straight across the ribcage and slightly tucked upward toward the flank, with no sagging.",
+      "lean": "younger",
+      "visible": true,
+      "counted": true,
+      "x": 0.4,
+      "y": 0.64
+    },
+    {
+      "id": "legs",
+      "label": "Legs",
+      "finding": "The legs look moderately long, roughly equal to or slightly greater than the depth of the chest.",
+      "lean": "younger",
+      "visible": true,
+      "counted": true,
+      "x": 0.46,
+      "y": 0.78
+    }
+  ],
+  "leanTally": {
+    "leansTo": 3.5,
+    "younger": 3,
+    "older": 1,
+    "visible": 4,
+    "note": "Neck is visible (head up) and leans 4.5. Chest, waist, and legs lean 3.5. The turned-away rump is the weak angle, not the neck. True age is 4.5."
+  },
+  "rack": null,
+  "derived": true,
+  "derivedNote": "Derived: the stored reads are free-text Step A notes and closer reasoning, not structured per-cue fields. Per-cue findings are the stored sentences; the lean of each cue is read from the closer reasoning and the Offline Guide wording (younger/older bound). x,y were measured by eye on a 10% grid overlay of the saved photo."
 }

@@ -16,7 +16,7 @@ import { boundWord, rangeLeanBlock, type ReportedCue } from "../lib/range-lean-c
 const GOLD = "#D4AF37";
 const IMG_W = 560;
 const IMG_H = 440;
-const FRAME_H = 84;
+const FRAME_H = 64;
 
 /** The orange glow on each guide drawing, as a fraction of the 560×440 picture. */
 const CROP: Record<"neck" | "chest" | "belly", { x: number; y: number; w: number; h: number }> = {
@@ -119,9 +119,12 @@ export function RangeLeanCoach({
       >
         <Text style={{ color: ink, fontSize: 16, fontWeight: "700" }}>What tips it?</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={muted} />
-      </Pressable>
+        </Pressable>
       {open ? (
         <View>
+          <Text testID="range-lean-summary" style={{ color: ink, fontSize: 16, fontWeight: "800", marginBottom: 8 }}>
+            {block.summary}
+          </Text>
           <View testID="range-lean-columns" style={{ flexDirection: "row", gap: 10 }}>
             {block.columns.map((column) => (
               <View key={column.side} style={{ flex: 1 }}>
@@ -163,9 +166,6 @@ export function RangeLeanCoach({
               </View>
             ))}
           </View>
-          <Text testID="range-lean-summary" style={{ color: ink, fontSize: 16, fontWeight: "800", marginTop: 4, marginBottom: 8 }}>
-            {block.summary}
-          </Text>
         </View>
       ) : null}
     </View>

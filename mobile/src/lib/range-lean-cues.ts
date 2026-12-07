@@ -243,11 +243,10 @@ function rowTextHit(blob: string, phrases: string[], otherPhrases: string[]): bo
 
 type DraftRow = Omit<RangeCueRow, "seen" | "notVisible"> & { phrases: string[] };
 
-/** Pose parts that hide a lean cue. A side view is what the chest and belly need. */
+/** Pose parts that hide a lean cue. A quartering side does not hide a cue the read could see. */
 const HIDDEN_TRAIT: Partial<Record<HiddenPart, readonly LeanTrait[]>> = {
   neck: ["neck"],
   chest: ["chest"],
-  side: ["chest", "belly"],
 };
 
 export function hiddenLeanTraits(input: {
@@ -270,8 +269,23 @@ export function hiddenLeanTraits(input: {
   return hidden;
 }
 
-/** Checks on the visible cues. A tie, including no checks, does not pick a year. */
-export function leanTally(columns: readonly RangeLeanColumn[], low: number, high: number): {
+function legsLean(cues: readonly ReportedCue[]): LeanSide | null {
+  for (const cue of cues) {
+    if (traitFrom(cue) !== "legs") continue;
+    if (cue.visible === false || /\bnot visible\b/i.test(blobOf(cue))) continue;
+    const side = sideFrom(cue);
+    if (side) return side;
+  }
+  return null;
+}
+
+/** Checks on the visible cues, plus a legs lean when the read counted the legs. A tie does not pick a year. */
+export function leanTally(
+  columns: readonly RangeLeanColumn[],
+  low: number,
+  high: number,
+  extra?: { legs?: LeanSide | null },
+): {
   summary: string;
   leanYears: number | null;
   checks: number;
@@ -291,6 +305,11 @@ export function leanTally(columns: readonly RangeLeanColumn[], low: number, high
       if (row.side === "younger") younger += 1;
       else older += 1;
     }
+  }
+  if (extra?.legs) {
+    visible += 1;
+    if (extra.legs === "younger") younger += 1;
+    else older += 1;
   }
   if (younger === older) {
     return { summary: TOO_CLOSE_TO_CALL, leanYears: null, checks: younger, visible };
@@ -359,7 +378,7 @@ export function rangeLeanBlock(input: {
     low: pair.low,
     high: pair.high,
     columns,
-    summary: leanTally(columns, pair.low, pair.high).summary,
+    summary: leanTally(columns, pair.low, pair.high, { legs: legsLean(cues) }).summary,
   };
 }
 

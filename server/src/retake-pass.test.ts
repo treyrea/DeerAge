@@ -38,15 +38,20 @@ function memoryKv(): Kv {
 
 const age = (extra: Record<string, unknown>) => ({ ageYears: 3.5, ageClass: "3.5", ...extra });
 
-test("a weak pose or a low percent qualifies, a firm broadside does not", () => {
+test("a weak pose or a wide range qualifies, a percent does not", () => {
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "QUARTERING", confidence: 80 })), true);
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "HEAD_ON", overallConfidence: 0 })), true);
-  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", headPosition: "DOWN_FEEDING", confidence: 80 })), true);
-  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", confidence: 42 })), true);
-  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "SIDEWAYS", confidence: 42 })), true);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "QUARTERING", ageClass: "3.5–4.5", overallConfidence: null })), true);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "QUARTERING", ageLabel: "3.5-4.5" })), true);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", ageLabel: "2.5–3.5", overallConfidence: null })), true);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", isRange: true, overallConfidence: 0 })), true);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", headPosition: "DOWN_FEEDING", confidence: null })), true);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", confidence: 42 })), false);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "SIDEWAYS", confidence: 42 })), false);
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", confidence: 80 })), false);
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", confidence: 51 })), false);
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", confidence: 0 })), false);
+  assert.equal(qualifiesForFreeRetake(age({ viewAngle: "BROADSIDE", overallConfidence: null })), false);
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "SIDEWAYS", confidence: 80 })), false);
   assert.equal(qualifiesForFreeRetake(age({ viewAngle: "CANT_TELL", headPosition: "UP" })), false);
   assert.equal(qualifiesForFreeRetake({ viewAngle: "QUARTERING" }), false);

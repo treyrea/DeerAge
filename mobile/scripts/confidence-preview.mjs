@@ -71,6 +71,14 @@ function fail(message) {
 }
 
 function resolveFixture(name) {
+  const named = path.join(FIXTURES, `${name}.json`);
+  if (fs.existsSync(named)) {
+    const parsed = JSON.parse(fs.readFileSync(named, "utf8"));
+    const rel = parsed && typeof parsed.photo === "string" ? parsed.photo : "";
+    const photo = rel ? path.resolve(path.dirname(named), rel) : "";
+    if (photo && fs.existsSync(photo)) return { photo, read: named };
+    fail(`Fixture ${name} has no photo at ${photo || rel}`);
+  }
   const folder = path.join(FIXTURES, name);
   if (fs.existsSync(folder) && fs.statSync(folder).isDirectory()) {
     const files = fs.readdirSync(folder);
@@ -94,12 +102,18 @@ function contentType(file) {
   return "image/jpeg";
 }
 
-function servePhoto(file, port) {
+function servePhoto(file, readText, port) {
   const body = fs.readFileSync(file);
   const server = http.createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Cache-Control", "no-store");
-    if ((req.url ?? "").startsWith("/photo")) {
+    const url = req.url ?? "";
+    if (url.startsWith("/read")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(readText);
+      return;
+    }
+    if (url.startsWith("/photo")) {
       res.writeHead(200, { "Content-Type": contentType(file) });
       res.end(body);
       return;
@@ -121,9 +135,14 @@ function chromeBin() {
   return found ?? null;
 }
 
-function pageUrl({ metro, frame, photoPort, readText }) {
+function pageUrl({ metro, frame, photoPort, openCoach }) {
   const photo = `http://127.0.0.1:${photoPort}/photo`;
-  const query = new URLSearchParams({ frame, photo, read: readText });
+  const query = new URLSearchParams({
+    frame,
+    photo,
+    readUrl: `http://127.0.0.1:${photoPort}/read.json`,
+  });
+  if (openCoach) query.set("coach", "open");
   return `${metro.replace(/\/$/, "")}/confidence-preview.html?${query.toString()}`;
 }
 
@@ -156,7 +175,8 @@ async function main() {
   const metro = arg("--metro") || process.env.CONFIDENCE_METRO || "http://127.0.0.1:8091";
   const photoPort = Number(arg("--photo-port") || process.env.CONFIDENCE_PHOTO_PORT || 8092);
   const out = arg("--out") || process.env.CONFIDENCE_OUT || null;
-  const url = pageUrl({ metro, frame, photoPort, readText });
+  const openCoach = process.argv.includes("--open-coach");
+  const url = pageUrl({ metro, frame, photoPort, openCoach });
 
   console.log(`photo: ${photoPath}`);
   console.log(`read: ${readPath}`);
@@ -165,7 +185,7 @@ async function main() {
 
   if (process.argv.includes("--dry-run")) return;
 
-  const server = await servePhoto(photoPath, photoPort);
+  const server = await servePhoto(photoPath, readText, photoPort);
   if (!out) {
     console.log(`Serving the photo on http://127.0.0.1:${photoPort}/photo`);
     console.log("Leave this running, then open the URL above. Ctrl-C stops the photo server.");
@@ -178,21 +198,27 @@ async function main() {
     fail("Chrome is not on PATH. Open the URL above, or install google-chrome.");
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "deerage-preview-"));
+  const dataFile = path.join(MOBILE, "public", "confidence-preview-data.js");
+  fs.writeFileSync(dataFile, `window.__CONFIDENCE_READ__ = ${readText};\n`);
+  fs.rmSync(path.resolve(out), { force: true });
   const shot = spawnSync(bin, [
     "--headless=new",
     "--no-sandbox",
     "--disable-gpu",
+    "--disable-dev-shm-usage",
     "--hide-scrollbars",
     "--window-size=390,844",
     "--force-device-scale-factor=1",
-    "--virtual-time-budget=15000",
+    "--virtual-time-budget=3000",
+    "--timeout=12000",
     `--user-data-dir=${profile}`,
     `--screenshot=${path.resolve(out)}`,
     url,
-  ], { stdio: "inherit" });
+  ], { stdio: "ignore" });
   server.close();
+  fs.rmSync(dataFile, { force: true });
   fs.rmSync(profile, { recursive: true, force: true });
-  if (shot.status !== 0) process.exit(shot.status ?? 1);
+  if (!fs.existsSync(path.resolve(out))) process.exit(shot.status ?? 1);
   console.log(`wrote ${path.resolve(out)}`);
 }
 

@@ -58,16 +58,20 @@ describe("pose why", () => {
     expectRead(both);
   });
 
-  it("explains a low percent with no pose, and stays quiet for a firm broadside", () => {
-    const low = poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: 42 });
-    expectRead(low);
-    expect(low?.marks).toEqual([]);
-    expect(low?.confidence?.label).toBe("42% sure · low");
-    expect(low?.confidence?.label).not.toMatch(/angle|head/i);
+  it("does not open a retake from a percent, and stays quiet for a firm exact age", () => {
+    expect(poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: 42 })).toBeNull();
+    expect(poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: 0 })).toBeNull();
+    expect(poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: null })).toBeNull();
     expect(poseRead({ viewAngle: "BROADSIDE", confidence: 80 })).toBeNull();
     expect(poseRead({ viewAngle: "BROADSIDE", confidence: 51 })).toBeNull();
     expect(poseRead({ confidence: 0 })).toBeNull();
     expect(poseRead({ confidence: null, viewAngle: null, headPosition: null })).toBeNull();
+    const wide = poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", ageLabel: "3.5–4.5", confidence: null });
+    expect(wide?.marks.map((mark) => mark.label)).toEqual(["Spans one year"]);
+    expect(wide?.confidence).toBeNull();
+    expect(JSON.stringify(wide)).not.toMatch(/0%|% sure/);
+    const wideSure = poseRead({ viewAngle: "BROADSIDE", ageLabel: "2.5-3.5", confidence: 64 });
+    expect(wideSure?.confidence?.label).toBe("64% sure · wide range");
   });
 
   it("keeps a firm broadside free of the hint and the retake button", () => {
@@ -80,7 +84,7 @@ describe("pose why", () => {
       { viewAngle: "QUARTERING", headPosition: "UP", confidence: 80 },
       { viewAngle: "HEAD_ON", headPosition: "UP", confidence: 80 },
       { viewAngle: "FRONT", headPosition: "UP", confidence: 90 },
-      { viewAngle: "BROADSIDE", headPosition: "UP", confidence: 50 },
+      { viewAngle: "BROADSIDE", headPosition: "UP", ageLabel: "3.5–4.5", confidence: 0 },
       { viewAngle: "BROADSIDE", headPosition: "DOWN_FEEDING", confidence: 80 },
     ];
     for (const input of asked) {
@@ -89,7 +93,8 @@ describe("pose why", () => {
     expect(broadsideRetakeTip({ viewAngle: "QUARTERING", confidence: 80 })).not.toBeNull();
     expect(broadsideRetakeTip({ viewAngle: "HEAD_ON", confidence: 80 })).not.toBeNull();
     expect(broadsideRetakeTip({ viewAngle: "FRONT", confidence: 80 })).not.toBeNull();
-    expect(broadsideRetakeTip({ viewAngle: "BROADSIDE", confidence: 50 })).not.toBeNull();
+    expect(broadsideRetakeTip({ viewAngle: "BROADSIDE", confidence: 50 })).toBeNull();
+    expect(broadsideRetakeTip({ viewAngle: "BROADSIDE", confidence: null, isRange: true })).not.toBeNull();
   });
 
   it("names a free retake only when the next scan would use the free quota", () => {
@@ -105,6 +110,8 @@ describe("pose why", () => {
     expect(poseRead({ viewAngle: "CANT_TELL", headPosition: "CANT_TELL" })).toBeNull();
     const quarter = poseRead({ viewAngle: "QUARTERING", confidence: 0 });
     expect(quarter?.confidence).toBeNull();
+    expect(JSON.stringify(quarter)).not.toContain("%");
+    expect(poseRead({ viewAngle: "QUARTERING", confidence: null })?.confidence).toBeNull();
     expect(quarter?.marks).toHaveLength(1);
     expect(poseRead({ viewAngle: "HEAD_ON" })?.marks[0].label).toBe("Head-on, side hidden");
     expect(poseRead({ viewAngle: "FRONT" })?.marks[0].glyph).toBe("head-on");

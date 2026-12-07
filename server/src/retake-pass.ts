@@ -38,31 +38,35 @@ function token(value: unknown): string {
   return typeof value === "string" ? value.trim().toUpperCase().replace(/[\s-]+/g, "_") : "";
 }
 
-function reportedPercent(raw: unknown): number | null {
-  const value = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.max(1, Math.min(100, Math.round(value)));
-}
-
 function passKey(appUserId: string): string {
   return `deerage:retake-free:${userKey(appUserId)}`;
 }
 
+function isWideRange(row: Record<string, unknown>): boolean {
+  if (row.isRange === true) return true;
+  const label = [row.ageLabel, row.ageClass].find((value) => typeof value === "string") as string | undefined;
+  if (label && /\d+(?:\.\d+)?\s*[–-]\s*\d/.test(label)) return true;
+  const low = Number(row.low ?? row.ageLow);
+  const high = Number(row.high ?? row.ageHigh);
+  return Number.isFinite(low) && Number.isFinite(high) && high - low >= 0.9;
+}
+
 /**
- * Same weak-pose and low-percent cases the phone asks to retake.
- * Confidence 0 is unreported. An unknown angle is not a weak pose.
+ * Same weak-pose and wide-range cases the phone asks to retake.
+ * Confidence 0 and null are unreported. A percent does not qualify a read.
+ * An unknown angle is not a weak pose.
  */
 export function qualifiesForFreeRetake(result: unknown): boolean {
   if (!result || typeof result !== "object" || Array.isArray(result)) return false;
   const row = result as Record<string, unknown>;
   const years = Number(row.ageYears ?? row.estimatedAgeYears);
   const label = typeof row.ageClass === "string" ? row.ageClass.trim() : "";
-  if (!Number.isFinite(years) && !label) return false;
+  const ageLabel = typeof row.ageLabel === "string" ? row.ageLabel.trim() : "";
+  if (!Number.isFinite(years) && !label && !ageLabel) return false;
   const angle = token(row.viewAngle);
   const head = token(row.headPosition);
   if (WEAK_ANGLE.has(angle) || HEAD_DOWN.has(head)) return true;
-  const percent = reportedPercent(row.overallConfidence ?? row.confidence);
-  return percent != null && percent <= 50;
+  return isWideRange(row);
 }
 
 /** Credit first. A claimed retake pass skips the free counter, even at zero left. */

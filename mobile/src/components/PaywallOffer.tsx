@@ -136,12 +136,13 @@ export function PaywallOffer({
         >
           {summary?.imageUri ? (
             <View testID="paywall-hero" style={{ height: heroHeight, borderRadius: 16, overflow: "hidden", marginBottom: heroGap, backgroundColor: "#121410" }}>
-              <Image source={{ uri: summary.imageUri }} style={{ width: "100%", height: heroHeight }} resizeMode="cover" />
-              {badge ? (
-                <View style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800" }}>{badge}</Text>
-                </View>
-              ) : null}
+              <Image
+                source={{ uri: summary.imageUri }}
+                blurRadius={16}
+                style={{ position: "absolute", left: 0, top: 0, width: "100%", height: heroHeight }}
+                resizeMode="cover"
+              />
+              <Image source={{ uri: summary.imageUri }} style={{ width: "100%", height: heroHeight }} resizeMode="contain" />
             </View>
           ) : badge ? (
             <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800", marginBottom: 12 }}>{badge}</Text>

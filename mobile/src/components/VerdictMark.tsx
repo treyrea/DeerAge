@@ -22,7 +22,8 @@ export function VerdictMark({
   placement?: "overlay" | "band";
 }) {
   const word = call?.trim() ?? "";
-  const years = age?.trim() ?? "";
+  const rawAge = age?.trim() ?? "";
+  const years = rawAge && !/\byrs?\b|\byears?\b/i.test(rawAge) ? `${rawAge} yrs` : rawAge;
   if (!word && !years) return null;
   const card = (
     <View style={{ alignSelf: "flex-start", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: placement === "band" ? "transparent" : "rgba(18, 20, 16, 0.78)" }}>
@@ -42,7 +43,7 @@ export function VerdictMark({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
-          style={{ color: CREAM, fontSize: 18, fontWeight: "700", marginTop: word ? 2 : 0 }}
+          style={{ color: CREAM, fontSize: 36, fontWeight: "800", marginTop: word ? 0 : 0, letterSpacing: 0.2 }}
         >
           {years}
         </Text>

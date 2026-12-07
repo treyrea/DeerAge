@@ -13,8 +13,8 @@ import { BodyCueMethod } from "../components/BodyCueMethod";
 import { PoseWhy } from "../components/PoseWhy";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import type { ReportedCue } from "../lib/range-lean-cues";
-import { poseRead } from "../lib/pose-why";
-import { previewPhoto, previewRead, type PreviewRead } from "./preview-input";
+import { hasPoseProblem, poseRead } from "../lib/pose-why";
+import { normalizePreviewRead, previewCoachOpen, previewPhoto, previewRead, previewReadUrl, type PreviewRead } from "./preview-input";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { ageCallBadge, keepScanningLabel, scanTimeline } from "../lib/first-result-paywall";
@@ -59,12 +59,17 @@ const PART_ANCHOR: Record<string, { x: number; y: number }> = {
   legs: { x: 62, y: 80 },
 };
 
+function cueWords(_partId: string, finding?: string): string | undefined {
+  if (!finding?.trim()) return undefined;
+  return finding.replace(/^the\s+[\w\s]{0,48}?\b(is|appears|looks)\s+/i, "").replace(/^the\s+/i, "");
+}
+
 function overlaysFor(read: PreviewRead | null): BodyFeatureOverlay[] {
   if (!read?.findings?.length) return SAMPLE_OVERLAYS;
-  return read.findings.map((finding) => {
+  return read.findings.filter((finding) => finding.visible !== false).map((finding) => {
     const id = finding.part.trim().toLowerCase();
     const spot = PART_ANCHOR[id] ?? { x: 50, y: 50 };
-    return part(id, PART_NAME[id] ?? finding.part, finding.x ?? spot.x, finding.y ?? spot.y, finding.text);
+    return part(id, PART_NAME[id] ?? finding.part, finding.x ?? spot.x, finding.y ?? spot.y, cueWords(id, finding.text));
   });
 }
 
@@ -105,8 +110,8 @@ function ResultFrame({ variant, read, photo }: { variant: "exact" | "range" | "r
   const range = read ? (typeof read.isRange === "boolean" ? read.isRange : /[–-]/.test(ageLabel)) : variant !== "exact";
   const viewAngle = read ? (read.pose?.viewAngle ?? "BROADSIDE") : "BROADSIDE";
   const headPosition = read ? (read.pose?.headPosition ?? "UP") : variant === "range" ? "UP" : "DOWN_FEEDING";
-  const sure = typeof read?.sure === "number" ? read.sure : 58;
-  const weak = Boolean(poseRead({ viewAngle, headPosition, confidence: sure }));
+  const sure = read ? (typeof read.sure === "number" ? read.sure : null) : 58;
+  const weak = Boolean(poseRead({ viewAngle, headPosition, confidence: sure, ageLabel, isRange: range }));
   const overlays = overlaysFor(read);
   const call = read?.call?.trim() || "SHOOTER";
   return (
@@ -116,12 +121,22 @@ function ResultFrame({ variant, read, photo }: { variant: "exact" | "range" | "r
           imageUri={photo}
           call={call}
           ageLabel={ageLabel}
-          callColor={call === "LET WALK" ? BLIND.walk : BLIND.take}
+          callColor={call === "LET WALK" ? BLIND.walk : call === "BORDERLINE" ? BLIND.ink : BLIND.take}
           overlays={overlays}
+          photoWidth={read?.photoSize?.width}
+          photoHeight={read?.photoSize?.height}
+          photoCap={weak ? 220 : range ? 180 : 460}
         />
         <BodyCueMethod
           ink={BLIND.ink}
-          findings={methodChipFindings(regionRows(overlays))}
+          findings={methodChipFindings(read?.findings?.length
+            ? read.findings.map((finding) => ({
+              featureId: finding.part,
+              name: PART_NAME[finding.part] ?? finding.part,
+              cue: finding.text,
+              visible: finding.visible,
+            }))
+            : regionRows(overlays))}
           onPress={() => undefined}
         />
         <RangeLeanCoach
@@ -133,13 +148,15 @@ function ResultFrame({ variant, read, photo }: { variant: "exact" | "range" | "r
           ink={BLIND.ink}
           muted={BLIND.muted}
           line={BLIND.line}
-          tight={weak}
+          tight={previewCoachOpen() ? false : hasPoseProblem({ viewAngle, headPosition })}
         />
         {weak ? (
           <PoseWhy
             viewAngle={viewAngle}
             headPosition={headPosition}
             confidence={sure}
+            ageLabel={ageLabel}
+            isRange={range}
             freeRetake={read?.freeRetake !== false}
             onRetake={() => undefined}
             ink={BLIND.ink}
@@ -167,17 +184,20 @@ function RackFrame({ read, photo }: { read: PreviewRead | null; photo: string })
   const min = rack?.min;
   const max = rack?.max;
   const score = rack?.score ?? (typeof min === "number" && typeof max === "number" ? (min + max) / 2 : 142.5);
-  const soft = rackSoftRead({
-    measurementQuality: rack?.quality ?? "fair",
-    angleQuality: rack?.angle ?? "angled",
-    headPosition: read?.pose?.headPosition ?? "DOWN_FEEDING",
-    net: typeof min === "number" && typeof max === "number" ? { min, max } : { min: 135, max: 150 },
-  });
+  const soft = rack?.quality === "fair" || rack?.quality === "poor" || !read
+    ? rackSoftRead({
+      measurementQuality: rack?.quality === "poor" ? "poor" : "fair",
+      angleQuality: rack?.angle ?? "angled",
+      headPosition: read?.pose?.headPosition ?? (read ? null : "DOWN_FEEDING"),
+      net: typeof min === "number" && typeof max === "number" ? { min, max } : read ? null : { min: 135, max: 150 },
+    })
+    : null;
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
-        <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#121410", marginBottom: 16 }}>
-          <Image source={{ uri: photo }} style={{ width: "100%", height: 220 }} resizeMode="contain" />
+        <View style={{ height: 300, borderRadius: 16, overflow: "hidden", backgroundColor: "#121410", marginBottom: 16 }}>
+          <Image source={{ uri: photo }} blurRadius={18} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 300 }} resizeMode="cover" />
+          <Image source={{ uri: photo }} style={{ width: "100%", height: 300 }} resizeMode="contain" />
         </View>
         <Text style={{ color: "#E5D4B8", fontSize: 14 }}>Rack Score (Boone & Crockett)</Text>
         <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 4 }}>
@@ -249,7 +269,23 @@ function PaywallFrame({ read, photo }: { read: PreviewRead | null; photo: string
 
 export function ConfidencePreviewApp() {
   const frame = frameName();
-  const read = previewRead();
+  const inline = previewRead();
+  const [fetched, setFetched] = useState<PreviewRead | null>(null);
+  const readUrl = previewReadUrl();
+  useEffect(() => {
+    if (!readUrl) return undefined;
+    let live = true;
+    void fetch(readUrl)
+      .then((response) => response.json())
+      .then((body: unknown) => {
+        if (live) setFetched(normalizePreviewRead(body));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [readUrl]);
+  const read = fetched ?? inline;
   const photo = previewPhoto(buckUri());
   const [ready] = useState(() => {
     useRemoteConfig.getState().applyPayload(liveConfig);
@@ -269,7 +305,7 @@ export function ConfidencePreviewApp() {
     };
   }, []);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: "#121410" }} />;
+  if (!ready || (readUrl && !read)) return <View testID="confidence-preview-loading" style={{ flex: 1, backgroundColor: "#121410" }} />;
 
   const featured = featureFrame(frame, photo);
   const body = featured
