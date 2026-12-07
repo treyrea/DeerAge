@@ -156,6 +156,7 @@ export async function analyzeExplainableAge(
     antlers: result.antlers === "YES" || result.antlers === "NO" || result.antlers === "CANT_TELL" ? result.antlers : undefined,
     stop: typeof result.stop === "string" ? result.stop : undefined,
     viewAngle: typeof result.viewAngle === "string" && result.viewAngle.trim() ? result.viewAngle.trim() : undefined,
+    headPosition: typeof result.headPosition === "string" && result.headPosition.trim() ? result.headPosition.trim() : undefined,
   };
   rememberCachedAge(cacheKey, estimation);
   return estimation;

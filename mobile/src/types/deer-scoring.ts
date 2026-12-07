@@ -307,6 +307,8 @@ export interface ExplainableAgeEstimation {
   stop?: string;
   /** Photo-quality view. QUARTERING and HEAD_ON ask for a broadside retake. */
   viewAngle?: string;
+  /** Photo-quality head. DOWN_FEEDING is head down. Missing means the server did not say. */
+  headPosition?: string;
 }
 
 export interface PropertyRules {

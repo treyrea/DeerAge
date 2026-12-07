@@ -1,0 +1,144 @@
+/**
+ * The weak-pose reason, at the age itself.
+ * One guide drawing, a short label, then a button for the better photo.
+ */
+
+import React from "react";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { DeerPose } from "./DeerPose";
+import { BEST_POSE_LABEL, RETAKE_BUTTON_LABEL, poseRead, type PoseMark } from "../lib/pose-why";
+
+interface PoseWhyProps {
+  viewAngle?: string | null;
+  headPosition?: string | null;
+  confidence?: number | null;
+  onRetake?: () => void;
+  ink?: string;
+  muted?: string;
+  accent?: string;
+}
+
+const ICON_W = 104;
+const ICON_H = 82;
+
+const ROW = {
+  flexDirection: "row" as const,
+  alignItems: "center" as const,
+  minHeight: ICON_H,
+  marginTop: 8,
+};
+
+function ReasonRow({
+  mark,
+  ink,
+  accent,
+  note,
+}: {
+  mark: PoseMark;
+  ink: string;
+  accent: string;
+  note?: string;
+}) {
+  const spoken = note ? `${mark.label}. ${note}` : mark.label;
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={spoken} style={ROW}>
+      {mark.glyph === "low-read" ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ width: ICON_W, height: ICON_H, alignItems: "center", justifyContent: "center" }}
+        >
+          <Ionicons name="speedometer-outline" size={32} color={accent} />
+        </View>
+      ) : (
+        <DeerPose hidden={mark.hidden} width={ICON_W} height={ICON_H} />
+      )}
+      <View style={{ flex: 1, marginLeft: 10 }}>
+        <Text accessible={false} style={{ color: ink, fontSize: 17, fontWeight: "700", lineHeight: 22 }}>
+          {mark.label}
+        </Text>
+        {note ? (
+          <Text accessible={false} style={{ color: accent, fontSize: 17, fontWeight: "700", lineHeight: 22, marginTop: 2 }}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+export function PoseWhy({
+  viewAngle,
+  headPosition,
+  confidence,
+  onRetake,
+  ink = "#F5F5DC",
+  accent = "#E0A45A",
+}: PoseWhyProps) {
+  const read = poseRead({ viewAngle, headPosition, confidence });
+  if (!read) return null;
+  const note = read.confidence?.label;
+  const marks = read.marks;
+  const last = marks.length - 1;
+  return (
+    <View testID={read ? "age-low-confidence" : undefined} style={{ marginTop: 4 }}>
+      {marks.length === 0 && note && read.confidence ? (
+        <ReasonRow mark={read.confidence} ink={ink} accent={accent} />
+      ) : null}
+      {marks.map((mark, index) => (
+        <ReasonRow
+          key={mark.id}
+          mark={mark}
+          ink={ink}
+          accent={accent}
+          note={index === last ? note : undefined}
+        />
+      ))}
+      <View accessible accessibilityRole="image" accessibilityLabel={BEST_POSE_LABEL} style={ROW}>
+        <DeerPose hidden={[]} width={ICON_W} height={ICON_H} />
+        <Text accessible={false} style={{ color: ink, fontSize: 17, fontWeight: "700", lineHeight: 22, marginLeft: 10, flex: 1 }}>
+          {BEST_POSE_LABEL}
+        </Text>
+      </View>
+      <Pressable
+        testID="pose-retake"
+        accessibilityRole="button"
+        accessibilityLabel="Retake photo from a broadside angle"
+        onPress={onRetake}
+        style={({ pressed }) => ({
+          marginTop: 12,
+          minHeight: 52,
+          width: "100%",
+          borderRadius: 14,
+          paddingVertical: 16,
+          paddingHorizontal: 16,
+          backgroundColor: "#D4AF37",
+          alignItems: "center",
+          justifyContent: "center",
+          position: "relative",
+          opacity: pressed ? 0.72 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        })}
+      >
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+        >
+          <Ionicons name="camera" size={20} color="#1a1f16" />
+          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
+            {RETAKE_BUTTON_LABEL}
+          </Text>
+        </View>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ position: "absolute", right: 16 }}
+        >
+          <Ionicons name="chevron-forward" size={20} color="#1a1f16" />
+        </View>
+      </Pressable>
+    </View>
+  );
+}

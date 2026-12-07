@@ -71,10 +71,20 @@ async function readCrossCheck(call: ModelCaller, prompt: string, signal?: AbortS
   }
 }
 
-function poseOf(walk: WalkResult | null): { viewAngle?: string; fails?: string[] } {
-  if (walk?.kind === "age") return { viewAngle: walk.viewAngle };
-  if (walk?.kind === "retake") return { fails: walk.fails };
+function poseOf(walk: WalkResult | null): { viewAngle?: string; headPosition?: string; fails?: string[] } {
+  if (walk?.kind === "age") return { viewAngle: walk.viewAngle, headPosition: walk.headPosition };
+  if (walk?.kind === "retake") return { viewAngle: walk.viewAngle, headPosition: walk.headPosition, fails: walk.fails };
   return {};
+}
+
+function poseFields(walk: WalkResult | null): { viewAngle?: string; headPosition?: string } {
+  const pose = poseOf(walk);
+  const viewAngle = pose.viewAngle?.trim();
+  const headPosition = pose.headPosition?.trim();
+  return {
+    ...(viewAngle ? { viewAngle } : {}),
+    ...(headPosition ? { headPosition } : {}),
+  };
 }
 
 function withPoseTip(text: string, rule: RuleDecision | null, walk: WalkResult | null): string {
@@ -113,7 +123,7 @@ function shownAge(result: RouteResult, walk: WalkResult | null, rule: RuleDecisi
     hunterCue,
     reason: withPoseTip(reason, rule, walk),
     observations,
-    viewAngle: fromWalk?.viewAngle,
+    ...poseFields(walk),
     viaBabyGate: fromWalk?.viaBabyGate,
   };
 }
