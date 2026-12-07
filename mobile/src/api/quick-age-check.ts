@@ -39,6 +39,8 @@ export interface QuickAgeResult {
   mainAge?: number | null;
   bodyOnlyAge?: number | null;
   betterAngle?: string;
+  viewAngle?: string;
+  headPosition?: string;
   /** Body boxes, only when the server sent them. */
   overlays?: BodyFeatureOverlay[];
   /** Server scan id, so a full age read of this photo can be free. */
@@ -163,6 +165,8 @@ export async function quickAgeCheck(imageUri: string, minimumShooterAge: number 
     mainAge: numberOrNull(result.mainAge),
     bodyOnlyAge: numberOrNull(result.bodyOnlyAge),
     betterAngle: typeof result.betterAngle === "string" ? result.betterAngle : "",
+    viewAngle: typeof result.viewAngle === "string" && result.viewAngle.trim() ? result.viewAngle.trim() : undefined,
+    headPosition: typeof result.headPosition === "string" && result.headPosition.trim() ? result.headPosition.trim() : undefined,
     overlays: overlaysFrom(result.overlays),
     scanJobId: response.jobId,
   };

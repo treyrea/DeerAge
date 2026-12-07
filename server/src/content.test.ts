@@ -307,6 +307,30 @@ describe("community endpoints", { concurrency: 1 }, () => {
     assert.equal(payload(config).copy.noDeerTip, "Step back and get the whole deer.");
     assert.equal(payload(config).flags.shootOrPass, false);
     assert.equal(payload(config).flags.feed, true);
+    assert.equal(payload(config).flags.showExactAgeCompare, false);
+  });
+
+  test("an older remote config stays valid and leaves showExactAgeCompare off", async () => {
+    const store = new MemoryKv();
+    setKvForTests(store);
+    await store.command(["SET", "deerage:remote-config", JSON.stringify({
+      flags: { feed: false },
+      copy: { proofLine: "Right on 8 in 10 bucks" },
+    })]);
+    const config = await route(request("GET", "/api/config"));
+    assert.equal(config.status, 200);
+    assert.equal(payload(config).flags.showExactAgeCompare, false);
+    assert.equal(payload(config).flags.feed, false);
+    assert.equal(payload(config).flags.polls, true);
+    assert.equal(payload(config).copy.proofLine, "Right on 8 in 10 bucks");
+
+    const turnedOn = await route(request("PATCH", "/api/admin/config", {
+      flags: { showExactAgeCompare: true },
+    }, ADMIN));
+    assert.equal(turnedOn.status, 200);
+    assert.equal(payload(turnedOn).config.flags.showExactAgeCompare, true);
+    assert.equal(payload(turnedOn).config.flags.feed, false);
+    assert.equal(payload(turnedOn).config.flags.polls, true);
   });
 
   test("challenge, store line, and proof copy validate and stay empty when unset", async () => {

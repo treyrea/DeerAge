@@ -52,7 +52,7 @@ export type WalkResult =
   | { kind: "no_antlers"; message: string }
   | { kind: "not_live"; message: string }
   | { kind: "no_body"; message: string }
-  | { kind: "retake"; message: string; fails: string[] }
+  | { kind: "retake"; message: string; fails: string[]; viewAngle?: string; headPosition?: string }
   | {
       kind: "age";
       label: string;
@@ -65,6 +65,8 @@ export type WalkResult =
       observations?: string;
       /** Photo-quality view_angle. Cue tip only. */
       viewAngle?: string;
+      /** Photo-quality head_position. Cue tip only. UP is not a weak pose. */
+      headPosition?: string;
       /** True only for the baby-gate yearling. R4a needs it. */
       viaBabyGate?: boolean;
     }
@@ -76,6 +78,15 @@ export type WalkStepListener = (step: WalkStep) => void;
 interface Pending {
   promise: Promise<ModelReply>;
   cancel: () => void;
+}
+
+function poseFrom(quality: { view_angle?: string; head_position?: string }): { viewAngle?: string; headPosition?: string } {
+  const viewAngle = quality.view_angle?.trim();
+  const headPosition = quality.head_position?.trim();
+  return {
+    ...(viewAngle ? { viewAngle } : {}),
+    ...(headPosition ? { headPosition } : {}),
+  };
 }
 
 function launch(call: ModelCaller, prompt: string, accept: (text: string) => boolean): Pending {
@@ -173,7 +184,7 @@ export async function walkHydrogen(
   }
   if (photo.decision === "RETAKE") {
     cancelRest();
-    return { kind: "retake", message: photo.retake_message, fails: photo.fails };
+    return { kind: "retake", message: photo.retake_message, fails: photo.fails, ...poseFrom(quality) };
   }
   if (blocked?.kind === "no_antlers") {
     cancelRest();
@@ -208,7 +219,7 @@ export async function walkHydrogen(
       hunterCue: "",
       reason: "",
       observations: "Thin body and a young face.",
-      viewAngle: quality.view_angle,
+      ...poseFrom(quality),
       viaBabyGate: true,
     };
   }
@@ -283,6 +294,6 @@ export async function walkHydrogen(
     hunterCue,
     reason,
     observations: description,
-    viewAngle: quality.view_angle,
+    ...poseFrom(quality),
   };
 }

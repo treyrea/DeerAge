@@ -24,7 +24,7 @@ import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
 import { ProofLine } from "../components/ProofLine";
-import { activeHunt, useHunterProfile } from "../state/hunterProfile";
+import { activeHunt, huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
@@ -43,7 +43,7 @@ import { AnnotatedImage } from "../components/AnnotatedImage";
 import { ManualPointCounter } from "../components/ManualPointCounter";
 import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
-import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { PoseWhy } from "../components/PoseWhy";
 import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
@@ -179,6 +179,15 @@ export const ResultsScreen = () => {
       return () => clearTimeout(timer);
     }
   }, [currentResult, hasSaved, saveToHistory]);
+
+  const retakeAge = () => {
+    softPulse();
+    setHasSaved(false);
+    setAnalysisMode("age");
+    if (huntConfirmedToday(useHunterProfile.getState())) navigation.navigate("Camera");
+    else navigation.navigate("ModeSelect", { mode: "age" });
+    clearCurrentResult();
+  };
 
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
@@ -426,6 +435,9 @@ export const ResultsScreen = () => {
               fieldCall={normalizeFieldCall(currentResult.explainableAge?.fieldCall ?? currentResult.shotReceipt?.summary.fieldCall)}
               note={currentResult.explainableAge?.fieldCallNote ?? currentResult.shotReceipt?.summary.fieldCallNote}
               viewAngle={currentResult.explainableAge?.viewAngle}
+              headPosition={currentResult.explainableAge?.headPosition}
+              readConfidence={currentResult.explainableAge ? currentResult.explainableAge.overallConfidence : currentResult.shotReceipt?.summary.confidence}
+              onRetake={retakeAge}
               scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
               ageLabel={currentResult.explainableAge?.ageLabel}
               isRange={currentResult.explainableAge?.isRange}
@@ -1309,6 +1321,7 @@ export const ResultsScreen = () => {
           </CollapsibleSection>
 
           {ageCta(currentResult.explainableAge) === "show-age" ? (
+            <View>
             <Pressable
               testID="score-view-age"
               accessibilityRole="button"
@@ -1322,22 +1335,20 @@ export const ResultsScreen = () => {
                 useDeerScoringStore.setState({ currentResult: peer });
                 navigation.navigate("AgeResults");
               }}
-              className="rounded-xl py-4 items-center mb-6"
+              className="rounded-xl py-4 items-center mb-2"
               style={{ backgroundColor: "#1e3a5f" }}
             >
               <Text className="text-white text-lg font-bold">{bodyAgeSummary(currentResult.explainableAge)}</Text>
-              {broadsideRetakeTip({
-                confidence: currentResult.explainableAge?.overallConfidence,
-                viewAngle: currentResult.explainableAge?.viewAngle,
-              }) ? (
-                <Text className="text-white/80 text-xs text-center mt-1 px-4">
-                  {broadsideRetakeTip({
-                    confidence: currentResult.explainableAge?.overallConfidence,
-                    viewAngle: currentResult.explainableAge?.viewAngle,
-                  })}
-                </Text>
-              ) : null}
             </Pressable>
+            <PoseWhy
+              viewAngle={currentResult.explainableAge?.viewAngle}
+              headPosition={currentResult.explainableAge?.headPosition}
+              confidence={currentResult.explainableAge?.overallConfidence}
+              onRetake={retakeAge}
+              ink="#F5F5DC"
+              accent="#E0A45A"
+            />
+            </View>
           ) : (
           <Pressable
             onPress={async () => {

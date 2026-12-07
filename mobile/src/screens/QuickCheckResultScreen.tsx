@@ -313,6 +313,9 @@ export const QuickCheckResultScreen = () => {
               note={result.fieldCallNote}
               bodyOnlyAge={result.bodyOnlyAge}
               betterAngle={result.betterAngle}
+              viewAngle={result.viewAngle}
+              headPosition={result.headPosition}
+              onRetake={handleNewCheck}
               ageLabel={result.ageLabel}
               isRange={result.isRange}
               reportedCues={cuesForLean({ cueBullets: result.cueBullets, topCues: result.topCues, overlays: result.overlays })}
@@ -323,6 +326,9 @@ export const QuickCheckResultScreen = () => {
               ageYears={ageYears}
               confidence={result.confidence}
               minimum={leaseMinimum}
+              viewAngle={result.viewAngle}
+              headPosition={result.headPosition}
+              onRetake={handleNewCheck}
               ageLabel={result.ageLabel}
               isRange={result.isRange}
               reportedCues={cuesForLean({ cueBullets: result.cueBullets, topCues: result.topCues, overlays: result.overlays })}

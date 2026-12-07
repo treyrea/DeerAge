@@ -20,13 +20,13 @@ import { WrongCallCard } from "../components/WrongCallCard";
 import { PreShotBar, ShotRecordPage } from "../components/PreShotBar";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
 import { useShotRecordStore } from "../state/shotRecordStore";
-import { useHunterProfile } from "../state/hunterProfile";
+import { huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
 import { PointsRuleNote } from "../components/PointsRuleNote";
-import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { PoseWhy } from "../components/PoseWhy";
 import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
@@ -46,6 +46,7 @@ export const HistoryDetailScreen = () => {
   const result = params.result;
   const scoringRack = useRef(false);
   const savedMinimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
+  const setAnalysisMode = useDeerScoringStore((s) => s.setAnalysisMode);
   const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const linkedId = result?.analysisId ?? params.shotId ?? "";
   const linked = useShotRecordStore((s) => (linkedId ? s.records[linkedId] : undefined));
@@ -83,6 +84,12 @@ export const HistoryDetailScreen = () => {
     : (score?.measurements?.totalPoints ?? 0) + (score?.measurements?.totalAbnormalPoints ?? 0);
 
   const canScoreRack = capturedFrames.some((frame) => frame.imageUri);
+  const retakeAge = () => {
+    setAnalysisMode("age");
+    const confirmed = huntConfirmedToday(useHunterProfile.getState());
+    navigation.navigate("Home", confirmed ? { screen: "Camera" } : { screen: "ModeSelect", params: { mode: "age" } });
+  };
+
   const scoreThisRack = async () => {
     if (scoringRack.current) return;
     scoringRack.current = true;
@@ -277,11 +284,15 @@ export const HistoryDetailScreen = () => {
                       check="#F5D7A1"
                     />
                     <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
-                    {broadsideRetakeTip({ confidence: explainableAge?.overallConfidence, viewAngle: explainableAge?.viewAngle }) ? (
-                      <Text style={{ color: "#F5D7A1", fontSize: 15, lineHeight: 21, marginTop: 10 }}>
-                        {broadsideRetakeTip({ confidence: explainableAge?.overallConfidence, viewAngle: explainableAge?.viewAngle })}
-                      </Text>
-                    ) : null}
+                    <PoseWhy
+                      viewAngle={explainableAge?.viewAngle}
+                      headPosition={explainableAge?.headPosition}
+                      confidence={explainableAge?.overallConfidence}
+                      onRetake={retakeAge}
+                      ink="#FFFFFF"
+                      muted="#C9B48F"
+                      accent="#F5D7A1"
+                    />
               </View>
 
               {/* Age Characteristics (if explainable age available) */}
@@ -480,11 +491,15 @@ export const HistoryDetailScreen = () => {
                     ? "Body age from Age My Deer on this photo."
                     : "Note: For precise age estimation, use \"Age My Deer\" mode"}
                 </Text>
-                {explainableAge && broadsideRetakeTip({ confidence: explainableAge.overallConfidence, viewAngle: explainableAge.viewAngle }) ? (
-                  <Text style={{ color: "#F5D7A1", fontSize: 15, lineHeight: 21, marginTop: 10 }}>
-                    {broadsideRetakeTip({ confidence: explainableAge.overallConfidence, viewAngle: explainableAge.viewAngle })}
-                  </Text>
-                ) : null}
+                <PoseWhy
+                  viewAngle={explainableAge?.viewAngle}
+                  headPosition={explainableAge?.headPosition}
+                  confidence={explainableAge?.overallConfidence}
+                  onRetake={retakeAge}
+                  ink="#F5F5DC"
+                  muted="#8E877C"
+                  accent="#F5D7A1"
+                />
               </View>
 
               {/* B&C Qualification */}

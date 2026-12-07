@@ -158,7 +158,11 @@ test("retake stops before the gate and shows the single-fail message", async () 
   const script = scripted([quality({ view_angle: "HEAD_ON" })]);
   const result = await walkHydrogen(script.call);
   assert.equal(result.kind, "retake");
-  if (result.kind === "retake") assert.equal(result.message, RETAKE_MESSAGES.view_angle);
+  if (result.kind === "retake") {
+    assert.equal(result.message, RETAKE_MESSAGES.view_angle);
+    assert.equal(result.viewAngle, "HEAD_ON");
+    assert.equal(result.headPosition, "UP");
+  }
   assert.equal(script.prompts.length, 1);
 });
 
@@ -175,6 +179,7 @@ test("baby gate stops at 1.5 and does not describe or compare", async () => {
     reason: "",
     observations: "Thin body and a young face.",
     viewAngle: "BROADSIDE",
+    headPosition: "UP",
     viaBabyGate: true,
   });
   assert.equal(script.prompts.length, 2);
@@ -365,9 +370,22 @@ test("a Hydrogen age becomes the 1.0.9 field call, and a straddling range stays 
     reason: "Chest is hard to read.",
     minimum: 4.5,
     viewAngle: "QUARTERING",
+    headPosition: "DOWN_FEEDING",
   });
   assert.equal(quartering.viewAngle, "QUARTERING");
+  assert.equal(quartering.headPosition, "DOWN_FEEDING");
   assert.equal(quartering.overallConfidence, 0);
+  const quiet = hydrogenAgeBody({
+    low: 3.5,
+    high: 3.5,
+    label: "3.5",
+    isRange: false,
+    hunterCue: "",
+    reason: "Chest is hard to read.",
+    minimum: 4.5,
+  });
+  assert.equal("viewAngle" in quiet, false);
+  assert.equal("headPosition" in quiet, false);
 });
 
 test("the hydrogen hold covers the walk plus the plain call and the cross-check", () => {

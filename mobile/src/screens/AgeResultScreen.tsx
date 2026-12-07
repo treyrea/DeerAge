@@ -13,7 +13,7 @@ import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
 import { extraBodyNotes, regionRows, withDescribeCues } from "../utils/body-cues";
 import { tapSquare } from "../theme/tap";
-import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { PoseWhy } from "../components/PoseWhy";
 import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
@@ -160,10 +160,6 @@ export const AgeResultScreen = () => {
     score: currentResult.score,
   });
   const scoreSummary = rackScoreSummary(currentResult.score);
-  const retakeTip = broadsideRetakeTip({
-    confidence: explainableAge.overallConfidence,
-    viewAngle: explainableAge.viewAngle,
-  });
   const read = bodyRead({
     lookFor: explainableAge.lookFor,
     hunterCue: explainableAge.hunterCue,
@@ -350,9 +346,15 @@ export const AgeResultScreen = () => {
         />
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
-        {retakeTip ? (
-          <Text testID="age-low-confidence" style={{ color: BLIND.walk, fontSize: 16, lineHeight: 22, marginTop: 8 }}>{retakeTip}</Text>
-        ) : null}
+        <PoseWhy
+          viewAngle={explainableAge.viewAngle}
+          headPosition={explainableAge.headPosition}
+          confidence={explainableAge.overallConfidence}
+          onRetake={() => leave("scan")}
+          ink={BLIND.ink}
+          muted="#8E877C"
+          accent={BLIND.walk}
+        />
         <PointsRuleNote line={pointsLine} color={BLIND.ink} />
 
         {surface ? (

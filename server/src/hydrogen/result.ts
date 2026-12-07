@@ -19,8 +19,10 @@ export function hydrogenAgeBody(input: {
   rangeNote?: string;
   /** Step A notes, or cross-check body facts. Used only when the model sent no cue text. */
   observations?: string;
-  /** QUARTERING and HEAD_ON still age. The phone uses this to ask for a broadside retake. */
+  /** QUARTERING and HEAD_ON still age. The phone uses this to say why the read is weaker. */
   viewAngle?: string;
+  /** Photo-quality head_position. Omitted when the walk did not report one. */
+  headPosition?: string;
 }): Record<string, unknown> {
   const leaseMinimum = classStep(input.minimum);
   const minimumLabel = classLabel(leaseMinimum);
@@ -98,5 +100,6 @@ export function hydrogenAgeBody(input: {
     isValidImage: true,
     imageQuality: "good",
     ...(input.viewAngle && input.viewAngle.trim() ? { viewAngle: input.viewAngle.trim() } : {}),
+    ...(input.headPosition && input.headPosition.trim() ? { headPosition: input.headPosition.trim() } : {}),
   };
 }

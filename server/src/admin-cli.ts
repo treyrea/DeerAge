@@ -131,7 +131,11 @@ Commands
              [--lease-button "Text this to my lease manager"]
              [--challenge-text "..."] [--share-store-line "..."]
              [--proof-line "..."] [--proof-footnote "..."]
-             [--flag shootOrPass=true]
+             [--flag shootOrPass=true] [--flag showExactAgeCompare=true]
+
+showExactAgeCompare defaults to false. Other flags default to true.
+A config saved before that flag existed leaves it off.
+Turn the paywall comparison on with --flag showExactAgeCompare=true.
 
 Omitted announcement status is published. Omitted poll status is open.
 poll:results splits votes into subscriber and free.
