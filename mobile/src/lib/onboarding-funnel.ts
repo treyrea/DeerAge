@@ -99,9 +99,9 @@ export interface FinaleModel {
 
 const SAMPLE: SampleCard = {
   kicker: "SAMPLE",
-  age: "4.5 · SHOOTER",
-  minimum: "Your lease minimum: 4.5",
-  cues: "Neck blends into the chest. Belly has some sag. Legs look short for the body.",
+  age: "4.5 yrs · SHOOTER",
+  minimum: "Minimum 4.5",
+  cues: "Belly sags",
   footer: "Aged with DeerAge",
 };
 
@@ -111,10 +111,8 @@ export function finaleModel(introLatched: boolean | null): FinaleModel {
   const waiting = introLatched === null;
   return {
     stepLabel: `${ONBOARDING_STEP_COUNT} of ${ONBOARDING_STEP_COUNT}`,
-    title: "Here's a sample",
-    subtitle: timeline
-      ? "Next is a live buck, side view, whole body in the frame."
-      : "Next is a live buck, side view, whole body in the frame. A mount or a doe will not get an age. No account.",
+    title: "A sample buck",
+    subtitle: timeline ? "Side view. Whole body." : "Side view. Whole body. No account.",
     sample: SAMPLE,
     timeline,
     timelineLabel: "Three free scans",

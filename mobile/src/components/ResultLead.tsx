@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { dotCenter } from "../api/body-overlays";
+import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
 import { leadCueLines, leadOverlays, type LeadCueLine } from "../lib/lead-cues";
 import { CREAM, GOLD, INK } from "../theme/contrast";
 import type { BodyFeatureOverlay } from "../types/deer-scoring";
-import { regionRows } from "../utils/body-cues";
+import { regionRows, shortCue } from "../utils/body-cues";
 
 const DOT = 26;
 const PHOTO_HEIGHT = 320;
@@ -19,9 +20,33 @@ interface ResultLeadProps {
   callTestID?: string;
 }
 
-function cueSuffix(name: string, cue: string): string {
-  if (!cue || cue.toLowerCase() === name.toLowerCase()) return "";
-  return ` · ${cue}`;
+function traitFor(name: string): IllustratedTraitId | null {
+  const key = name.toLowerCase();
+  if (key.includes("neck") || key.includes("brisket")) return "neck";
+  if (key.includes("chest")) return "chest";
+  if (key.includes("belly") || key.includes("flank")) return "belly";
+  if (key.includes("leg")) return "legs";
+  if (key.includes("body") || key.includes("build") || key.includes("torso")) return "build";
+  return null;
+}
+
+function CueGlance({ name, text }: { name: string; text: string }) {
+  const trait = traitFor(name);
+  const fragment = shortCue(text, 5) || name;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
+      {trait ? (
+        <Image
+          source={guidePicture(trait, 3)}
+          style={{ width: 56, height: 40, borderRadius: 8, marginRight: 10, backgroundColor: "#193723" }}
+          resizeMode="cover"
+        />
+      ) : (
+        <View style={{ width: 56, height: 40, borderRadius: 8, marginRight: 10, backgroundColor: "#3D4A2F" }} />
+      )}
+      <Text style={{ color: CREAM, fontSize: 16, fontWeight: "700", flex: 1 }}>{fragment}</Text>
+    </View>
+  );
 }
 
 /** Large photo, the call on it, then the cues the read actually returned. */
@@ -33,7 +58,8 @@ export function ResultLead({
   cues = [],
   onPressPhoto,
   callTestID,
-}: ResultLeadProps) {
+  badge,
+}: ResultLeadProps & { badge?: string }) {
   const rows = regionRows(leadOverlays(overlays));
   const lines = rows.length > 0 ? [] : leadCueLines(cues);
   const [photoSize, setPhotoSize] = useState({ width: 0, height: 0 });
@@ -70,17 +96,17 @@ export function ResultLead({
           setFrame({ width, height });
         }}
       />
-      {call ? (
-        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: "rgba(18, 20, 16, 0.72)" }}>
-          <Text
-            testID={callTestID}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}
-            numberOfLines={1}
-            style={{ color: callColor, fontSize: 32, fontWeight: "800", textAlign: "center" }}
-          >
-            {call}
-          </Text>
+      {(badge || call) ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "flex-end", alignItems: "flex-start", padding: 12 }}>
+          <View style={{ borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "rgba(18, 20, 16, 0.78)" }}>
+            <Text
+              testID={callTestID}
+              numberOfLines={1}
+              style={{ color: badge ? CREAM : callColor, fontSize: 22, fontWeight: "800" }}
+            >
+              {badge || call}
+            </Text>
+          </View>
         </View>
       ) : null}
       {rows.length > 0 && frame.width > 0 ? (
@@ -121,14 +147,10 @@ export function ResultLead({
         </Pressable>
       ) : photo}
       {rows.map((row) => (
-        <Text key={row.featureId} style={{ color: CREAM, fontSize: 16, lineHeight: 22, marginTop: 8 }}>
-          {`${row.number}. ${row.name}${cueSuffix(row.name, row.cue)}`}
-        </Text>
+        <CueGlance key={row.featureId} name={row.name} text={row.cue || row.name} />
       ))}
       {lines.map((line) => (
-        <Text key={`${line.area}-${line.text}`} style={{ color: CREAM, fontSize: 16, lineHeight: 22, marginTop: 8 }}>
-          {`${line.area}: ${line.text}`}
-        </Text>
+        <CueGlance key={`${line.area}-${line.text}`} name={line.area} text={line.text} />
       ))}
     </View>
   );
