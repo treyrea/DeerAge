@@ -14,6 +14,7 @@ import { format } from "date-fns";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { cuesForLean } from "../lib/range-lean-cues";
+import { poseRead } from "../lib/pose-why";
 import { HarvestPanel } from "../components/HarvestPanel";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { WrongCallCard } from "../components/WrongCallCard";
@@ -281,7 +282,11 @@ export const HistoryDetailScreen = () => {
                       ink="#FFFFFF"
                       muted="rgba(255,255,255,0.75)"
                       line="rgba(255,255,255,0.25)"
-                      check="#F5D7A1"
+                      tight={Boolean(poseRead({
+                        viewAngle: explainableAge?.viewAngle,
+                        headPosition: explainableAge?.headPosition,
+                        confidence: explainableAge?.overallConfidence,
+                      }))}
                     />
                     <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
                     <PoseWhy
@@ -484,7 +489,11 @@ export const HistoryDetailScreen = () => {
                   ink="#FFFFFF"
                   muted="rgba(255,255,255,0.75)"
                   line="rgba(255,255,255,0.2)"
-                  check="#F5D7A1"
+                  tight={Boolean(poseRead({
+                    viewAngle: explainableAge?.viewAngle,
+                    headPosition: explainableAge?.headPosition,
+                    confidence: explainableAge?.overallConfidence,
+                  }))}
                 />
                 <Text className="text-gray-500 text-xs mt-3">
                   {explainableAge

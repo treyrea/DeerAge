@@ -36,7 +36,10 @@ export type ReportedCue = {
 export type RangeCueRow = {
   trait: IllustratedTraitId;
   level: 1 | 2 | 3 | 4 | 5;
+  /** "Neck: swollen, distinct". The part is first so the two columns compare. */
   text: string;
+  /** The Offline Guide line these words were taken from. */
+  guide: string;
   side: LeanSide;
   seen: boolean;
 };
@@ -56,49 +59,53 @@ export type RangeLeanBlock = {
 
 type LineFrom = "label" | "caption";
 
-type PairTrait = {
-  trait: IllustratedTraitId;
+/** One body part. Same three, same order, on both sides of a pair. */
+type Glance = {
+  trait: "neck" | "chest" | "belly";
+  part: "Neck" | "Chest" | "Waist" | "Belly";
+  /** Guide words after the colon. The part name is not repeated here. */
+  phrase: string;
   from: LineFrom;
 };
 
-const PAIRS: { low: number; high: number; traits: PairTrait[] }[] = [
-  {
-    low: 1.5,
-    high: 2.5,
-    traits: [
-      { trait: "legs", from: "caption" },
-      { trait: "belly", from: "caption" },
-      { trait: "neck", from: "caption" },
-    ],
-  },
-  {
-    low: 2.5,
-    high: 3.5,
-    traits: [
-      { trait: "legs", from: "caption" },
-      { trait: "chest", from: "label" },
-      { trait: "neck", from: "caption" },
-    ],
-  },
-  {
-    low: 3.5,
-    high: 4.5,
-    traits: [
-      { trait: "neck", from: "caption" },
-      { trait: "chest", from: "label" },
-      { trait: "belly", from: "label" },
-    ],
-  },
-  {
-    low: 4.5,
-    high: 5.5,
-    traits: [
-      { trait: "neck", from: "caption" },
-      { trait: "belly", from: "label" },
-      { trait: "legs", from: "caption" },
-    ],
-  },
+const BOUNDS: { low: number; high: number }[] = [
+  { low: 1.5, high: 2.5 },
+  { low: 2.5, high: 3.5 },
+  { low: 3.5, high: 4.5 },
+  { low: 4.5, high: 5.5 },
 ];
+
+/**
+ * Neck, then chest, then waist/belly. The phrase is the guide's own words,
+ * shortened so a column never says the same cue twice.
+ */
+const GLANCE: Record<number, Glance[]> = {
+  1.5: [
+    { trait: "neck", part: "Neck", phrase: "thin, no swelling", from: "label" },
+    { trait: "chest", part: "Chest", phrase: "slim", from: "label" },
+    { trait: "belly", part: "Waist", phrase: "tucked up", from: "label" },
+  ],
+  2.5: [
+    { trait: "neck", part: "Neck", phrase: "slight swelling", from: "label" },
+    { trait: "chest", part: "Chest", phrase: "shoulder muscle", from: "label" },
+    { trait: "belly", part: "Waist", phrase: "thin", from: "label" },
+  ],
+  3.5: [
+    { trait: "neck", part: "Neck", phrase: "swollen, distinct", from: "caption" },
+    { trait: "chest", part: "Chest", phrase: "deep", from: "label" },
+    { trait: "belly", part: "Waist", phrase: "lean", from: "label" },
+  ],
+  4.5: [
+    { trait: "neck", part: "Neck", phrase: "blends into shoulders", from: "label" },
+    { trait: "chest", part: "Waist", phrase: "deep as chest", from: "label" },
+    { trait: "belly", part: "Belly", phrase: "full, no sag", from: "label" },
+  ],
+  5.5: [
+    { trait: "neck", part: "Neck", phrase: "brisket as one", from: "caption" },
+    { trait: "chest", part: "Chest", phrase: "one large mass", from: "label" },
+    { trait: "belly", part: "Belly", phrase: "often sags", from: "label" },
+  ],
+};
 
 const LEVEL_FOR: Record<number, 1 | 2 | 3 | 4 | 5> = {
   1.5: 1,
@@ -131,14 +138,18 @@ function guideLine(trait: IllustratedTraitId, level: 1 | 2 | 3 | 4 | 5, from: Li
   return scoreLabel(trait, level);
 }
 
-/** Phrases from the guide for this drawing. The row shows the short one. */
-function matchPhrases(trait: IllustratedTraitId, level: 1 | 2 | 3 | 4 | 5, shown: string): string[] {
-  const phrases = [shown, scoreLabel(trait, level), PICTURE_CAPTIONS[trait][level]];
+/** Guide lines for this drawing. A reported cue matches these, not the short label. */
+function matchPhrases(trait: IllustratedTraitId, level: 1 | 2 | 3 | 4 | 5): string[] {
+  const phrases = [scoreLabel(trait, level), PICTURE_CAPTIONS[trait][level]];
   const unique: string[] = [];
   for (const phrase of phrases) {
     if (phrase && !unique.includes(phrase)) unique.push(phrase);
   }
   return unique;
+}
+
+function glanceText(row: Glance): string {
+  return `${row.part}: ${row.phrase}`;
 }
 
 export function wordCount(text: string): number {
@@ -161,7 +172,7 @@ export function oneYearBounds(label: string | null | undefined): { low: number; 
   if (!match) return null;
   const low = Number(match[1]);
   const high = Number(match[2]);
-  const pair = PAIRS.find((row) => row.low === low && row.high === high);
+  const pair = BOUNDS.find((row) => row.low === low && row.high === high);
   if (!pair) return null;
   if (match[3] && high !== 5.5) return null;
   return { low: pair.low, high: pair.high };
@@ -233,7 +244,7 @@ function markSeen(rows: DraftRow[], cues: readonly ReportedCue[]): RangeCueRow[]
       if (hit && (!lean || lean === row.side)) return true;
       return !hit && traitFrom(cue) === row.trait && lean === row.side && !otherHit;
     });
-    return { trait: row.trait, level: row.level, text: row.text, side: row.side, seen };
+    return { trait: row.trait, level: row.level, text: row.text, guide: row.guide, side: row.side, seen };
   });
 }
 
@@ -245,22 +256,20 @@ export function rangeLeanBlock(input: {
   if (input.isRange === false) return null;
   const bounds = oneYearBounds(input.ageLabel);
   if (!bounds) return null;
-  const pair = PAIRS.find((row) => row.low === bounds.low && row.high === bounds.high);
+  const pair = BOUNDS.find((row) => row.low === bounds.low && row.high === bounds.high);
   if (!pair) return null;
   const cues = input.cues ?? [];
-  const draft: DraftRow[] = pair.traits.flatMap((item) => {
-    return (["younger", "older"] as const).map((side) => {
-      const years = side === "younger" ? pair.low : pair.high;
-      const level = levelFor(years);
-      const text = guideLine(item.trait, level, item.from);
-      return {
-        trait: item.trait,
-        level,
-        text,
-        side,
-        phrases: matchPhrases(item.trait, level, text),
-      };
-    });
+  const draft: DraftRow[] = (["younger", "older"] as const).flatMap((side) => {
+    const years = side === "younger" ? pair.low : pair.high;
+    const level = levelFor(years);
+    return (GLANCE[years] ?? []).map((item) => ({
+      trait: item.trait,
+      level,
+      text: glanceText(item),
+      guide: guideLine(item.trait, level, item.from),
+      side,
+      phrases: matchPhrases(item.trait, level),
+    }));
   });
   const marked = markSeen(draft, cues);
   const column = (side: LeanSide, years: number): RangeLeanColumn => ({

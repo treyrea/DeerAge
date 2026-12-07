@@ -93,7 +93,7 @@ export const FieldCallCard = ({
           <Text style={{ color: CALL_COLOR[call], fontSize: 28, fontWeight: "800", marginBottom: 4 }}>{call}</Text>
         )}
       </View>
-      <RangeLeanCoach ageLabel={ageLabel} isRange={isRangeFlag} cues={reportedCues} />
+      <RangeLeanCoach ageLabel={ageLabel} isRange={isRangeFlag} cues={reportedCues} tight={Boolean(why)} />
       <Text style={{ color: "#E5D4B8", marginTop: 12, lineHeight: 20 }}>{note || read.fieldCallNote}</Text>
       {isRange ? (
         <Text style={{ color: "#E5D4B8", marginTop: 8, lineHeight: 20 }}>The body fits both ages.</Text>

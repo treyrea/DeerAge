@@ -14,6 +14,7 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { cuesForLean } from "../lib/range-lean-cues";
+import { poseRead } from "../lib/pose-why";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -507,6 +508,11 @@ export const ResultsScreen = () => {
                   ageLabel={currentResult.explainableAge?.ageLabel}
                   isRange={currentResult.explainableAge?.isRange}
                   cues={cuesForLean(currentResult.explainableAge)}
+                  tight={Boolean(poseRead({
+                    viewAngle: currentResult.explainableAge?.viewAngle,
+                    headPosition: currentResult.explainableAge?.headPosition,
+                    confidence: currentResult.explainableAge?.overallConfidence,
+                  }))}
                 />
               )}
               <ChallengeShare

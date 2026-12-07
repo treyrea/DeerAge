@@ -30,8 +30,22 @@ describe("RangeLeanCoach", () => {
     expect(tree.toJSON()).toBeNull();
   });
 
-  it("starts collapsed and opens the two columns", () => {
+  it("starts open so the two columns are on screen", () => {
     const tree = render(<RangeLeanCoach ageLabel="3.5–4.5" />);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain("What tips it?");
+    expect(json).toContain("Leans 3.5");
+    expect(json).toContain("Leans 4.5");
+    expect(json).toContain("Neck: swollen, distinct");
+    expect(json).toContain("Chest: deep");
+    expect(json).toContain("Waist: lean");
+    expect(json).toContain("Neck: blends into shoulders. Leans 4.5.");
+    expect(json).toContain("Waist: deep as chest");
+    expect(json).toContain("Belly: full, no sag");
+  });
+
+  it("starts closed when the screen is already full", () => {
+    const tree = render(<RangeLeanCoach ageLabel="3.5–4.5" tight />);
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain("What tips it?");
     expect(json).not.toContain("Leans 3.5");
@@ -39,19 +53,17 @@ describe("RangeLeanCoach", () => {
     TestRenderer.act(() => {
       toggle.props.onPress?.();
     });
-    const open = JSON.stringify(tree.toJSON());
-    expect(open).toContain("Leans 3.5");
-    expect(open).toContain("Leans 4.5");
-    expect(open).toContain("Blends into shoulders. Leans 4.5.");
+    expect(JSON.stringify(tree.toJSON())).toContain("Chest: deep");
   });
 
-  it("adds a seen check only for a cue the report supports", () => {
+  it("adds a gold seen check only for a cue the report supports", () => {
     const tree = render(
-      <RangeLeanCoach ageLabel="3.5-4.5" cues={[{ text: "Blends into shoulders" }]} initiallyExpanded />,
+      <RangeLeanCoach ageLabel="3.5-4.5" cues={[{ text: "Blends into shoulders" }]} />,
     );
     const json = JSON.stringify(tree.toJSON());
-    expect(json).toContain("Blends into shoulders. Leans 4.5. Seen.");
-    expect(json).toContain("Lean waist. Leans 3.5.");
-    expect(json).not.toContain("Lean waist. Leans 3.5. Seen.");
+    expect(json).toContain("Neck: blends into shoulders. Leans 4.5. Seen.");
+    expect(json).toContain("#D4AF37");
+    expect(json).toContain("Waist: lean. Leans 3.5.");
+    expect(json).not.toContain("Waist: lean. Leans 3.5. Seen.");
   });
 });
