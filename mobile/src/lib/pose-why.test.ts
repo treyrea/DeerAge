@@ -23,14 +23,14 @@ describe("pose why", () => {
     expect(read?.marks.map((mark) => mark.label)).toEqual(["Quartering, side hidden"]);
     expect(read?.marks[0].hidden).toEqual(["side"]);
     expect(read?.marks[0].label).not.toMatch(/away|toward|chest/i);
-    expect(read?.confidence?.label).toBe("58% from angle");
+    expect(read?.confidence?.label).toBe("58% sure · weak angle");
   });
 
   it("says away or toward only when the model reported that direction", () => {
     const away = poseRead({ viewAngle: "quartering away", confidence: 0 });
     const toward = poseRead({ viewAngle: "QUARTERING-TOWARD" });
     expect(away?.marks[0].label).toBe("Away, chest hidden");
-    expect(away?.marks[0].hidden).toEqual(["chest", "neck"]);
+    expect(away?.marks[0].hidden).toEqual(["chest"]);
     expect(away?.confidence).toBeNull();
     expect(toward?.marks[0].label).toBe("Toward, rump hidden");
     expect(toward?.marks[0].hidden).toEqual(["rump"]);
@@ -42,8 +42,9 @@ describe("pose why", () => {
     const down = poseRead({ viewAngle: "BROADSIDE", headPosition: "DOWN_FEEDING", confidence: 58 });
     expectRead(down);
     expect(down?.marks.map((mark) => mark.label)).toEqual(["Head down, neck hidden"]);
-    expect(down?.marks[0].hidden).toEqual(["neck", "face"]);
-    expect(down?.confidence?.label).toBe("58% from head");
+    expect(down?.marks[0].hidden).toEqual(["neck"]);
+    expect(down?.confidence?.label).toBe("58% sure · weak angle");
+    expect(down?.confidence?.label).not.toMatch(/from head/i);
     expect(poseRead({ viewAngle: "BROADSIDE", headPosition: "SLIGHT_DIP", confidence: 80 })).toBeNull();
     expect(poseRead({ headPosition: "UP", confidence: 70 })).toBeNull();
   });
@@ -51,7 +52,8 @@ describe("pose why", () => {
   it("shows both reported problems and ties the percent to the pose", () => {
     const both = poseRead({ viewAngle: "QUARTERING", headPosition: "HEAD_DOWN", confidence: 58 });
     expect(both?.marks.map((mark) => mark.id)).toEqual(["angle", "head"]);
-    expect(both?.confidence?.label).toBe("58% weak pose");
+    expect(both?.marks).toHaveLength(2);
+    expect(both?.confidence?.label).toBe("58% sure · weak angle");
     expectRead(both);
   });
 
@@ -59,7 +61,7 @@ describe("pose why", () => {
     const low = poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: 42 });
     expectRead(low);
     expect(low?.marks).toEqual([]);
-    expect(low?.confidence?.label).toBe("42% low read");
+    expect(low?.confidence?.label).toBe("42% sure · low");
     expect(low?.confidence?.label).not.toMatch(/angle|head/i);
     expect(poseRead({ viewAngle: "BROADSIDE", confidence: 80 })).toBeNull();
     expect(poseRead({ viewAngle: "BROADSIDE", confidence: 51 })).toBeNull();

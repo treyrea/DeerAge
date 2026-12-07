@@ -48,7 +48,7 @@ function angleMark(viewAngle: string | null | undefined): PoseMark | null {
   const angle = token(viewAngle);
   if (!angle || angle === "BROADSIDE" || angle === "SIDE" || angle === "SIDE_ON" || angle === "CANT_TELL") return null;
   if (angle === "QUARTERING_AWAY" || angle === "AWAY") {
-    return { id: "angle", glyph: "quartering-away", label: "Away, chest hidden", hidden: ["chest", "neck"] };
+    return { id: "angle", glyph: "quartering-away", label: "Away, chest hidden", hidden: ["chest"] };
   }
   if (angle === "QUARTERING_TOWARD" || angle === "QUARTERING_TOWARDS" || angle === "TOWARD" || angle === "TOWARDS") {
     return { id: "angle", glyph: "quartering-toward", label: "Toward, rump hidden", hidden: ["rump"] };
@@ -68,7 +68,7 @@ function angleMark(viewAngle: string | null | undefined): PoseMark | null {
 function headMark(headPosition: string | null | undefined): PoseMark | null {
   const head = token(headPosition);
   if (head === "DOWN_FEEDING" || head === "HEAD_DOWN" || head === "DOWN") {
-    return { id: "head", glyph: "head-down", label: "Head down, neck hidden", hidden: ["neck", "face"] };
+    return { id: "head", glyph: "head-down", label: "Head down, neck hidden", hidden: ["neck"] };
   }
   return null;
 }
@@ -76,17 +76,11 @@ function headMark(headPosition: string | null | undefined): PoseMark | null {
 function confidenceMark(confidence: number | null | undefined, angle: PoseMark | null, head: PoseMark | null): PoseMark | null {
   const percent = reportedAgeConfidence(confidence);
   if (percent == null) return null;
-  if (angle && head) {
-    return { id: "confidence", glyph: "low-read", label: `${percent}% weak pose`, hidden: [] };
-  }
-  if (angle) {
-    return { id: "confidence", glyph: "low-read", label: `${percent}% from angle`, hidden: [] };
-  }
-  if (head) {
-    return { id: "confidence", glyph: "low-read", label: `${percent}% from head`, hidden: [] };
+  if (angle || head) {
+    return { id: "confidence", glyph: "low-read", label: `${percent}% sure · weak angle`, hidden: [] };
   }
   if (isLowReportedConfidence(percent)) {
-    return { id: "confidence", glyph: "low-read", label: `${percent}% low read`, hidden: [] };
+    return { id: "confidence", glyph: "low-read", label: `${percent}% sure · low`, hidden: [] };
   }
   return null;
 }

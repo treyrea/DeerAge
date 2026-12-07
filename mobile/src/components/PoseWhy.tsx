@@ -1,6 +1,6 @@
 /**
  * The weak-pose reason, at the age itself.
- * A picture, a two-to-five word label, then a tappable broadside.
+ * One guide drawing, a short label, then a button for the better photo.
  */
 
 import React from "react";
@@ -19,43 +19,51 @@ interface PoseWhyProps {
   accent?: string;
 }
 
+const ICON_W = 104;
+const ICON_H = 82;
+
 const ROW = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
-  minHeight: 48,
+  minHeight: ICON_H,
   marginTop: 8,
 };
 
-function MarkRow({
+function ReasonRow({
   mark,
   ink,
-  muted,
   accent,
-  width,
-  height,
+  note,
 }: {
   mark: PoseMark;
   ink: string;
-  muted: string;
   accent: string;
-  width: number;
-  height: number;
+  note?: string;
 }) {
+  const spoken = note ? `${mark.label}. ${note}` : mark.label;
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={mark.label} style={ROW}>
+    <View accessible accessibilityRole="image" accessibilityLabel={spoken} style={ROW}>
       {mark.glyph === "low-read" ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width, height, alignItems: "center", justifyContent: "center" }}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ width: ICON_W, height: ICON_H, alignItems: "center", justifyContent: "center" }}
+        >
           <Ionicons name="speedometer-outline" size={32} color={accent} />
         </View>
       ) : (
-        <DeerPose glyph={mark.glyph} hidden={mark.hidden} ink={ink} muted={muted} accent={accent} width={width} height={height} />
+        <DeerPose hidden={mark.hidden} width={ICON_W} height={ICON_H} />
       )}
-      <Text
-        accessible={false}
-        style={{ color: ink, fontSize: 17, fontWeight: "700", lineHeight: 22, marginLeft: 10, flex: 1 }}
-      >
-        {mark.label}
-      </Text>
+      <View style={{ flex: 1, marginLeft: 10 }}>
+        <Text accessible={false} style={{ color: ink, fontSize: 17, fontWeight: "700", lineHeight: 22 }}>
+          {mark.label}
+        </Text>
+        {note ? (
+          <Text accessible={false} style={{ color: accent, fontSize: 17, fontWeight: "700", lineHeight: 22, marginTop: 2 }}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -66,29 +74,50 @@ export function PoseWhy({
   confidence,
   onRetake,
   ink = "#F5F5DC",
-  muted = "#8E877C",
   accent = "#E0A45A",
 }: PoseWhyProps) {
   const read = poseRead({ viewAngle, headPosition, confidence });
   if (!read) return null;
+  const note = read.confidence?.label;
+  const last = read.marks.length - 1;
   return (
     <View testID="age-low-confidence" style={{ marginTop: 4 }}>
-      {read.marks.map((mark) => (
-        <MarkRow key={mark.id} mark={mark} ink={ink} muted={muted} accent={accent} width={88} height={58} />
-      ))}
-      {read.confidence ? (
-        <MarkRow mark={read.confidence} ink={ink} muted={muted} accent={accent} width={88} height={44} />
+      {read.marks.length === 0 && note ? (
+        <ReasonRow mark={read.confidence!} ink={ink} accent={accent} />
       ) : null}
+      {read.marks.map((mark, index) => (
+        <ReasonRow
+          key={mark.id}
+          mark={mark}
+          ink={ink}
+          accent={accent}
+          note={index === last ? note : undefined}
+        />
+      ))}
       <Pressable
         testID="pose-retake"
         accessibilityRole="button"
         accessibilityLabel={read.retake.label}
         onPress={onRetake}
         disabled={!onRetake}
-        style={ROW}
+        style={{
+          marginTop: 12,
+          minHeight: 52,
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: accent,
+          backgroundColor: "rgba(224,164,90,0.16)",
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 10,
+          paddingVertical: 8,
+        }}
       >
-        <DeerPose glyph="broadside" hidden={[]} ink={ink} muted={muted} accent={accent} width={64} height={42} />
-        <Text accessible={false} style={{ color: accent, fontSize: 17, fontWeight: "700", lineHeight: 22, marginLeft: 10, flex: 1 }}>
+        <DeerPose hidden={[]} width={ICON_W} height={ICON_H} />
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="camera" size={22} color={accent} style={{ marginLeft: 10 }} />
+        </View>
+        <Text accessible={false} style={{ color: accent, fontSize: 17, fontWeight: "700", lineHeight: 22, marginLeft: 8, flex: 1 }}>
           {read.retake.label}
         </Text>
       </Pressable>
