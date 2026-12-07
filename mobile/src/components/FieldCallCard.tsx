@@ -1,11 +1,14 @@
 import React from "react";
 import { Image, Text, View } from "react-native";
 import { PoseWhy } from "./PoseWhy";
-import { poseRead } from "../lib/pose-why";
+import { hasPoseProblem, poseRead } from "../lib/pose-why";
+import { sureLabel } from "../lib/low-confidence-retake";
 import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
 import { bulletsFrom, fieldRead, type CueBullet, type FieldCall } from "../utils/field-call";
 import { shortCue } from "../utils/body-cues";
 import { CREAM, SECONDARY } from "../theme/contrast";
+import { RangeLeanCoach } from "./RangeLeanCoach";
+import type { ReportedCue } from "../lib/range-lean-cues";
 
 function traitFor(name: string): IllustratedTraitId | null {
   const key = name.toLowerCase();
@@ -33,10 +36,18 @@ interface FieldCallCardProps {
   /** Percent the pipeline reported. Falls back to confidence when omitted. */
   readConfidence?: number | null;
   onRetake?: () => void;
+  /** The next scan will not spend a free analysis. */
+  freeRetake?: boolean;
   ageLabel?: string;
   hunterCue?: string;
   /** The photo already shows the call. */
   hideCall?: boolean;
+  /** The photo already shows the age under the call. */
+  hideAge?: boolean;
+  /** Engine flag. False hides the lean block even if the label contains a dash. */
+  isRange?: boolean;
+  /** Cues the engine reported. A check appears only when one of these supports a row. */
+  reportedCues?: readonly ReportedCue[] | null;
 }
 
 const CALL_COLOR: Record<FieldCall, string> = {
@@ -60,9 +71,13 @@ export const FieldCallCard = ({
   headPosition,
   readConfidence,
   onRetake,
+  freeRetake = false,
   ageLabel,
   hunterCue,
   hideCall = false,
+  hideAge = false,
+  isRange: isRangeFlag,
+  reportedCues,
 }: FieldCallCardProps) => {
   const read = fieldRead(ageYears, confidence, minimum);
   const call = fieldCall ?? read.fieldCall;
@@ -70,21 +85,29 @@ export const FieldCallCard = ({
   const isRange = Boolean(ageLabel && /[–-]/.test(ageLabel));
   const lines: CueBullet[] = bulletsFrom(cueBullets, fallbackCues);
   const reported = readConfidence === undefined ? confidence : readConfidence;
-  const why = poseRead({ viewAngle, headPosition, confidence: reported });
+  const why = poseRead({ viewAngle, headPosition, confidence: reported, ageLabel, isRange: isRangeFlag });
   return (
     <View style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: "#8B7355" }}>
       <Text style={{ color: SECONDARY, fontSize: 13, fontWeight: "700" }}>
         Your lease minimum: {read.leaseMinimum >= 6.5 ? "6.5+" : read.leaseMinimum.toFixed(1)}
       </Text>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: 8 }}>
-        <View>
-          <Text style={{ color: "#F5F5DC", fontSize: 40, fontWeight: "800" }}>{shownAge}</Text>
-          <Text style={{ color: CREAM, fontSize: 13 }}>{isRange ? "Age range" : "Age class"}</Text>
+      {hideCall ? null : (
+        <Text style={{ color: CALL_COLOR[call], fontSize: 44, fontWeight: "800", marginTop: 8 }}>{call}</Text>
+      )}
+      {hideAge ? null : (
+        <View style={{ marginTop: hideCall ? 8 : 4 }}>
+          <Text style={{ color: "#F5F5DC", fontSize: 28, fontWeight: "800" }}>{shownAge}</Text>
+          <Text style={{ color: CREAM, fontSize: 13 }}>{isRange ? "Years" : "Age"}</Text>
         </View>
-        {hideCall ? null : (
-          <Text style={{ color: CALL_COLOR[call], fontSize: 28, fontWeight: "800", marginBottom: 4 }}>{call}</Text>
-        )}
-      </View>
+      )}
+      <RangeLeanCoach
+        ageLabel={ageLabel}
+        isRange={isRangeFlag}
+        cues={reportedCues}
+        viewAngle={viewAngle}
+        headPosition={headPosition}
+        tight={hasPoseProblem({ viewAngle, headPosition })}
+      />
       <Text style={{ color: "#E5D4B8", marginTop: 12, lineHeight: 20 }}>{note || read.fieldCallNote}</Text>
       {isRange ? (
         <Text style={{ color: "#E5D4B8", marginTop: 8, lineHeight: 20 }}>The body fits both ages.</Text>
@@ -116,6 +139,9 @@ export const FieldCallCard = ({
         viewAngle={viewAngle}
         headPosition={headPosition}
         confidence={reported}
+        ageLabel={ageLabel}
+        isRange={isRangeFlag}
+        freeRetake={freeRetake}
         onRetake={onRetake}
         ink="#F5F5DC"
         muted="#8E877C"
@@ -127,8 +153,8 @@ export const FieldCallCard = ({
       {scoreLabel ? (
         <Text style={{ color: SECONDARY, marginTop: 10, fontSize: 13 }}>{scoreLabel}</Text>
       ) : null}
-      {!why && confidence > 0 ? (
-        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 13 }}>{confidence}% read from the photo</Text>
+      {!why && sureLabel(confidence) ? (
+        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 13 }}>{sureLabel(confidence)}</Text>
       ) : null}
     </View>
   );

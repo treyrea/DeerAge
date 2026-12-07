@@ -5,6 +5,7 @@ import {
   GROUP_LINE,
   ageCallBadge,
   firstResultHeadline,
+  freeScanFacts,
   freeScansLeftLine,
   keepScanningLabel,
   lowestStorePrice,
@@ -82,6 +83,28 @@ describe("scan timeline", () => {
     expect(NO_SURPRISES.toLowerCase()).not.toMatch(/auto-charged|never charged/);
   });
 
+  it("leads with the buck and uses one free-scan count for the row and the exit", () => {
+    const remaining = 2;
+    const facts = freeScanFacts(remaining);
+    const timeline = scanTimeline({ remainingFree: remaining, known: "3.5 yrs · SHOOTER" });
+    const keep = keepScanningLabel(remaining);
+    expect(facts).toEqual({ used: 1, remaining: 2, total: 3 });
+    expect(timeline.steps.map((step) => step.label)).toEqual([
+      "3.5 yrs · SHOOTER",
+      "2 free left",
+      "Plan after 3 free",
+      "No charge unless you pick",
+    ]);
+    expect(keep).toBe("Keep scanning free (2 left)");
+    expect(timeline.steps[1]?.label).toContain(String(facts.remaining));
+    expect(keep).toContain(`${facts.remaining} left`);
+    expect(timeline.steps[2]?.label).toContain(String(facts.total));
+    expect(timeline.steps.map((step) => step.label).join(" ")).not.toMatch(/Scan 3/);
+    expect(timeline.steps[0]?.current).toBe(true);
+    expect(timeline.steps[1]?.small).toBe(true);
+    expect(timeline.steps[1]?.label.split(/\s+/).length).toBeLessThanOrEqual(5);
+  });
+
   it("checks off the scan that is done", () => {
     const timeline = scanTimeline({ remainingFree: 2, lowestPrice: "€2,99" });
     expect(timeline.steps[0]).toEqual({
@@ -152,6 +175,8 @@ describe("lowest store price", () => {
 describe("first-result headline and scans left", () => {
   it("keeps the headline to a glance and puts the age on the badge", () => {
     expect(firstResultHeadline("3.5")).toBe(GENERIC_RESULT_HEADLINE);
+    expect(GENERIC_RESULT_HEADLINE).toBe("You know this buck");
+    expect(GENERIC_RESULT_HEADLINE).not.toMatch(/scan/i);
     expect(firstResultHeadline("3.5").split(/\s+/).length).toBeLessThanOrEqual(6);
     expect(ageCallBadge("3.5", "SHOOTER")).toBe("3.5 yrs · SHOOTER");
     expect(ageCallBadge("3.5–4.5", "LET WALK")).toBe("3.5–4.5 yrs · LET WALK");

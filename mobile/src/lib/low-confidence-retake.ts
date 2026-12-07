@@ -19,6 +19,19 @@ export function reportedAgeConfidence(raw: unknown): number | null {
   return Math.max(1, Math.min(100, Math.round(value)));
 }
 
+/** "58% sure", or nothing. Never "0% sure" and never a stand-in percent. */
+export function sureLabel(raw: unknown): string | null {
+  const percent = reportedAgeConfidence(raw);
+  return percent == null ? null : `${percent}% sure`;
+}
+
+/** A one-year (or wider) age label. An exact age is not wide. */
+export function isWideAgeRange(input: { ageLabel?: string | null; isRange?: boolean | null }): boolean {
+  if (input.isRange === false) return false;
+  if (input.isRange === true) return true;
+  return /\d+(?:\.\d+)?\s*[–-]\s*\d/.test(input.ageLabel ?? "");
+}
+
 /** Facing the camera, or quartering toward it. Broadside is not this. */
 export function isFrontQuarter(viewAngle: string | null | undefined): boolean {
   const angle = (viewAngle ?? "").trim().toUpperCase().replace(/[\s-]+/g, "_");
@@ -36,10 +49,12 @@ export function isLowReportedConfidence(confidence: number | null | undefined): 
 export function broadsideRetakeTip(input: {
   confidence?: number | null;
   viewAngle?: string | null;
+  ageLabel?: string | null;
+  isRange?: boolean | null;
 }): string | null {
-  const low = isLowReportedConfidence(input.confidence);
   const front = isFrontQuarter(input.viewAngle);
-  if (!low && !front) return null;
-  if (low) return LOW_CONFIDENCE_RETAKE_TIP;
+  const wide = isWideAgeRange(input);
+  if (!front && !wide) return null;
+  if (isLowReportedConfidence(input.confidence)) return LOW_CONFIDENCE_RETAKE_TIP;
   return BROADSIDE_RETAKE_ACTION;
 }

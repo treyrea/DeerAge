@@ -4,10 +4,21 @@
  * Each label is the visible words and the VoiceOver name: two to five words.
  */
 
-import { isLowReportedConfidence, reportedAgeConfidence } from "./low-confidence-retake";
+import { isWideAgeRange, reportedAgeConfidence } from "./low-confidence-retake";
 
 export const BEST_POSE_LABEL = "Best: broadside, head up";
 export const RETAKE_BUTTON_LABEL = "Retake photo";
+export const RETAKE_FREE_LABEL = "Retake free";
+
+/** Free only when the next scan would spend a free analysis, not a pack credit. */
+export function showFreeRetake(input: { entitled: boolean; scanCredits: number }): boolean {
+  if (input.entitled) return false;
+  return !(Number.isFinite(input.scanCredits) && input.scanCredits > 0);
+}
+
+export function retakeButtonLabel(freeRetake: boolean): string {
+  return freeRetake ? RETAKE_FREE_LABEL : RETAKE_BUTTON_LABEL;
+}
 
 export type HiddenPart = "chest" | "neck" | "face" | "rump" | "side";
 
@@ -74,33 +85,43 @@ function headMark(headPosition: string | null | undefined): PoseMark | null {
   return null;
 }
 
-function confidenceMark(confidence: number | null | undefined, angle: PoseMark | null, head: PoseMark | null): PoseMark | null {
+function confidenceMark(
+  confidence: number | null | undefined,
+  pose: boolean,
+  wide: boolean,
+): PoseMark | null {
   const percent = reportedAgeConfidence(confidence);
-  if (percent == null) return null;
-  if (angle || head) {
-    return { id: "confidence", glyph: "low-read", label: `${percent}% sure · weak angle`, hidden: [] };
-  }
-  if (isLowReportedConfidence(percent)) {
-    return { id: "confidence", glyph: "low-read", label: `${percent}% sure · low`, hidden: [] };
-  }
-  return null;
+  if (percent == null || (!pose && !wide)) return null;
+  const reason = pose ? "weak angle" : "wide range";
+  return { id: "confidence", glyph: "low-read", label: `${percent}% sure · ${reason}`, hidden: [] };
+}
+
+/** Head-down or a weak angle. A wide range and a percent do not count. */
+export function hasPoseProblem(input: { viewAngle?: string | null; headPosition?: string | null }): boolean {
+  return Boolean(angleMark(input.viewAngle) || headMark(input.headPosition));
 }
 
 const RETAKE: PoseMark = { id: "best", glyph: "broadside", label: BEST_POSE_LABEL, hidden: [] };
 
 /**
- * Null when the photo is a firm broadside with the head up, or when the
- * pipeline did not report a weak pose or a low percent.
+ * Null on a firm broadside exact age. A weak pose or a one-year range asks
+ * for a retake. A percent never does, and 0 is not a percent.
  */
 export function poseRead(input: {
   viewAngle?: string | null;
   headPosition?: string | null;
   confidence?: number | null;
+  ageLabel?: string | null;
+  isRange?: boolean | null;
 }): PoseRead | null {
   const angle = angleMark(input.viewAngle);
   const head = headMark(input.headPosition);
-  const confidence = confidenceMark(input.confidence, angle, head);
+  const wide = isWideAgeRange(input);
   const marks = [angle, head].filter((mark): mark is PoseMark => mark != null);
-  if (marks.length === 0 && !confidence) return null;
+  if (wide && marks.length === 0) {
+    marks.push({ id: "range", glyph: "low-read", label: "Spans one year", hidden: [] });
+  }
+  const confidence = confidenceMark(input.confidence, Boolean(angle || head), wide);
+  if (marks.length === 0) return null;
   return { marks, confidence, retake: RETAKE };
 }

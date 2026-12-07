@@ -10,6 +10,7 @@ import {
   qualificationHeading,
   qualificationNote,
   qualificationSummary,
+  rackSoftRead,
   scoreEstimateLine,
   shareMinimumLabel,
   viewpointCount,
@@ -107,6 +108,25 @@ describe("score camera tip", () => {
     const copy = `${SCORE_PRO_TIP_STEADY} ${SCORE_PRO_TIP_WHY}`;
     expect(SCORE_PRO_TIP_STEADY).toBe("Hold steady for the 2-second burst so the frames stay sharp.");
     expect(copy).not.toMatch(/parallax|3d|different angles|movement helps/i);
+  });
+});
+
+describe("softer rack read", () => {
+  it("stays neutral and names the reason, with a range only when the score has one", () => {
+    expect(rackSoftRead({ measurementQuality: "good", angleQuality: "straight_on" })).toBeNull();
+    const fair = rackSoftRead({ measurementQuality: "fair", angleQuality: "straight_on", net: 142 });
+    expect(fair).toEqual({ label: "Needs a front view", range: null, alarm: false });
+    expect(fair?.label.split(/\s+/).length).toBeLessThanOrEqual(4);
+    const angled = rackSoftRead({
+      measurementQuality: "fair",
+      angleQuality: "angled",
+      headPosition: "DOWN_FEEDING",
+      net: { min: 135, max: 150 },
+    });
+    expect(angled?.alarm).toBe(false);
+    expect(angled?.label).toBe("Head down · angled");
+    expect(angled?.range).toBe("135–150 in");
+    expect(rackSoftRead({ measurementQuality: "poor", angleQuality: "poor" })?.alarm).toBe(true);
   });
 });
 

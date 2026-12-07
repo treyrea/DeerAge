@@ -67,15 +67,20 @@ describe("PaywallOffer exact age comparison", () => {
   it("hides the comparison and keeps the photo until the flag is on", () => {
     const hidden = renderOffer(false);
     const hiddenJson = JSON.stringify(hidden.toJSON());
-    expect(hiddenJson).toContain("Right on 8 in 10 bucks");
-    expect(hiddenJson).not.toContain("exact-age-compare");
+    expect(hiddenJson).not.toContain("Right on 8 in 10");
+    expect(hiddenJson).not.toContain("55%");
+    expect(hiddenJson).toContain("8 of 10 right");
+    expect(hiddenJson).toContain("About 4 of 10 right");
+    expect(hiddenJson).toContain("Super accurate");
+    expect(hiddenJson).toContain("The Roachster");
+    expect(hiddenJson.indexOf("paywall-review")).toBeGreaterThan(hiddenJson.indexOf("age-targets"));
+    expect(hiddenJson.indexOf("paywall-plan-season")).toBeGreaterThan(hiddenJson.indexOf("paywall-review"));
     expect(flat(hidden.root.findByProps({ testID: "paywall-hero" }).props.style).height).toBe(PAYWALL_HERO_HEIGHT);
 
     const shown = renderOffer(true);
     const shownJson = JSON.stringify(shown.toJSON());
-    expect(shownJson.indexOf("exact-age-compare")).toBeGreaterThan(shownJson.indexOf("proof-line"));
-    expect(shownJson).toContain("DeerAge 55%");
-    expect(shownJson).toContain("Wildlife pros 36%");
+    expect(shownJson).not.toContain("55%");
+    expect(shownJson).not.toContain("Right on 8 in 10");
     expect(flat(shown.root.findByProps({ testID: "paywall-hero" }).props.style).height).toBe(paywallHeroHeight(true, true));
     expect(shownJson).toContain(SEASON_PASS_DETAIL);
     expect(shownJson).not.toContain("Season ends Jan 31. One payment, no renewal");
@@ -119,6 +124,7 @@ describe("PaywallOffer exact age comparison", () => {
     expect(row.props.accessibilityLabel).toBe(PRE_SHOT_RECORDS_ACCESSIBILITY);
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain(PRE_SHOT_RECORDS_LABEL);
-    expect(json).toContain("Right on 8 in 10 bucks");
+    expect(json).not.toContain("Right on 8 in 10");
+    expect(json).not.toContain("55%");
   });
 });

@@ -173,8 +173,84 @@ function plain(value: string): string {
   return stripMarkdown(value).replace(/\s+/g, " ").trim();
 }
 
-/** One numbered row per overlay, in payload order. The anchor is the box center unless one was sent. */
+export type MethodChipId = "neck" | "chest" | "belly" | "legs";
+
+const METHOD_CHIP_IDS: MethodChipId[] = ["neck", "chest", "belly", "legs"];
+
+/**
+ * A finished chip word, not a clipped sentence. Each label is 1–3 words.
+ * The first matching phrase wins. Nothing here slices the source text.
+ */
+const CHIP_PHRASES: { part: MethodChipId; test: RegExp; label: string }[] = [
+  { part: "neck", test: /\b(thick|muscular|swollen|swelling)\b/i, label: "Thick" },
+  { part: "neck", test: /\b(blend|blends|blending)\b/i, label: "Blends in" },
+  { part: "neck", test: /\b(thin|slender|slight)\b/i, label: "Thin" },
+  { part: "chest", test: /\b(deep|deeper|prominent|heavy|heavier|broad)\b/i, label: "Deep" },
+  { part: "chest", test: /\b(slim|thin)\b/i, label: "Slim" },
+  { part: "belly", test: /\bstraight\b|\blevel\b|\bno sag|\bnot sag/i, label: "Straight" },
+  { part: "belly", test: /\btuck/i, label: "Tucked" },
+  { part: "belly", test: /\bsag/i, label: "Sagging" },
+  { part: "belly", test: /\bfull\b|\bas deep\b|\bnearly as deep\b/i, label: "Full" },
+  { part: "belly", test: /\blean\b/i, label: "Lean" },
+  { part: "legs", test: /\b(short|shorter)\b/i, label: "Short-looking" },
+  { part: "legs", test: /\b(long|longer)\b/i, label: "Long-looking" },
+  { part: "legs", test: /\b(proportion|equal)\b/i, label: "Proportional" },
+];
+
+export const CHIP_NOT_VISIBLE = "Not visible";
+
+/** One complete finding for a method chip. Null when the sentence names no known cue. */
+export function chipFinding(part: MethodChipId, text: string, visible?: boolean): string | null {
+  if (visible === false || /\bnot visible\b|\bhidden\b|\bforeshortened\b/i.test(text)) return CHIP_NOT_VISIBLE;
+  const phrase = CHIP_PHRASES.find((row) => row.part === part && row.test.test(text));
+  return phrase?.label ?? null;
+}
+
+/** One to three words from the read, keyed to the four method parts. */
+export function methodChipFindings(rows: { featureId: string; name?: string; cue?: string; visible?: boolean }[]): Partial<Record<MethodChipId, string>> {
+  const out: Partial<Record<MethodChipId, string>> = {};
+  for (const row of rows) {
+    const number = methodPartNumber(row.featureId, row.name ?? "");
+    if (!number) continue;
+    const id = METHOD_CHIP_IDS[number - 1];
+    if (!id || out[id]) continue;
+    const finding = chipFinding(id, row.cue ?? "", row.visible);
+    if (finding) out[id] = finding;
+  }
+  return out;
+}
+
+/** Neck 1, chest 2, belly 3, legs 4. Other parts stay unnumbered by this map. */
+export function methodPartNumber(featureId: string, name = ""): 1 | 2 | 3 | 4 | null {
+  const id = featureId.trim().toLowerCase();
+  if (id === "neck" || id.includes("neck")) return 1;
+  if (id === "chest" || id.includes("chest")) return 2;
+  if (id === "belly" || id.includes("belly") || id.includes("flank") || id.includes("waist")) return 3;
+  if (id === "legs" || id === "leg" || id.includes("leg")) return 4;
+  const label = name.trim().toLowerCase();
+  if (label.startsWith("neck")) return 1;
+  if (label.startsWith("chest")) return 2;
+  if (label.startsWith("belly") || label.startsWith("waist") || label.startsWith("flank")) return 3;
+  if (label.startsWith("leg")) return 4;
+  return null;
+}
+
+/**
+ * Numbered rows. Neck, chest, belly, and legs keep 1–4 so the method chips
+ * match the dots. Any other part takes the next free number.
+ */
 export function regionRows(overlays: BodyRegionInput[]): BodyRegionRow[] {
+  const parts = overlays.map((row) => methodPartNumber(row.featureId, clean(row.name) || row.featureId));
+  const used = new Set<number>(parts.filter((part): part is 1 | 2 | 3 | 4 => part != null));
+  let next = 1;
+  const numbers = parts.map((part) => {
+    if (part != null) return part;
+    while (used.has(next)) next += 1;
+    const number = next;
+    used.add(number);
+    next += 1;
+    return number;
+  });
   return overlays.map((row, index) => {
     const name = clean(row.name) || row.featureId;
     const provided = row.shortCue ? shortCue(row.shortCue) : "";
@@ -184,7 +260,7 @@ export function regionRows(overlays: BodyRegionInput[]): BodyRegionRow[] {
     const lean = ageLean(row);
     return {
       featureId: row.featureId,
-      number: index + 1,
+      number: numbers[index] ?? index + 1,
       name,
       cue,
       detail,

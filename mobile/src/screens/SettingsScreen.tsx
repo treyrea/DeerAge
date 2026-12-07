@@ -467,7 +467,7 @@ export const SettingsScreen = () => {
                 <Ionicons name="information-circle" size={20} color="#D4AF37" />
                 <Text className="text-xs flex-1 ml-2" style={{ color: "#E5D4B8" }}>
                   For best accuracy, capture broadside photos in good lighting with minimal brush
-                  occlusion. The AI confidence score indicates reliability of the estimate.
+                  occlusion. The percent is how sure.
                 </Text>
               </View>
             </View>

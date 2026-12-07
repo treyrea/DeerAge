@@ -18,27 +18,29 @@ const ICON: Record<TimelineIcon, keyof typeof Ionicons.glyphMap> = {
 function ScanStep({ step, last, compact }: { step: TimelineStep; last: boolean; compact: boolean }) {
   const done = step.icon === "check";
   const current = step.current === true || step.icon === "now";
+  const small = step.small === true;
+  const dot = small ? 16 : 22;
   return (
     <View style={{ flexDirection: "row" }}>
       <View style={{ width: 28, alignItems: "center" }}>
         <View
           style={{
-            width: 22,
-            height: 22,
-            borderRadius: 11,
+            width: dot,
+            height: dot,
+            borderRadius: dot / 2,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: done || current ? GOLD : "transparent",
-            borderWidth: 2,
-            borderColor: GOLD,
+            backgroundColor: small ? "transparent" : (done || current ? GOLD : "transparent"),
+            borderWidth: small ? 1 : 2,
+            borderColor: small ? TRACK : GOLD,
           }}
         >
-          <Ionicons name={ICON[step.icon]} size={done ? 14 : 10} color={done || current ? "#1a1f16" : GOLD} />
+          <Ionicons name={ICON[step.icon]} size={small ? 9 : (done ? 14 : 10)} color={small ? INK : (done || current ? "#1a1f16" : GOLD)} />
         </View>
-        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: TRACK, minHeight: compact ? 8 : 22 }} />}
+        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: TRACK, minHeight: small ? 4 : (compact ? 8 : 22) }} />}
       </View>
-      <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : compact ? 10 : 18 }}>
-        <Text style={{ color: current ? GOLD : CREAM, fontSize: compact ? 15 : 16, fontWeight: "800" }}>{step.label}</Text>
+      <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : (small ? 4 : compact ? 10 : 18) }}>
+        <Text style={{ color: small ? INK : (current ? GOLD : CREAM), fontSize: small ? 13 : (compact ? 15 : 16), fontWeight: small ? "600" : "800" }}>{step.label}</Text>
         {step.detail ? (
           <Text style={{ color: INK, fontSize: compact ? 14 : 15, lineHeight: compact ? 18 : 20, marginTop: 2 }}>{step.detail}</Text>
         ) : null}
