@@ -126,7 +126,7 @@ function ResultFrame({ variant, read, photo }: { variant: "exact" | "range" | "r
           overlays={overlays}
           photoWidth={read?.photoSize?.width}
           photoHeight={read?.photoSize?.height}
-          photoCap={weak ? 220 : range ? 180 : 460}
+          photoCap={weak ? 220 : range ? 120 : 460}
         />
         <BodyCueMethod
           ink={BLIND.ink}

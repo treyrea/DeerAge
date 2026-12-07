@@ -19,23 +19,28 @@ function phraseUsesGuide(phrase: string, source: string) {
 function expectColumns(block: RangeLeanBlock | null) {
   expect(block).not.toBeNull();
   for (const column of block!.columns) {
-    expect(column.rows.map((row) => row.trait)).toEqual(["neck", "chest", "belly"]);
-    expect(column.rows).toHaveLength(3);
+    expect(column.rows.map((row) => row.slot)).toEqual(["neck", "chest", "belly", "legs"]);
+    expect(column.rows).toHaveLength(4);
     const phrases = column.rows.map((row) => row.text.toLowerCase());
     for (const phrase of phrases) {
+      if (phrase === "no change") continue;
       const others = phrases.filter((item) => item !== phrase);
       expect(others.some((other) => other.includes(phrase.replace(/^[^:]+:\s*/, "")))).toBe(false);
     }
     for (const row of column.rows) {
-      expect(row.text).toMatch(/^(Neck|Chest|Waist|Belly): /);
       expect(wordCount(row.text)).toBeGreaterThanOrEqual(2);
       expect(wordCount(row.text)).toBeLessThanOrEqual(5);
+      expect(row.seen).toBe(false);
+      expect(row.notVisible).toBe(false);
+      if (row.neutral) {
+        expect(row.text).toBe("No change");
+        continue;
+      }
+      expect(row.text).toMatch(/^(Neck|Chest|Waist|Belly|Legs): /);
       const caption = PICTURE_CAPTIONS[row.trait as IllustratedTraitId][row.level];
       const score = guideLabel(row.trait, row.level);
       expect([caption, score]).toContain(row.guide);
       phraseUsesGuide(row.text.split(": ").slice(1).join(": "), row.guide);
-      expect(row.seen).toBe(false);
-      expect(row.notVisible).toBe(false);
     }
   }
 }
@@ -52,11 +57,13 @@ describe("range lean cues", () => {
       "Neck: thin, no swelling",
       "Chest: slim",
       "Waist: tucked up",
+      "Legs: long and thin",
     ]);
     expect(texts(block?.columns[1].rows)).toEqual([
       "Neck: slight swelling",
       "Chest: shoulder muscle",
       "Waist: thin",
+      "Legs: long and lanky",
     ]);
     expectColumns(block);
   });
@@ -68,11 +75,13 @@ describe("range lean cues", () => {
       "Neck: slight swelling",
       "Chest: shoulder muscle",
       "Waist: thin",
+      "Legs: long and lanky",
     ]);
     expect(texts(block?.columns[1].rows)).toEqual([
       "Neck: swollen, distinct",
       "Chest: deep",
       "Waist: lean",
+      "Legs: right length",
     ]);
     expectColumns(block);
   });
@@ -84,11 +93,13 @@ describe("range lean cues", () => {
       "Neck: swollen, distinct",
       "Chest: deep",
       "Waist: lean",
+      "Legs: right length",
     ]);
     expect(texts(block?.columns[1].rows)).toEqual([
       "Neck: blends into shoulders",
+      "No change",
       "Waist: deep as chest",
-      "Belly: full, no sag",
+      "Legs: in proportion",
     ]);
     expectColumns(block);
   });
@@ -98,13 +109,15 @@ describe("range lean cues", () => {
     expect(block?.columns.map((column) => column.title)).toEqual(["Leans 4.5", "Leans 5.5+"]);
     expect(texts(block?.columns[0].rows)).toEqual([
       "Neck: blends into shoulders",
+      "No change",
       "Waist: deep as chest",
-      "Belly: full, no sag",
+      "Legs: in proportion",
     ]);
     expect(texts(block?.columns[1].rows)).toEqual([
       "Neck: brisket as one",
       "Chest: one large mass",
       "Belly: often sags",
+      "Legs: look short",
     ]);
     expect(rangeLeanBlock({ ageLabel: "4.5-5.5" })?.columns[1].title).toBe("Leans 5.5+");
     expectColumns(block);
@@ -117,6 +130,33 @@ describe("range lean cues", () => {
     expect(rangeLeanBlock({ ageLabel: "5.5–6.5+" })).toBeNull();
     expect(rangeLeanBlock({ ageLabel: "3.5–4.5", isRange: false })).toBeNull();
     expect(rangeLeanBlock({ ageLabel: null })).toBeNull();
+  });
+
+  it("keeps the same body part on each row for every age pair", () => {
+    const group = (text: string) => {
+      if (text === "No change") return "No change";
+      const part = text.split(":")[0];
+      return part === "Waist" || part === "Belly" ? "Waist" : part;
+    };
+    for (const label of ["1.5–2.5", "2.5–3.5", "3.5–4.5", "4.5–5.5+"]) {
+      const block = rangeLeanBlock({ ageLabel: label });
+      expect(block).not.toBeNull();
+      const [left, right] = block!.columns;
+      expect(left.rows.map((row) => row.slot)).toEqual(["neck", "chest", "belly", "legs"]);
+      expect(right.rows.map((row) => row.slot)).toEqual(left.rows.map((row) => row.slot));
+      left.rows.forEach((row, index) => {
+        const other = right.rows[index];
+        expect(other.slot).toBe(row.slot);
+        const a = group(row.text);
+        const b = group(other.text);
+        if (a !== "No change" && b !== "No change") expect(a).toBe(b);
+      });
+    }
+    const mid = rangeLeanBlock({ ageLabel: "3.5–4.5" })!;
+    expect(mid.columns[0].rows[1].text).toBe("Chest: deep");
+    expect(mid.columns[1].rows[1].text).toBe("No change");
+    expect(mid.columns[0].rows[2].text).toBe("Waist: lean");
+    expect(mid.columns[1].rows[2].text).toBe("Waist: deep as chest");
   });
 
   it("marks a cue only when the report supports that side", () => {
@@ -188,9 +228,8 @@ describe("range lean cues", () => {
     expect(seen.map((row) => row.text)).toEqual([
       "Neck: blends into shoulders",
       "Waist: deep as chest",
-      "Belly: full, no sag",
     ]);
-    expect(block!.summary).toBe("Leans 4.5 · 3 of 3 cues");
+    expect(block!.summary).toBe("Leans 4.5 · 2 of 4 cues");
     expect(block!.summary).not.toContain("%");
   });
 
@@ -219,8 +258,8 @@ describe("range lean cues", () => {
     const necks = block!.columns.flatMap((column) => column.rows).filter((row) => row.trait === "neck");
     expect(necks.every((row) => row.notVisible && !row.seen)).toBe(true);
     const seen = block!.columns.flatMap((column) => column.rows).filter((row) => row.seen);
-    expect(seen.map((row) => row.text)).toEqual(["Waist: deep as chest", "Belly: full, no sag"]);
-    expect(block!.summary).toBe("Leans 4.5 · 2 of 2 cues");
+    expect(seen.map((row) => row.text)).toEqual(["Waist: deep as chest"]);
+    expect(block!.summary).toBe("Leans 4.5 · 1 of 3 cues");
     expect(block!.summary).not.toContain("%");
   });
 
@@ -249,6 +288,6 @@ describe("range lean cues", () => {
     const neck = block!.columns[1].rows.find((row) => row.trait === "neck");
     expect(neck?.notVisible).toBe(true);
     expect(neck?.seen).toBe(false);
-    expect(block!.summary).toBe("Leans 4.5 · 1 of 2 cues");
+    expect(block!.summary).toBe("Leans 4.5 · 1 of 3 cues");
   });
 });

@@ -16,7 +16,7 @@ import { boundWord, rangeLeanBlock, type ReportedCue } from "../lib/range-lean-c
 const GOLD = "#D4AF37";
 const IMG_W = 560;
 const IMG_H = 440;
-const FRAME_H = 64;
+const FRAME_H = 52;
 
 /** The orange glow on each guide drawing, as a fraction of the 560×440 picture. */
 const CROP: Record<"neck" | "chest" | "belly", { x: number; y: number; w: number; h: number }> = {
@@ -130,31 +130,37 @@ export function RangeLeanCoach({
               <View key={column.side} style={{ flex: 1 }}>
                 <Text style={{ color: muted, fontSize: 13, fontWeight: "800", marginBottom: 6 }}>{column.title}</Text>
                 {column.rows.map((row) => {
-                  const access = row.notVisible
-                    ? `${row.text}. Not visible.`
-                    : row.seen
-                      ? `${row.text}. Leans ${boundWord(column.bound)}. Seen.`
-                      : `${row.text}. Leans ${boundWord(column.bound)}.`;
+                  const access = row.neutral
+                    ? "No change."
+                    : row.notVisible
+                      ? `${row.text}. Not visible.`
+                      : row.seen
+                        ? `${row.text}. Leans ${boundWord(column.bound)}. Seen.`
+                        : `${row.text}. Leans ${boundWord(column.bound)}.`;
                   return (
                     <View
-                      key={`${column.side}-${row.trait}`}
+                      key={`${column.side}-${row.slot}`}
                       accessible
                       accessibilityLabel={access}
-                      style={{ marginBottom: 8 }}
+                      style={{ marginBottom: 8, minHeight: FRAME_H + 36 }}
                     >
-                      <View>
-                        <CueArt trait={row.trait} level={row.level} hidden={row.notVisible} />
-                        {row.seen ? (
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={22}
-                            color={GOLD}
-                            accessible={false}
-                            style={{ position: "absolute", top: 4, right: 4 }}
-                          />
-                        ) : null}
-                      </View>
-                      <Text style={{ color: ink, fontSize: 14, fontWeight: "700", marginTop: 4 }} numberOfLines={2}>
+                      {row.neutral ? (
+                        <View style={{ width: "100%", height: FRAME_H, borderRadius: 8, backgroundColor: "rgba(245,245,220,0.08)" }} />
+                      ) : (
+                        <View>
+                          <CueArt trait={row.trait} level={row.level} hidden={row.notVisible} />
+                          {row.seen ? (
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={22}
+                              color={GOLD}
+                              accessible={false}
+                              style={{ position: "absolute", top: 4, right: 4 }}
+                            />
+                          ) : null}
+                        </View>
+                      )}
+                      <Text style={{ color: row.neutral ? muted : ink, fontSize: 14, fontWeight: "700", marginTop: 4 }} numberOfLines={2}>
                         {row.text}
                       </Text>
                       {row.notVisible ? (
