@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useResultFollowUp } from "../hooks/useResultFollowUp";
+import { useHeardAboutResultLeave } from "../hooks/useHeardAboutResultLeave";
+import { HeardAboutCard } from "../components/HeardAboutCard";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
@@ -227,6 +229,7 @@ export const ResultsScreen = () => {
     outcome: paywallUp ? "paywall" : ageRead?.betterAngle || null,
   } : null;
   const followUp = useResultFollowUp(showResult && !paywallUp, reviewSubject);
+  useHeardAboutResultLeave(showResult);
 
   if (!currentResult?.score || !currentResult.age) {
     return <RecoveryScreen onHome={() => navigation.navigate("HomeMain")} />;
@@ -1406,6 +1409,13 @@ export const ResultsScreen = () => {
             </Text>
           </Pressable>
           )}
+          <HeardAboutCard
+            placement="result"
+            paywallUp={paywallUp}
+            ratingRequestedHere={followUp.ratingRequested}
+            ratingSettled={followUp.ratingSettled}
+            resetKey={currentResult.analysisId}
+          />
         </View>
       </ScrollView>
 

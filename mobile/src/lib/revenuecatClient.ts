@@ -24,6 +24,7 @@ import Purchases, {
   type PurchasesPackage,
   type MakePurchaseResult,
 } from "react-native-purchases";
+import { syncHeardAbout } from "./heardAbout";
 import { linkMetaAttribution } from "./metaAttribution";
 
 export type StoreProduct = Awaited<ReturnType<typeof Purchases.getProducts>>[number];
@@ -78,6 +79,17 @@ const guardRevenueCatUsage = async <T>(
   }
 };
 
+/** Retries a heard-about answer that has not reached RevenueCat yet. */
+function startHeardAboutSync(): void {
+  try {
+    void syncHeardAbout().catch((error: unknown) => {
+      console.log(`${LOG_PREFIX} heard-about sync failed:`, error);
+    });
+  } catch (error) {
+    console.log(`${LOG_PREFIX} heard-about sync failed:`, error);
+  }
+}
+
 /** Logs Meta activation and sets $fbAnonId. A failure does not block startup. */
 function startMetaAttribution(): void {
   try {
@@ -121,6 +133,7 @@ if (isEnabled) {
     Purchases.configure({ apiKey: apiKey! });
     enableAppleSearchAdsAttribution();
     startMetaAttribution();
+    startHeardAboutSync();
     console.log(`${LOG_PREFIX} SDK initialized successfully`);
   } catch (error) {
     console.error(`${LOG_PREFIX} Failed to initialize:`, error);

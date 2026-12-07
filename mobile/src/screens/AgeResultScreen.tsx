@@ -21,6 +21,8 @@ import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 import { useResultFollowUp } from "../hooks/useResultFollowUp";
+import { useHeardAboutResultLeave } from "../hooks/useHeardAboutResultLeave";
+import { HeardAboutCard } from "../components/HeardAboutCard";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
@@ -122,6 +124,7 @@ export const AgeResultScreen = () => {
     outcome: paywallUp ? "paywall" : explainable.betterAngle || null,
   } : null;
   const followUp = useResultFollowUp(Boolean(explainable) && !paywallUp, reviewSubject);
+  useHeardAboutResultLeave(Boolean(explainable));
 
   useEffect(() => {
     if (takeHistorySaveSuppression()) {
@@ -614,6 +617,13 @@ export const AgeResultScreen = () => {
             <RegionHeadsUp />
           </View>
         ) : null}
+        <HeardAboutCard
+          placement="result"
+          paywallUp={paywallUp}
+          ratingRequestedHere={followUp.ratingRequested}
+          ratingSettled={followUp.ratingSettled}
+          resetKey={currentResult.analysisId}
+        />
       </ScrollView>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 12, backgroundColor: BLIND.bg }}>
