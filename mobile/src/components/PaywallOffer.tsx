@@ -3,10 +3,12 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "rea
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { PaywallResultSummary } from "../lib/products";
+import { paywallHeroHeight } from "../lib/exact-age-compare";
 import { ageCallBadge, type TimelineStep } from "../lib/first-result-paywall";
 import { proofCopy } from "../lib/challenge-share";
 import { STORE_REVIEW_QUOTE } from "../lib/pack-deal";
 import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
+import { ExactAgeCompare } from "./ExactAgeCompare";
 import { ProofLine } from "./ProofLine";
 import { ScanTimelineView } from "./ScanTimeline";
 
@@ -53,6 +55,7 @@ export function PaywallOffer({
   disclosure,
   proofLine = "",
   proofFootnote = "",
+  showExactAgeCompare = false,
 }: {
   topInset: number;
   bottomInset: number;
@@ -82,10 +85,13 @@ export function PaywallOffer({
   disclosure: string | null;
   proofLine?: string;
   proofFootnote?: string;
+  /** Remote flag. Off leaves the paywall unchanged. */
+  showExactAgeCompare?: boolean;
 }) {
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
   const proof = proofCopy(proofLine, proofFootnote);
   const badge = summary ? ageCallBadge(summary.headline, summary.call) : "";
+  const heroHeight = paywallHeroHeight(showExactAgeCompare, Boolean(summary?.imageUri));
   const planIcon: Record<PaywallPlanId, keyof typeof Ionicons.glyphMap> = {
     season: "calendar-outline",
     monthly: "repeat",
@@ -102,10 +108,13 @@ export function PaywallOffer({
             {restoring ? <ActivityIndicator color="#D4AF37" /> : <Text style={{ color: "#D4AF37", fontWeight: "700" }}>Restore</Text>}
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomInset + 28 }}>
+        <ScrollView
+          testID="paywall-scroll"
+          contentContainerStyle={{ padding: 20, paddingBottom: bottomInset + 28 }}
+        >
           {summary?.imageUri ? (
-            <View style={{ height: 220, borderRadius: 16, overflow: "hidden", marginBottom: 14, backgroundColor: "#121410" }}>
-              <Image source={{ uri: summary.imageUri }} style={{ width: "100%", height: 220 }} resizeMode="cover" />
+            <View testID="paywall-hero" style={{ height: heroHeight, borderRadius: 16, overflow: "hidden", marginBottom: 14, backgroundColor: "#121410" }}>
+              <Image source={{ uri: summary.imageUri }} style={{ width: "100%", height: heroHeight }} resizeMode="cover" />
               {badge ? (
                 <View style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
                   <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800" }}>{badge}</Text>
@@ -154,6 +163,7 @@ export function PaywallOffer({
               </Text>
             </View>
           )}
+          {showExactAgeCompare ? <ExactAgeCompare /> : null}
 
           {loading ? <ActivityIndicator color="#D4AF37" /> : null}
 

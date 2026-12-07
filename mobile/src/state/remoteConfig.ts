@@ -14,6 +14,8 @@ export interface AppFlags {
   ratingPrompt: boolean;
   shootOrPass: boolean;
   preShotRecord: boolean;
+  /** Paywall exact-age bars. Off until the owner turns it on. Missing means off. */
+  showExactAgeCompare: boolean;
 }
 
 export interface AppCopy {
@@ -64,6 +66,7 @@ const FLAGS: AppFlags = {
   ratingPrompt: true,
   shootOrPass: true,
   preShotRecord: true,
+  showExactAgeCompare: false,
 };
 
 export const DEFAULT_PRODUCTS: ProductConfig = {
@@ -163,6 +166,15 @@ export const useRemoteConfig = create<RemoteConfigState>()(
         recommendedVersion: state.recommendedVersion,
         minVersion: state.minVersion,
       }),
+      merge: (persisted, current) => {
+        if (!persisted || typeof persisted !== "object") return current;
+        const saved = persisted as Partial<RemoteConfigState>;
+        return {
+          ...current,
+          ...saved,
+          flags: { ...FLAGS, ...(saved.flags ?? {}) },
+        };
+      },
     },
   ),
 );
@@ -185,5 +197,6 @@ export async function refreshRemoteConfig(): Promise<void> {
 }
 
 export function flagEnabled(name: keyof AppFlags): boolean {
-  return useRemoteConfig.getState().flags[name] !== false;
+  const value = useRemoteConfig.getState().flags[name];
+  return typeof value === "boolean" ? value : FLAGS[name];
 }

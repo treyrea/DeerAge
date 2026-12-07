@@ -129,6 +129,7 @@ npm run admin -- push --title "New poll" --body "Vote on what is next." --audien
 npm run admin -- emails
 npm run admin -- harvests
 npm run admin -- config:set --banner "The rut is on" --flag shootOrPass=true
+npm run admin -- config:set --flag showExactAgeCompare=true
 npm run admin -- config:get
 ```
 
