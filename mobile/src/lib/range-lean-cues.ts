@@ -36,17 +36,25 @@ export type ReportedCue = {
   visible?: boolean | null;
 };
 
+export type RangeSlot = "neck" | "chest" | "belly" | "legs";
+
+export const NO_CHANGE = "No change";
+
 export type RangeCueRow = {
+  /** Same index on both columns. Waist and belly share the belly slot. */
+  slot: RangeSlot;
   trait: IllustratedTraitId;
   level: 1 | 2 | 3 | 4 | 5;
   /** "Neck: swollen, distinct". The part is first so the two columns compare. */
   text: string;
-  /** The Offline Guide line these words were taken from. */
+  /** The Offline Guide line these words were taken from. Empty for "No change". */
   guide: string;
   side: LeanSide;
   seen: boolean;
   /** Hatched. The photo cannot show this part, so it is not a check and not in the tally. */
   notVisible: boolean;
+  /** This side has no guide line for the slot. It still holds the row so the other side does not shift up. */
+  neutral: boolean;
 };
 
 export type RangeLeanColumn = {
@@ -66,15 +74,17 @@ export type RangeLeanBlock = {
 
 export const TOO_CLOSE_TO_CALL = "Too close to call";
 
-const LEAN_TRAITS = ["neck", "chest", "belly"] as const;
-type LeanTrait = (typeof LEAN_TRAITS)[number];
+const SLOTS: RangeSlot[] = ["neck", "chest", "belly", "legs"];
+type LeanTrait = RangeSlot;
 
 type LineFrom = "label" | "caption";
 
-/** One body part. Same three, same order, on both sides of a pair. */
+/** One body part. The slot, not the phrase, decides which row it occupies. */
 type Glance = {
-  trait: "neck" | "chest" | "belly";
-  part: "Neck" | "Chest" | "Waist" | "Belly";
+  slot: RangeSlot;
+  /** Guide source. A waist comparison can come from the chest score and still sit on the waist row. */
+  trait: IllustratedTraitId;
+  part: "Neck" | "Chest" | "Waist" | "Belly" | "Legs";
   /** Guide words after the colon. The part name is not repeated here. */
   phrase: string;
   from: LineFrom;
@@ -88,34 +98,39 @@ const BOUNDS: { low: number; high: number }[] = [
 ];
 
 /**
- * Neck, then chest, then waist/belly. The phrase is the guide's own words,
- * shortened so a column never says the same cue twice.
+ * Neck, chest, waist/belly, then legs. The same slot is the same row on both
+ * sides. A chest score that only describes the waist sits on the waist row,
+ * and that year's chest row is "No change".
  */
 const GLANCE: Record<number, Glance[]> = {
   1.5: [
-    { trait: "neck", part: "Neck", phrase: "thin, no swelling", from: "label" },
-    { trait: "chest", part: "Chest", phrase: "slim", from: "label" },
-    { trait: "belly", part: "Waist", phrase: "tucked up", from: "label" },
+    { slot: "neck", trait: "neck", part: "Neck", phrase: "thin, no swelling", from: "label" },
+    { slot: "chest", trait: "chest", part: "Chest", phrase: "slim", from: "label" },
+    { slot: "belly", trait: "belly", part: "Waist", phrase: "tucked up", from: "label" },
+    { slot: "legs", trait: "legs", part: "Legs", phrase: "long and thin", from: "label" },
   ],
   2.5: [
-    { trait: "neck", part: "Neck", phrase: "slight swelling", from: "label" },
-    { trait: "chest", part: "Chest", phrase: "shoulder muscle", from: "label" },
-    { trait: "belly", part: "Waist", phrase: "thin", from: "label" },
+    { slot: "neck", trait: "neck", part: "Neck", phrase: "slight swelling", from: "label" },
+    { slot: "chest", trait: "chest", part: "Chest", phrase: "shoulder muscle", from: "label" },
+    { slot: "belly", trait: "belly", part: "Waist", phrase: "thin", from: "label" },
+    { slot: "legs", trait: "legs", part: "Legs", phrase: "long and lanky", from: "label" },
   ],
   3.5: [
-    { trait: "neck", part: "Neck", phrase: "swollen, distinct", from: "caption" },
-    { trait: "chest", part: "Chest", phrase: "deep", from: "label" },
-    { trait: "belly", part: "Waist", phrase: "lean", from: "label" },
+    { slot: "neck", trait: "neck", part: "Neck", phrase: "swollen, distinct", from: "caption" },
+    { slot: "chest", trait: "chest", part: "Chest", phrase: "deep", from: "label" },
+    { slot: "belly", trait: "belly", part: "Waist", phrase: "lean", from: "label" },
+    { slot: "legs", trait: "legs", part: "Legs", phrase: "right length", from: "label" },
   ],
   4.5: [
-    { trait: "neck", part: "Neck", phrase: "blends into shoulders", from: "label" },
-    { trait: "chest", part: "Waist", phrase: "deep as chest", from: "label" },
-    { trait: "belly", part: "Belly", phrase: "full, no sag", from: "label" },
+    { slot: "neck", trait: "neck", part: "Neck", phrase: "blends into shoulders", from: "label" },
+    { slot: "belly", trait: "chest", part: "Waist", phrase: "deep as chest", from: "label" },
+    { slot: "legs", trait: "legs", part: "Legs", phrase: "in proportion", from: "label" },
   ],
   5.5: [
-    { trait: "neck", part: "Neck", phrase: "brisket as one", from: "caption" },
-    { trait: "chest", part: "Chest", phrase: "one large mass", from: "label" },
-    { trait: "belly", part: "Belly", phrase: "often sags", from: "label" },
+    { slot: "neck", trait: "neck", part: "Neck", phrase: "brisket as one", from: "caption" },
+    { slot: "chest", trait: "chest", part: "Chest", phrase: "one large mass", from: "label" },
+    { slot: "belly", trait: "belly", part: "Belly", phrase: "often sags", from: "label" },
+    { slot: "legs", trait: "legs", part: "Legs", phrase: "look short", from: "label" },
   ],
 };
 
@@ -241,7 +256,7 @@ function rowTextHit(blob: string, phrases: string[], otherPhrases: string[]): bo
   return phrases.some((phrase) => phraseHit(blob, phrase, otherPhrases));
 }
 
-type DraftRow = Omit<RangeCueRow, "seen" | "notVisible"> & { phrases: string[] };
+type DraftRow = Omit<RangeCueRow, "seen" | "notVisible" | "neutral"> & { phrases: string[] };
 
 /** Pose parts that hide a lean cue. A quartering side does not hide a cue the read could see. */
 const HIDDEN_TRAIT: Partial<Record<HiddenPart, readonly LeanTrait[]>> = {
@@ -269,23 +284,8 @@ export function hiddenLeanTraits(input: {
   return hidden;
 }
 
-function legsLean(cues: readonly ReportedCue[]): LeanSide | null {
-  for (const cue of cues) {
-    if (traitFrom(cue) !== "legs") continue;
-    if (cue.visible === false || /\bnot visible\b/i.test(blobOf(cue))) continue;
-    const side = sideFrom(cue);
-    if (side) return side;
-  }
-  return null;
-}
-
-/** Checks on the visible cues, plus a legs lean when the read counted the legs. A tie does not pick a year. */
-export function leanTally(
-  columns: readonly RangeLeanColumn[],
-  low: number,
-  high: number,
-  extra?: { legs?: LeanSide | null },
-): {
+/** Checks on the visible cues. A "No change" cell is not a cue. A tie does not pick a year. */
+export function leanTally(columns: readonly RangeLeanColumn[], low: number, high: number): {
   summary: string;
   leanYears: number | null;
   checks: number;
@@ -295,21 +295,16 @@ export function leanTally(
   let younger = 0;
   let older = 0;
   let visible = 0;
-  for (const trait of LEAN_TRAITS) {
-    if (hidden.has(trait)) continue;
-    const rows = columns.flatMap((column) => column.rows).filter((row) => row.trait === trait);
-    if (rows.length === 0) continue;
+  for (const slot of SLOTS) {
+    const rows = columns.flatMap((column) => column.rows).filter((row) => row.slot === slot);
+    if (rows.length === 0 || rows.every((row) => row.neutral)) continue;
+    if (hidden.has(slot)) continue;
     visible += 1;
     for (const row of rows) {
-      if (!row.seen) continue;
+      if (!row.seen || row.neutral) continue;
       if (row.side === "younger") younger += 1;
       else older += 1;
     }
-  }
-  if (extra?.legs) {
-    visible += 1;
-    if (extra.legs === "younger") younger += 1;
-    else older += 1;
   }
   if (younger === older) {
     return { summary: TOO_CLOSE_TO_CALL, leanYears: null, checks: younger, visible };
@@ -320,7 +315,7 @@ export function leanTally(
   return { summary: `Leans ${boundWord(years)} · ${checks} of ${visible} cues`, leanYears: years, checks, visible };
 }
 
-function markSeen(rows: DraftRow[], cues: readonly ReportedCue[]): Omit<RangeCueRow, "notVisible">[] {
+function markSeen(rows: DraftRow[], cues: readonly ReportedCue[]): Omit<RangeCueRow, "notVisible" | "neutral">[] {
   const phrasesOf = new Map(rows.map((row) => [row, row.phrases]));
   return rows.map((row) => {
     const others = rows.filter((item) => item !== row).flatMap((item) => phrasesOf.get(item) ?? []);
@@ -333,7 +328,7 @@ function markSeen(rows: DraftRow[], cues: readonly ReportedCue[]): Omit<RangeCue
       if (hit && (!lean || lean === row.side)) return true;
       return !hit && traitFrom(cue) === row.trait && lean === row.side && !otherHit;
     });
-    return { trait: row.trait, level: row.level, text: row.text, guide: row.guide, side: row.side, seen };
+    return { slot: row.slot, trait: row.trait, level: row.level, text: row.text, guide: row.guide, side: row.side, seen };
   });
 }
 
@@ -355,6 +350,7 @@ export function rangeLeanBlock(input: {
     const years = side === "younger" ? pair.low : pair.high;
     const level = levelFor(years);
     return (GLANCE[years] ?? []).map((item) => ({
+      slot: item.slot,
       trait: item.trait,
       level,
       text: glanceText(item),
@@ -364,21 +360,37 @@ export function rangeLeanBlock(input: {
     }));
   });
   const marked = markSeen(draft, cues).map((row) => {
-    const notVisible = row.trait === "neck" || row.trait === "chest" || row.trait === "belly" ? hidden.has(row.trait) : false;
-    return notVisible ? { ...row, seen: false, notVisible: true } : { ...row, notVisible: false };
+    const notVisible = hidden.has(row.slot);
+    return notVisible
+      ? { ...row, seen: false, notVisible: true, neutral: false }
+      : { ...row, notVisible: false, neutral: false };
   });
-  const column = (side: LeanSide, years: number): RangeLeanColumn => ({
-    bound: years,
-    title: leansTitle(years),
-    side,
-    rows: marked.filter((row) => row.side === side),
-  });
+  const column = (side: LeanSide, years: number): RangeLeanColumn => {
+    const own = marked.filter((row) => row.side === side);
+    const level = levelFor(years);
+    const rows = SLOTS.map((slot) => {
+      const found = own.find((row) => row.slot === slot);
+      if (found) return found;
+      return {
+        slot,
+        trait: slot,
+        level,
+        text: NO_CHANGE,
+        guide: "",
+        side,
+        seen: false,
+        notVisible: hidden.has(slot),
+        neutral: !hidden.has(slot),
+      };
+    });
+    return { bound: years, title: leansTitle(years), side, rows };
+  };
   const columns: [RangeLeanColumn, RangeLeanColumn] = [column("younger", pair.low), column("older", pair.high)];
   return {
     low: pair.low,
     high: pair.high,
     columns,
-    summary: leanTally(columns, pair.low, pair.high, { legs: legsLean(cues) }).summary,
+    summary: leanTally(columns, pair.low, pair.high).summary,
   };
 }
 

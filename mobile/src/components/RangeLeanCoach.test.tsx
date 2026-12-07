@@ -40,8 +40,8 @@ describe("RangeLeanCoach", () => {
     expect(json).toContain("Chest: deep");
     expect(json).toContain("Waist: lean");
     expect(json).toContain("Neck: blends into shoulders. Leans 4.5.");
+    expect(json).toContain("No change");
     expect(json).toContain("Waist: deep as chest");
-    expect(json).toContain("Belly: full, no sag");
   });
 
   it("starts closed when the screen is already full", () => {
@@ -65,7 +65,7 @@ describe("RangeLeanCoach", () => {
     expect(json).toContain("#D4AF37");
     expect(json).toContain("Waist: lean. Leans 3.5.");
     expect(json).not.toContain("Waist: lean. Leans 3.5. Seen.");
-    expect(json).toContain("Leans 4.5 · 1 of 3 cues");
+    expect(json).toContain("Leans 4.5 · 1 of 4 cues");
     expect(String(tree.root.findByProps({ testID: "range-lean-summary" }).props.children)).not.toContain("%");
   });
 
@@ -81,10 +81,10 @@ describe("RangeLeanCoach", () => {
       />,
     );
     const json = JSON.stringify(tree.toJSON());
-    expect(json.split("#D4AF37").length - 1).toBe(3);
-    expect((json.match(/Seen\./g) ?? []).length).toBe(3);
-    expect(json).toContain("Leans 4.5 · 3 of 3 cues");
-    expect(tree.root.findByProps({ testID: "range-lean-summary" }).props.children).toBe("Leans 4.5 · 3 of 3 cues");
+    expect(json.split("#D4AF37").length - 1).toBe(2);
+    expect((json.match(/Seen\./g) ?? []).length).toBe(2);
+    expect(json).toContain("Leans 4.5 · 2 of 4 cues");
+    expect(tree.root.findByProps({ testID: "range-lean-summary" }).props.children).toBe("Leans 4.5 · 2 of 4 cues");
     expect(json).not.toContain("% sure");
   });
 
@@ -113,9 +113,9 @@ describe("RangeLeanCoach", () => {
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain("Neck: blends into shoulders. Not visible.");
     expect(json).not.toContain("Neck: blends into shoulders. Leans 4.5. Seen.");
-    expect(json.split("#D4AF37").length - 1).toBe(2);
-    expect((json.match(/Seen\./g) ?? []).length).toBe(2);
+    expect(json.split("#D4AF37").length - 1).toBe(1);
+    expect((json.match(/Seen\./g) ?? []).length).toBe(1);
     expect(json).toContain("range-lean-hidden");
-    expect(tree.root.findByProps({ testID: "range-lean-summary" }).props.children).toBe("Leans 4.5 · 2 of 2 cues");
+    expect(tree.root.findByProps({ testID: "range-lean-summary" }).props.children).toBe("Leans 4.5 · 1 of 3 cues");
   });
 });
