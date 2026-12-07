@@ -29,9 +29,9 @@
     "steps": "5.5 vs 4.5 YOUNGER; 4.5 vs 3.5 RANGE -> 3.5–4.5"
   },
   "pose": {
-    "viewAngle": "QUARTERING",
+    "viewAngle": "QUARTERING_TOWARD",
     "headPosition": "UP",
-    "source": "hand tag rubric/pose_tags_v2.csv (quartering-toward, head face-on, body recedes left, full_body y, quality good, a bit dim). The deer faces the camera, so the neck is foreshortened."
+    "source": "hand tag rubric/pose_tags_v2.csv (quartering-toward, head face-on, body recedes left, full_body y, quality good, a bit dim). Head is up and the neck is in view. The rump is the side turned away."
   },
   "cues": [
     {
@@ -39,11 +39,11 @@
       "label": "Neck",
       "finding": "The neck is thick and muscular, blending smoothly into the shoulders without a sharp dip or narrow transition.",
       "lean": "older",
-      "visible": false,
-      "counted": false,
+      "visible": true,
+      "counted": true,
       "x": 0.66,
       "y": 0.45,
-      "visibilityNote": "Head is face-on, so the neck is seen end-on and foreshortened. Not counted."
+      "visibilityNote": "Head is up. The neck is readable from this angle, so it stays in the count. The rump is the part turned away."
     },
     {
       "id": "chest",
@@ -79,9 +79,9 @@
   "leanTally": {
     "leansTo": 3.5,
     "younger": 3,
-    "older": 0,
-    "visible": 3,
-    "note": "3 of 3 counted cues lean 3.5, but the true age is 4.5: a face-on pose is why the lean is weak. Use this for the weak-angle screen, not for a lean claim."
+    "older": 1,
+    "visible": 4,
+    "note": "Neck is visible (head up) and leans 4.5. Chest, waist, and legs lean 3.5. The turned-away rump is the weak angle, not the neck. True age is 4.5."
   },
   "rack": null,
   "derived": true,

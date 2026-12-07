@@ -8,8 +8,8 @@ import { methodPartNumber, regionRows } from "../utils/body-cues";
 import { VerdictMark } from "./VerdictMark";
 
 const DOT = 26;
-/** Matches a 16:9 photo in the result column, so the letterbox stays thin. */
-const PHOTO_HEIGHT = 198;
+/** Tallest result photo. A portrait deer can fill the column; a coach screen passes a lower cap. */
+const PHOTO_CAP = 400;
 
 interface ResultLeadProps {
   imageUri: string;
@@ -23,6 +23,8 @@ interface ResultLeadProps {
   /** Known pixel size. Skips a late measure so the dots land on the first paint. */
   photoWidth?: number;
   photoHeight?: number;
+  /** Upper bound on the photo, so a coach or a retake can stay above the buttons. */
+  photoCap?: number;
 }
 
 /** Large photo, the call under it. Findings live on the method chips, not a second list. */
@@ -37,6 +39,7 @@ export function ResultLead({
   badge,
   photoWidth,
   photoHeight,
+  photoCap = PHOTO_CAP,
 }: ResultLeadProps & { badge?: string }) {
   const method = overlays.filter((row) => methodPartNumber(row.featureId, row.name) != null);
   const rows = regionRows(method.length > 0 ? method : leadOverlays(overlays));
@@ -65,17 +68,30 @@ export function ResultLead({
     };
   }, [imageUri]);
 
+  const contentWidth = frame.width > 0 ? frame.width : 350;
+  const natural = photoSize.width > 0 && photoSize.height > 0
+    ? contentWidth * (photoSize.height / photoSize.width)
+    : 240;
+  const photoHeightPx = Math.round(Math.min(photoCap, Math.max(200, natural)));
   const photo = (
-    <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#1C1B17" }}>
+    <View
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setFrame({ width, height });
+      }}
+      style={{ height: photoHeightPx, borderRadius: 16, overflow: "hidden", backgroundColor: "#1C1B17" }}
+    >
       <Image
         source={{ uri: imageUri }}
-        style={{ width: "100%", height: PHOTO_HEIGHT }}
+        blurRadius={18}
+        style={{ position: "absolute", left: 0, top: 0, width: "100%", height: photoHeightPx }}
+        resizeMode="cover"
+      />
+      <Image
+        source={{ uri: imageUri }}
+        style={{ width: "100%", height: photoHeightPx }}
         resizeMode="contain"
         accessible={false}
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setFrame({ width, height });
-        }}
       />
       {call || ageLabel ? null : badge ? (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "flex-end", alignItems: "flex-start", padding: 12 }}>

@@ -122,14 +122,22 @@ function ResultFrame({ variant, read, photo }: { variant: "exact" | "range" | "r
           imageUri={photo}
           call={call}
           ageLabel={ageLabel}
-          callColor={call === "LET WALK" ? BLIND.walk : BLIND.take}
+          callColor={call === "LET WALK" ? BLIND.walk : call === "BORDERLINE" ? BLIND.ink : BLIND.take}
           overlays={overlays}
           photoWidth={read?.photoSize?.width}
           photoHeight={read?.photoSize?.height}
+          photoCap={weak ? 220 : range ? 180 : 460}
         />
         <BodyCueMethod
           ink={BLIND.ink}
-          findings={methodChipFindings(regionRows(overlays))}
+          findings={methodChipFindings(read?.findings?.length
+            ? read.findings.map((finding) => ({
+              featureId: finding.part,
+              name: PART_NAME[finding.part] ?? finding.part,
+              cue: finding.text,
+              visible: finding.visible,
+            }))
+            : regionRows(overlays))}
           onPress={() => undefined}
         />
         <RangeLeanCoach
@@ -188,8 +196,9 @@ function RackFrame({ read, photo }: { read: PreviewRead | null; photo: string })
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
-        <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#121410", marginBottom: 16 }}>
-          <Image source={{ uri: photo }} style={{ width: "100%", height: 220 }} resizeMode="contain" />
+        <View style={{ height: 300, borderRadius: 16, overflow: "hidden", backgroundColor: "#121410", marginBottom: 16 }}>
+          <Image source={{ uri: photo }} blurRadius={18} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 300 }} resizeMode="cover" />
+          <Image source={{ uri: photo }} style={{ width: "100%", height: 300 }} resizeMode="contain" />
         </View>
         <Text style={{ color: "#E5D4B8", fontSize: 14 }}>Rack Score (Boone & Crockett)</Text>
         <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 4 }}>

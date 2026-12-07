@@ -177,15 +177,44 @@ export type MethodChipId = "neck" | "chest" | "belly" | "legs";
 
 const METHOD_CHIP_IDS: MethodChipId[] = ["neck", "chest", "belly", "legs"];
 
+/**
+ * A finished chip word, not a clipped sentence. Each label is 1–3 words.
+ * The first matching phrase wins. Nothing here slices the source text.
+ */
+const CHIP_PHRASES: { part: MethodChipId; test: RegExp; label: string }[] = [
+  { part: "neck", test: /\b(thick|muscular|swollen|swelling)\b/i, label: "Thick" },
+  { part: "neck", test: /\b(blend|blends|blending)\b/i, label: "Blends in" },
+  { part: "neck", test: /\b(thin|slender|slight)\b/i, label: "Thin" },
+  { part: "chest", test: /\b(deep|deeper|prominent|heavy|heavier|broad)\b/i, label: "Deep" },
+  { part: "chest", test: /\b(slim|thin)\b/i, label: "Slim" },
+  { part: "belly", test: /\bstraight\b|\blevel\b|\bno sag|\bnot sag/i, label: "Straight" },
+  { part: "belly", test: /\btuck/i, label: "Tucked" },
+  { part: "belly", test: /\bsag/i, label: "Sagging" },
+  { part: "belly", test: /\bfull\b|\bas deep\b|\bnearly as deep\b/i, label: "Full" },
+  { part: "belly", test: /\blean\b/i, label: "Lean" },
+  { part: "legs", test: /\b(short|shorter)\b/i, label: "Short-looking" },
+  { part: "legs", test: /\b(long|longer)\b/i, label: "Long-looking" },
+  { part: "legs", test: /\b(proportion|equal)\b/i, label: "Proportional" },
+];
+
+export const CHIP_NOT_VISIBLE = "Not visible";
+
+/** One complete finding for a method chip. Null when the sentence names no known cue. */
+export function chipFinding(part: MethodChipId, text: string, visible?: boolean): string | null {
+  if (visible === false || /\bnot visible\b|\bhidden\b|\bforeshortened\b/i.test(text)) return CHIP_NOT_VISIBLE;
+  const phrase = CHIP_PHRASES.find((row) => row.part === part && row.test.test(text));
+  return phrase?.label ?? null;
+}
+
 /** One to three words from the read, keyed to the four method parts. */
-export function methodChipFindings(rows: { featureId: string; name?: string; cue?: string }[]): Partial<Record<MethodChipId, string>> {
+export function methodChipFindings(rows: { featureId: string; name?: string; cue?: string; visible?: boolean }[]): Partial<Record<MethodChipId, string>> {
   const out: Partial<Record<MethodChipId, string>> = {};
   for (const row of rows) {
     const number = methodPartNumber(row.featureId, row.name ?? "");
     if (!number) continue;
     const id = METHOD_CHIP_IDS[number - 1];
     if (!id || out[id]) continue;
-    const finding = shortCue(row.cue ?? "", 3);
+    const finding = chipFinding(id, row.cue ?? "", row.visible);
     if (finding) out[id] = finding;
   }
   return out;
