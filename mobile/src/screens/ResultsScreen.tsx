@@ -345,19 +345,6 @@ export const ResultsScreen = () => {
             <Ionicons name="share-outline" size={24} color="#F5F5DC" />
           </Pressable>
         </View>
-        <ChallengeShare
-          photoUri={currentResult.capturedFrames?.[0]?.imageUri}
-          answer={{
-            ageClass: displayedAge,
-            call: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
-            minimum: leaseMinimum,
-            region: activeHunt(useHunterProfile.getState()).label,
-            time: new Date(currentResult.timestamp).toLocaleString(),
-            receiptId: currentResult.shotReceipt?.id,
-            photoUri: currentResult.capturedFrames?.[0]?.imageUri,
-          }}
-          onShared={(kind) => followUp.noteSavedOrShared(kind)}
-        />
       </View>
 
       <ScrollView ref={scrollViewRef} className="flex-1" contentContainerStyle={{ paddingBottom: 100 }}>
@@ -491,6 +478,19 @@ export const ResultsScreen = () => {
             <View className="mb-4">
               <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Estimated Age</Text>
               <Text className="text-3xl font-bold text-white">{displayedAge}</Text>
+              <ChallengeShare
+                photoUri={currentResult.capturedFrames?.[0]?.imageUri}
+                answer={{
+                  ageClass: displayedAge,
+                  call: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
+                  minimum: leaseMinimum,
+                  region: activeHunt(useHunterProfile.getState()).label,
+                  time: new Date(currentResult.timestamp).toLocaleString(),
+                  receiptId: currentResult.shotReceipt?.id,
+                  photoUri: currentResult.capturedFrames?.[0]?.imageUri,
+                }}
+                onShared={(kind) => followUp.noteSavedOrShared(kind)}
+              />
               <FreeScansLeft />
               <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
               <ProofLine line={proofLine} footnote={proofFootnote} />

@@ -320,6 +320,11 @@ export const QuickCheckResultScreen = () => {
               hideCall
             />
           )}
+          <ChallengeShare
+            photoUri={imageUri}
+            answer={answerNote}
+            onShared={(kind) => followUp.noteSavedOrShared(kind)}
+          />
           <FreeScansLeft />
           <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
           <ProofLine line={proofLine} footnote={proofFootnote} />
@@ -338,11 +343,6 @@ export const QuickCheckResultScreen = () => {
             <Pressable onPress={shareRead} style={{ minHeight: 44, justifyContent: "center", marginRight: 18 }}>
               <Text style={{ color: "#F5F5DC", fontSize: 15, fontWeight: "700" }}>Share</Text>
             </Pressable>
-            <ChallengeShare
-              photoUri={imageUri}
-              answer={answerNote}
-              onShared={(kind) => followUp.noteSavedOrShared(kind)}
-            />
             {pendingPaywall ? (
               <Pressable onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", placement: "quota", resultSummary: moment ?? undefined })} style={{ minHeight: 44, justifyContent: "center" }}>
                 <Text style={{ color: SECONDARY, fontSize: 15 }}>See plans</Text>

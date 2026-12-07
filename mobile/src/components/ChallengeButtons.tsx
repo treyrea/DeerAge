@@ -1,7 +1,44 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
-/** The two controls. Sharing stays in ChallengeShare so a preview can show the buttons alone. */
+function OutlineButton({
+  testID,
+  label,
+  icon,
+  onPress,
+}: {
+  testID: string;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{
+        alignSelf: "stretch",
+        minHeight: 52,
+        marginTop: 10,
+        borderRadius: 14,
+        borderWidth: 1.5,
+        borderColor: "#D4AF37",
+        backgroundColor: "transparent",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 16,
+      }}
+    >
+      <Ionicons name={icon} size={20} color="#F5F5DC" style={{ marginRight: 8 }} />
+      <Text style={{ color: "#F5F5DC", fontSize: 16, fontWeight: "700" }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Full-width actions under the age. Sharing stays in ChallengeShare. */
 export function ChallengeButtons({
   sent,
   onChallenge,
@@ -12,24 +49,20 @@ export function ChallengeButtons({
   onAnswer: () => void;
 }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap" }}>
-      <Pressable
+    <View style={{ alignSelf: "stretch" }}>
+      <OutlineButton
         testID="challenge-buddies"
-        accessibilityRole="button"
+        label="Challenge your buddies"
+        icon="people-outline"
         onPress={onChallenge}
-        style={{ minHeight: 44, justifyContent: "center", marginRight: 16 }}
-      >
-        <Text style={{ color: "#D4AF37", fontSize: 15, fontWeight: "700" }}>Challenge your buddies</Text>
-      </Pressable>
+      />
       {sent ? (
-        <Pressable
+        <OutlineButton
           testID="send-the-answer"
-          accessibilityRole="button"
+          label="Send them the answer"
+          icon="chatbubbles-outline"
           onPress={onAnswer}
-          style={{ minHeight: 44, justifyContent: "center" }}
-        >
-          <Text style={{ color: "#E5D4B8", fontSize: 15 }}>Send the answer</Text>
-        </Pressable>
+        />
       ) : null}
     </View>
   );

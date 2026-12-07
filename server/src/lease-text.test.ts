@@ -28,8 +28,20 @@ test("a missing verification link is omitted without blocking the text", () => {
     link: "",
   });
   assert.ok(text.includes("3.5 · LET WALK · lease minimum 4.5"));
-  assert.ok(text.includes("isn't available"));
+  assert.equal(text.includes("isn't available"), false);
+  assert.equal(text.includes("Verification"), false);
+  assert.equal(text.includes("{link}"), false);
   assert.equal(text.includes("http"), false);
+  assert.ok(text.endsWith("Nov 15, 2026, 8:14 AM"));
+  const custom = leaseManagerMessage({
+    ageClass: "3.5",
+    call: "LET WALK",
+    minimum: 4.5,
+    region: "Edwards Plateau",
+    time: "today",
+    link: "",
+  }, "{call} on a {minimum} lease in the {region}. {link}");
+  assert.equal(custom, "LET WALK on a 4.5 lease in the Edwards Plateau.");
 });
 
 test("the primary button uses the saved name, or asks for setup", () => {

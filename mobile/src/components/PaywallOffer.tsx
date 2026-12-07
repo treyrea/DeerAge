@@ -141,7 +141,7 @@ export function PaywallOffer({
           ) : null}
 
           {proofCopy(proofLine, proofFootnote) ? (
-            <ProofLine line={proofLine} footnote={proofFootnote} />
+            <ProofLine line={proofLine} footnote={proofFootnote} tone="shells" />
           ) : (
             <Text testID="paywall-group-line" style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, marginBottom: 6 }}>
               {GROUP_LINE}
