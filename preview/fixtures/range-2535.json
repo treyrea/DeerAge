@@ -1,0 +1,87 @@
+{
+  "case": "range-2535",
+  "photo": "photos/range-2535.jpg",
+  "photoSize": [
+    454,
+    353
+  ],
+  "sourceId": "YG-NDA-2.5",
+  "knownAge": {
+    "label": "2.5",
+    "point": 2.5,
+    "basis": "publisher-labeled example, NDA tri-fold buck aging cards"
+  },
+  "read": {
+    "ageLabel": "2.5–3.5",
+    "isRange": true,
+    "low": 2.5,
+    "high": 3.5,
+    "minimumAge": 4.5,
+    "verdict": "LET WALK",
+    "percentSure": null,
+    "percentSureNote": "Not reported by the Hydrogen pipeline (overallConfidence 0). No percent invented.",
+    "hunterCue": "A clearer dip at the neck-shoulder junction with lighter shoulders would point down toward 2.5, while deeper chest development making the legs look proportional to body depth would age it up toward 3.5.",
+    "model": "gemini-4-hydrogen",
+    "storedFrom": [
+      "rubric/runs/gemini_hydrogen_e5_range35_45v12_ygnda25.jsonl (2026-11-16; live range_45_v12 prompt; 2.5-3.5 step used the earlier range25 prompt sha 5d7b3f76..., not live range_25_v4)"
+    ],
+    "steps": "5.5 vs 4.5 YOUNGER (reused official); 3.5 vs 4.5 v12 YOUNGER; 2.5 vs 3.5 RANGE -> 2.5–3.5. The official v3 fresh walk read this photo 3.5–4.5 (a miss); the live 4.5 v12 prompt moves it down to this range."
+  },
+  "pose": {
+    "viewAngle": "BROADSIDE",
+    "headPosition": "UP",
+    "source": "hand tag rubric/pose_tags_v2.csv (broadside, full_body y, quality ok, night trail-cam, walking); head level by eye"
+  },
+  "cues": [
+    {
+      "id": "neck",
+      "label": "Neck",
+      "finding": "The neck is moderately thick and muscular, blending smoothly into the shoulders and brisket without a sharp dip or thin pinch.",
+      "lean": "older",
+      "visible": true,
+      "counted": true,
+      "x": 0.28,
+      "y": 0.42
+    },
+    {
+      "id": "chest",
+      "label": "Chest",
+      "finding": "The shoulders and front chest appear slightly heavier and deeper than the hindquarters.",
+      "lean": "older",
+      "visible": true,
+      "counted": true,
+      "x": 0.4,
+      "y": 0.52
+    },
+    {
+      "id": "belly",
+      "label": "Waist",
+      "finding": "Mostly straight through the middle, with a slight upward tuck at the flanks.",
+      "lean": "younger",
+      "visible": true,
+      "counted": true,
+      "x": 0.58,
+      "y": 0.57
+    },
+    {
+      "id": "legs",
+      "label": "Legs",
+      "finding": "The legs look slightly longer than the vertical depth of the torso.",
+      "lean": "younger",
+      "visible": true,
+      "counted": true,
+      "x": 0.43,
+      "y": 0.78
+    }
+  ],
+  "leanTally": {
+    "leansTo": null,
+    "younger": 2,
+    "older": 2,
+    "visible": 4,
+    "note": "2 vs 2: an even split, so no lean (Too close to call). Known age 2.5 is inside the range."
+  },
+  "rack": null,
+  "derived": true,
+  "derivedNote": "Derived: the stored reads are free-text Step A notes and closer reasoning, not structured per-cue fields. Per-cue findings are the stored sentences; the lean of each cue is read from the closer reasoning and the Offline Guide wording (younger/older bound). x,y were measured by eye on a 10% grid overlay of the saved photo."
+}
