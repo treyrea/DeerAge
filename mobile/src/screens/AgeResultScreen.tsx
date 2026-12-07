@@ -11,7 +11,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
-import { extraBodyNotes, regionRows, withDescribeCues } from "../utils/body-cues";
+import { extraBodyNotes, methodChipFindings, regionRows, withDescribeCues } from "../utils/body-cues";
 import { tapSquare } from "../theme/tap";
 import { PoseWhy } from "../components/PoseWhy";
 import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
@@ -27,10 +27,10 @@ import { FreeScansLeft } from "../components/FreeScansLeft";
 import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
-import { ageCallBadge } from "../lib/first-result-paywall";
+import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
+import { BodyCueMethod } from "../components/BodyCueMethod";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
-import { ProofLine } from "../components/ProofLine";
 import { activeHunt, huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { RealAgeRow } from "../components/RealAgeRow";
 import { optionalStandLocation } from "../state/shotRecordStore";
@@ -38,6 +38,8 @@ import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorModal } from "../components/ErrorModal";
 import {
@@ -83,6 +85,9 @@ export const AgeResultScreen = () => {
   const copy = useRemoteConfig((s) => s.copy);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
+  const entitled = useSubscriptionStore((s) => s.entitled);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
+  const freeRetake = showFreeRetake({ entitled, scanCredits });
   const recordsOn = showPreShotRecord(leaseRules, recordFlag);
   const moment = explainable
     ? paywallMoment({
@@ -177,6 +182,7 @@ export const AgeResultScreen = () => {
     walk: copy?.verdictWalk,
     look: copy?.verdictLook,
   });
+  const heroCall = shootOrPass === false ? "" : (explainableAge.fieldCall || word || "").trim();
   const photoTip = explainableAge.photoTips?.find((tip) => tip.trim())?.trim()
     || explainableAge.betterAngle?.trim()
     || "";
@@ -288,8 +294,8 @@ export const AgeResultScreen = () => {
         {imageUri ? (
           <ResultLead
             imageUri={imageUri}
-            badge={ageCallBadge(ageClassLabel, word || "")}
-            call={word || undefined}
+            call={heroCall || undefined}
+            ageLabel={ageClassLabel}
             callTestID="age-verdict"
             callColor={verdictColor(kind)}
             overlays={overlays}
@@ -298,7 +304,7 @@ export const AgeResultScreen = () => {
               setPhotoOpen(true);
             }}
           />
-        ) : word ? (
+        ) : heroCall ? (
           <Text
             testID="age-verdict"
             adjustsFontSizeToFit
@@ -306,13 +312,18 @@ export const AgeResultScreen = () => {
             numberOfLines={1}
             style={{ color: verdictColor(kind), fontSize: 42, fontWeight: "800", letterSpacing: 0.3, textAlign: "center" }}
           >
-            {word}
+            {heroCall}
           </Text>
         ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: BLIND.ink, fontSize: word ? 28 : 40, fontWeight: "800" }}>{ageClassLabel}</Text>
+            {imageUri ? null : (
+              <View>
+                <Text style={{ color: BLIND.ink, fontSize: 28, fontWeight: "800" }}>{ageClassLabel}</Text>
+                <Text style={{ color: BLIND.muted, fontSize: 13 }}>Age</Text>
+              </View>
+            )}
             <ChallengeShare
               photoUri={imageUri}
               answer={readNote}
@@ -320,7 +331,11 @@ export const AgeResultScreen = () => {
             />
             <FreeScansLeft />
             <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
-            <ProofLine line={copy.proofLine} footnote={copy.proofFootnote} color={BLIND.ink} />
+            <BodyCueMethod
+              ink={BLIND.ink}
+              findings={methodChipFindings(regionRows(overlays))}
+              onPress={() => navigation.navigate("OfflineAgeGuide")}
+            />
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
@@ -333,11 +348,29 @@ export const AgeResultScreen = () => {
           </View>
         </View>
 
+        <RangeLeanCoach
+          ageLabel={explainableAge.ageLabel}
+          isRange={explainableAge.isRange}
+          cues={cuesForLean(explainableAge)}
+          viewAngle={explainableAge.viewAngle}
+          headPosition={explainableAge.headPosition}
+          ink={BLIND.ink}
+          muted={BLIND.muted}
+          line={BLIND.line}
+          tight={hasPoseProblem({
+            viewAngle: explainableAge.viewAngle,
+            headPosition: explainableAge.headPosition,
+          })}
+        />
+
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
         <PoseWhy
           viewAngle={explainableAge.viewAngle}
           headPosition={explainableAge.headPosition}
           confidence={explainableAge.overallConfidence}
+          ageLabel={explainableAge.ageLabel}
+          isRange={explainableAge.isRange}
+          freeRetake={freeRetake}
           onRetake={() => leave("scan")}
           ink={BLIND.ink}
           muted="#8E877C"

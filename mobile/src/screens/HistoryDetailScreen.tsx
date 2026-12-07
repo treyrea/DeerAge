@@ -12,6 +12,10 @@ import { formatScore, hasAntlerMeasurements, hasCountedPoints, hasRealScore, mee
 import { ConfidenceLevel, MeasurementRange, DeerScoringResult } from "../types/deer-scoring";
 import { format } from "date-fns";
 import { shownAge } from "../utils/age-class";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
+import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
+import { reportedAgeConfidence, sureLabel } from "../lib/low-confidence-retake";
 import { HarvestPanel } from "../components/HarvestPanel";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { WrongCallCard } from "../components/WrongCallCard";
@@ -25,6 +29,10 @@ import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
 import { PointsRuleNote } from "../components/PointsRuleNote";
 import { PoseWhy } from "../components/PoseWhy";
+import { BodyCueMethod } from "../components/BodyCueMethod";
+import { VerdictMark } from "../components/VerdictMark";
+import { methodChipFindings, regionRows } from "../utils/body-cues";
+import { useSubscriptionStore } from "../state/subscriptionStore";
 import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
@@ -50,6 +58,8 @@ export const HistoryDetailScreen = () => {
   const linked = useShotRecordStore((s) => (linkedId ? s.records[linkedId] : undefined));
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const recordsOn = showPreShotRecord(leaseRules, useRemoteConfig((s) => s.flags.preShotRecord));
+  const entitled = useSubscriptionStore((s) => s.entitled);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
 
   if (!result) {
     if (!params.shotId) {
@@ -82,6 +92,8 @@ export const HistoryDetailScreen = () => {
     : (score?.measurements?.totalPoints ?? 0) + (score?.measurements?.totalAbnormalPoints ?? 0);
 
   const canScoreRack = capturedFrames.some((frame) => frame.imageUri);
+  const freeRetake = showFreeRetake({ entitled, scanCredits });
+  const openGuide = () => navigation.navigate("Home", { screen: "OfflineAgeGuide" });
   const retakeAge = () => {
     setAnalysisMode("age");
     const confirmed = huntConfirmedToday(useHunterProfile.getState());
@@ -116,7 +128,7 @@ export const HistoryDetailScreen = () => {
   const ageCardMinimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
   const ageCardYears = explainableAge?.estimatedAgeYears ?? 0;
   const ageCardRead = ageCardYears
-    ? fieldRead(ageCardYears, explainableAge?.overallConfidence ?? 60, ageCardMinimum)
+    ? fieldRead(ageCardYears, reportedAgeConfidence(explainableAge?.overallConfidence) ?? 0, ageCardMinimum)
     : null;
   const ageCardCall = normalizeFieldCall(explainableAge?.fieldCall) ?? ageCardRead?.fieldCall ?? explainableAge?.shooterPassLabel;
   const scoreCall = normalizeFieldCall(
@@ -196,7 +208,7 @@ export const HistoryDetailScreen = () => {
                 receipt: result.shotReceipt ?? null,
                 ageClass: linked?.ageClass || result.shotReceipt?.summary.ageClass || shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge),
                 ageRange: linked?.ageRange || result.shotReceipt?.summary.ageRange || String(explainableAge?.estimatedAge || age.estimatedAge || ""),
-                confidence: linked?.confidence ?? result.shotReceipt?.summary.confidence ?? explainableAge?.overallConfidence ?? 0,
+                confidence: reportedAgeConfidence(linked?.confidence ?? result.shotReceipt?.summary.confidence ?? explainableAge?.overallConfidence) ?? 0,
                 leaseMinimum: linked?.leaseMinimum ?? explainableAge?.minimumAgeThreshold ?? savedMinimum,
                 fieldCall: linked?.fieldCall || result.shotReceipt?.summary.fieldCall || explainableAge?.fieldCall || "",
                 fieldCallNote: linked?.fieldCallNote || result.shotReceipt?.summary.fieldCallNote || "",
@@ -219,7 +231,12 @@ export const HistoryDetailScreen = () => {
           ) : null}
           {/* Image Preview */}
           {capturedFrames[0]?.imageUri && (
-            <FittedPhoto uri={capturedFrames[0].imageUri} />
+            <FittedPhoto
+              uri={capturedFrames[0].imageUri}
+              call={isAgeMode ? (ageCardCall || undefined) : undefined}
+              age={isAgeMode ? shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge) : undefined}
+              callColor={ageCardCall === "SHOOTER" ? "#D4AF37" : "#F5F5DC"}
+            />
           )}
 
           {/* Date & Mode Badge */}
@@ -252,31 +269,51 @@ export const HistoryDetailScreen = () => {
             <>
               {/* Primary Age Result */}
               <View className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 mb-6">
-                <View className="flex-row items-center justify-between mb-4">
-                  <Text className="text-white/80 text-sm font-medium">ESTIMATED AGE</Text>
-                  {explainableAge?.overallConfidence ? (
-                    <View className="bg-white/20 px-3 py-1 rounded-full">
-                      <Text className="text-white text-xs font-bold">{explainableAge.overallConfidence}% Confident</Text>
-                    </View>
-                  ) : (
-                    <ConfidenceBadge confidence={age.confidence} />
-                  )}
-                </View>
-                <Text className="text-white text-5xl font-bold mb-3">
-                  {shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}
-                </Text>
-                {ageCardCall ? (
-                  <View style={{ marginTop: 8 }}>
-                    <Text className="text-white text-xl font-bold">{ageCardCall}</Text>
-                    <Text className="text-white/80 text-sm mt-1">Your lease minimum: {ageCardMinimum}</Text>
-                    <PointsRuleNote line={pointsLine} color="#FFFFFF" />
-                  </View>
+                {!capturedFrames[0]?.imageUri && ageCardCall ? (
+                  <Text style={{ color: "#FFFFFF", fontSize: 40, fontWeight: "800", marginBottom: 8 }}>{ageCardCall}</Text>
                 ) : null}
+                <Text className="text-white/80 text-sm font-medium">Age</Text>
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-white text-2xl font-bold">
+                    {shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}
+                  </Text>
+                  {sureLabel(explainableAge?.overallConfidence) ? (
+                    <View className="bg-white/20 px-3 py-1 rounded-full">
+                      <Text className="text-white text-xs font-bold">{sureLabel(explainableAge?.overallConfidence)}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                {ageCardCall ? (
+                  <Text className="text-white/80 text-sm mt-2">Your lease minimum: {ageCardMinimum}</Text>
+                ) : null}
+                <PointsRuleNote line={pointsLine} color="#FFFFFF" />
+                <RangeLeanCoach
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
+                  cues={cuesForLean(explainableAge)}
+                  viewAngle={explainableAge?.viewAngle}
+                  headPosition={explainableAge?.headPosition}
+                  ink="#FFFFFF"
+                  muted="rgba(255,255,255,0.75)"
+                  line="rgba(255,255,255,0.25)"
+                  tight={hasPoseProblem({
+                    viewAngle: explainableAge?.viewAngle,
+                    headPosition: explainableAge?.headPosition,
+                  })}
+                />
+                <BodyCueMethod
+                  ink="#FFFFFF"
+                  findings={methodChipFindings(regionRows(explainableAge?.bodyFeatureOverlays ?? []))}
+                  onPress={openGuide}
+                />
                     <Text className="text-white/70 text-sm mt-3">{age.regionalPrior || "Based on body and antler characteristics"}</Text>
                     <PoseWhy
                       viewAngle={explainableAge?.viewAngle}
                       headPosition={explainableAge?.headPosition}
                       confidence={explainableAge?.overallConfidence}
+                      ageLabel={explainableAge?.ageLabel}
+                      isRange={explainableAge?.isRange}
+                      freeRetake={freeRetake}
                       onRetake={retakeAge}
                       ink="#FFFFFF"
                       muted="#C9B48F"
@@ -295,7 +332,7 @@ export const HistoryDetailScreen = () => {
                     <View key={idx} className="mb-3">
                       <View className="flex-row items-center justify-between mb-1">
                         <Text className="text-white text-sm font-semibold">{cue.displayName}</Text>
-                        <Text className="text-gray-400 text-xs">{cue.confidence}% sure</Text>
+                        {sureLabel(cue.confidence) ? <Text className="text-gray-400 text-xs">{sureLabel(cue.confidence)}</Text> : null}
                       </View>
                       <Text className="text-gray-400 text-xs leading-relaxed">{cue.explanation}</Text>
                     </View>
@@ -462,10 +499,31 @@ export const HistoryDetailScreen = () => {
               {/* Quick Age Summary */}
               <View className="bg-neutral-800 rounded-xl p-5 mb-6">
                 <Text className="text-white text-lg font-bold mb-4">Quick Age Estimate</Text>
+                {ageCardCall ? (
+                  <Text className="text-white text-3xl font-bold mb-2">{ageCardCall}</Text>
+                ) : null}
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-gray-400 text-sm">Estimated Age</Text>
+                  <Text className="text-gray-400 text-sm">Age</Text>
                   <Text className="text-white text-2xl font-bold">{shownAge(explainableAge?.ageLabel, explainableAge?.estimatedAge || age.estimatedAge)}</Text>
                 </View>
+                <RangeLeanCoach
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
+                  cues={cuesForLean(explainableAge)}
+                  viewAngle={explainableAge?.viewAngle}
+                  headPosition={explainableAge?.headPosition}
+                  ink="#FFFFFF"
+                  muted="rgba(255,255,255,0.75)"
+                  line="rgba(255,255,255,0.2)"
+                  tight={hasPoseProblem({
+                    viewAngle: explainableAge?.viewAngle,
+                    headPosition: explainableAge?.headPosition,
+                  })}
+                />
+                <BodyCueMethod
+                  findings={methodChipFindings(regionRows(explainableAge?.bodyFeatureOverlays ?? []))}
+                  onPress={openGuide}
+                />
                 <Text className="text-gray-500 text-xs mt-3">
                   {explainableAge
                     ? "Body age from Age My Deer on this photo."
@@ -475,6 +533,9 @@ export const HistoryDetailScreen = () => {
                   viewAngle={explainableAge?.viewAngle}
                   headPosition={explainableAge?.headPosition}
                   confidence={explainableAge?.overallConfidence}
+                  ageLabel={explainableAge?.ageLabel}
+                  isRange={explainableAge?.isRange}
+                  freeRetake={freeRetake}
                   onRetake={retakeAge}
                   ink="#F5F5DC"
                   muted="#8E877C"
@@ -583,7 +644,7 @@ const ScoreRow: React.FC<{
 };
 
 /** Whole photo, no cover crop, so the full rack or body is visible. */
-const FittedPhoto: React.FC<{ uri: string }> = ({ uri }) => {
+const FittedPhoto: React.FC<{ uri: string; call?: string; age?: string; callColor?: string }> = ({ uri, call, age, callColor }) => {
   const aspect = usePhotoAspect(uri);
   const [frameWidth, setFrameWidth] = useState(0);
   const height = fittedPhotoHeight(frameWidth, aspect, 460, 250);
@@ -593,6 +654,7 @@ const FittedPhoto: React.FC<{ uri: string }> = ({ uri }) => {
       onLayout={(event) => setFrameWidth(event.nativeEvent.layout.width)}
     >
       <Image source={{ uri }} style={{ width: "100%", height }} resizeMode="contain" />
+      <VerdictMark call={call} age={age} callColor={callColor} />
     </View>
   );
 };

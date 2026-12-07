@@ -85,6 +85,44 @@ export function qualificationNote(input: {
   return `This estimate is ${net}", which is below the B&C minimum of ${input.minimumThreshold}" for ${input.category} bucks.`;
 }
 
+function headIsDown(value: string | null | undefined): boolean {
+  const head = (value ?? "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  return head === "DOWN_FEEDING" || head === "HEAD_DOWN" || head === "DOWN";
+}
+
+function inchBand(net: number | { min: number; max: number } | null | undefined): string | null {
+  if (!net || typeof net === "number") return null;
+  if (!Number.isFinite(net.min) || !Number.isFinite(net.max) || net.max <= net.min) return null;
+  return `${Math.round(net.min)}–${Math.round(net.max)} in`;
+}
+
+/**
+ * A short reason when the rack photo is weaker. No alarm unless the read is unusable.
+ * A single number has no range. A real min/max on the score is the only band shown.
+ */
+export function rackSoftRead(input: {
+  measurementQuality?: "excellent" | "good" | "fair" | "poor" | null;
+  angleQuality?: "straight_on" | "angled" | "poor" | null;
+  headPosition?: string | null;
+  net?: number | { min: number; max: number } | null;
+}): { label: string; range: string | null; alarm: boolean } | null {
+  const quality = input.measurementQuality;
+  if (quality !== "fair" && quality !== "poor") return null;
+  const down = headIsDown(input.headPosition);
+  const angled = input.angleQuality === "angled" || input.angleQuality === "poor";
+  const alarm = quality === "poor";
+  const label = down && angled
+    ? "Head down · angled"
+    : down
+      ? "Head down"
+      : angled
+        ? "Angled rack"
+        : alarm
+          ? "Unusable rack photo"
+          : "Needs a front view";
+  return { label, range: inchBand(input.net), alarm };
+}
+
 /** Drop the formula band before a score payload is read for display. */
 export function withoutScoreRange<T extends Record<string, unknown>>(result: T): Omit<T, "scoreRange"> {
   if (!("scoreRange" in result)) return result;

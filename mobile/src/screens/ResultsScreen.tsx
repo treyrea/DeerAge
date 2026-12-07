@@ -12,6 +12,10 @@ import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
+import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
+import { reportedAgeConfidence, sureLabel } from "../lib/low-confidence-retake";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -21,7 +25,7 @@ import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
-import { ProofLine } from "../components/ProofLine";
+import { BodyCueMethod } from "../components/BodyCueMethod";
 import { activeHunt, huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -29,7 +33,7 @@ import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
 import { PointsRuleNote } from "../components/PointsRuleNote";
 import { ShareableResultCard } from "../components/ShareableResultCard";
-import { ageCallBadge } from "../lib/first-result-paywall";
+import { VerdictMark } from "../components/VerdictMark";
 import { ageCallFromClass, formatAgeClass } from "../utils/age-class";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -45,7 +49,9 @@ import { PoseWhy } from "../components/PoseWhy";
 import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
-import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary } from "../lib/score-estimate";
+import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackSoftRead } from "../lib/score-estimate";
+import { RackSoftRow } from "../components/RackSoftRow";
+import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
 import { MIN_TAP, tapSquare } from "../theme/tap";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
@@ -189,11 +195,12 @@ export const ResultsScreen = () => {
 
   const shootOrPass = useRemoteConfig((s) => s.flags.shootOrPass);
   const recordFlag = useRemoteConfig((s) => s.flags.preShotRecord);
-  const proofLine = useRemoteConfig((s) => s.copy.proofLine);
-  const proofFootnote = useRemoteConfig((s) => s.copy.proofFootnote);
   const leaseRules = useHunterProfile((s) => s.leaseRules);
   const recordsOn = showPreShotRecord(leaseRules, recordFlag);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
+  const entitled = useSubscriptionStore((s) => s.entitled);
+  const scanCredits = useSubscriptionStore((s) => s.scanCredits);
+  const freeRetake = showFreeRetake({ entitled, scanCredits });
   const ageRead = currentResult?.explainableAge;
   const receiptCall = currentResult?.shotReceipt?.summary;
   const showResult = Boolean(currentResult?.score && currentResult.age);
@@ -311,7 +318,7 @@ export const ResultsScreen = () => {
     || Number(currentResult.shotReceipt?.summary.ageClass)
     || Number(String(age.estimatedAge).match(/[\d.]+/)?.[0])
     || leaseMinimum;
-  const cardConfidence = currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60;
+  const cardConfidence = reportedAgeConfidence(currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence) ?? 0;
   const cardMinimum = currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum;
   const storedCall = normalizeFieldCall(currentResult.explainableAge?.fieldCall ?? currentResult.shotReceipt?.summary.fieldCall);
   const storedNote = currentResult.explainableAge?.fieldCallNote ?? currentResult.shotReceipt?.summary.fieldCallNote;
@@ -369,7 +376,7 @@ export const ResultsScreen = () => {
                 netScore: typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average,
                 pointCount: score.measurements.totalPoints + score.measurements.totalAbnormalPoints,
                 category: score.category,
-                confidence: typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : 70,
+                confidence: reportedAgeConfidence(typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : null) ?? 0,
                 meetsMinimum: (typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average) >= 160,
               }}
             />
@@ -380,10 +387,8 @@ export const ResultsScreen = () => {
               {!showManualCounter ? (
                 <ZoomableImage
                   imageUri={currentResult.capturedFrames[0].imageUri}
-                  badge={ageCallBadge(
-                    displayedAge,
-                    currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
-                  )}
+                  call={shootOrPass ? (storedCall ?? cardRead.fieldCall) : undefined}
+                  ageLabel={displayedAge}
                 />
               ) : (
                 <ManualPointCounter
@@ -426,7 +431,7 @@ export const ResultsScreen = () => {
           {shootOrPass && currentResult ? (
             <FieldCallCard
               ageYears={Number(currentResult.explainableAge?.estimatedAgeYears) || Number(currentResult.shotReceipt?.summary.ageClass) || Number(String(age.estimatedAge).match(/[\d.]+/)?.[0]) || leaseMinimum}
-              confidence={currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60}
+              confidence={cardConfidence}
               minimum={currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum}
               cueBullets={currentResult.explainableAge?.cueBullets ?? currentResult.explainableAge?.detectedCues}
               fallbackCues={currentResult.shotReceipt?.summary.cues}
@@ -436,7 +441,13 @@ export const ResultsScreen = () => {
               headPosition={currentResult.explainableAge?.headPosition}
               readConfidence={currentResult.explainableAge ? currentResult.explainableAge.overallConfidence : currentResult.shotReceipt?.summary.confidence}
               onRetake={retakeAge}
+              freeRetake={freeRetake}
+              hideCall
+              hideAge
               scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
+              ageLabel={currentResult.explainableAge?.ageLabel}
+              isRange={currentResult.explainableAge?.isRange}
+              reportedCues={cuesForLean(currentResult.explainableAge)}
             />
           ) : null}
           <PointsRuleNote line={pointsLine} />
@@ -461,7 +472,7 @@ export const ResultsScreen = () => {
               receipt: currentResult.shotReceipt ?? null,
               ageClass: currentResult.shotReceipt?.summary.ageClass || formatAgeClass(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge),
               ageRange: currentResult.shotReceipt?.summary.ageRange || String(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge ?? ""),
-              confidence: currentResult.explainableAge?.overallConfidence ?? currentResult.shotReceipt?.summary.confidence ?? 60,
+              confidence: cardConfidence,
               leaseMinimum: currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum,
               fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
               fieldCallNote: currentResult.explainableAge?.fieldCallNote || currentResult.shotReceipt?.summary.fieldCallNote || "",
@@ -495,8 +506,25 @@ export const ResultsScreen = () => {
 
             {/* Age */}
             <View className="mb-4">
-              <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Estimated Age</Text>
-              <Text className="text-3xl font-bold text-white">{displayedAge}</Text>
+              <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Age</Text>
+              <Text className="text-2xl font-bold text-white">{displayedAge}</Text>
+              {shootOrPass ? null : (
+                <RangeLeanCoach
+                  ageLabel={currentResult.explainableAge?.ageLabel}
+                  isRange={currentResult.explainableAge?.isRange}
+                  cues={cuesForLean(currentResult.explainableAge)}
+                  viewAngle={currentResult.explainableAge?.viewAngle}
+                  headPosition={currentResult.explainableAge?.headPosition}
+                  tight={hasPoseProblem({
+                    viewAngle: currentResult.explainableAge?.viewAngle,
+                    headPosition: currentResult.explainableAge?.headPosition,
+                  })}
+                />
+              )}
+              <BodyCueMethod
+                findings={methodChipFindings(regionRows(currentResult.explainableAge?.bodyFeatureOverlays ?? []))}
+                onPress={() => navigation.navigate("OfflineAgeGuide")}
+              />
               <ChallengeShare
                 photoUri={currentResult.capturedFrames?.[0]?.imageUri}
                 answer={{
@@ -512,7 +540,6 @@ export const ResultsScreen = () => {
               />
               <FreeScansLeft />
               <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
-              <ProofLine line={proofLine} footnote={proofFootnote} />
             </View>
 
             {/* Rack Score */}
@@ -532,6 +559,14 @@ export const ResultsScreen = () => {
                 {showNet ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
               </View>
               {showNet && !showCategoryNet ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
+              <RackSoftRow
+                read={rackSoftRead({
+                  measurementQuality: currentResult.explainableRackScore?.measurementQuality,
+                  angleQuality: currentResult.explainableRackScore?.angleQuality,
+                  headPosition: currentResult.explainableAge?.headPosition,
+                  net: score.netNonTypical,
+                })}
+              />
               {adjustedScore !== null && showNet && (
                 <Text className="text-xs mt-1" style={{ color: "#D4AF37" }}>
                   Original AI: {netInches.toFixed(1)}&quot; • Adjusted for {manualCount} points
@@ -783,31 +818,6 @@ export const ResultsScreen = () => {
             >
               <View className="-mt-2">
                 {/* Measurement Quality Notice */}
-                {currentResult.explainableRackScore.measurementQuality === "fair" ||
-                 currentResult.explainableRackScore.measurementQuality === "poor" ? (
-                  <View className="rounded-lg p-4 mb-4" style={{ backgroundColor: "#f59e0b" }}>
-                    <View className="flex-row items-center mb-2">
-                      <Ionicons name="warning" size={20} color="white" />
-                      <Text className="text-white font-semibold ml-2">
-                        Lower Measurement Confidence
-                      </Text>
-                    </View>
-                    <Text className="text-white text-sm">
-                      Some measurements have lower confidence. For best results, take photos directly facing the rack with good lighting.
-                    </Text>
-                    {currentResult.explainableRackScore.measurementTips && (
-                      <View className="mt-2">
-                        {currentResult.explainableRackScore.measurementTips.map((tip, index) => (
-                          <View key={index} className="flex-row items-start mb-1">
-                            <Text className="text-white mr-2">•</Text>
-                            <Text className="text-white text-sm flex-1">{tip}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                ) : null}
-
                 {/* B&C Qualification Status */}
                 <View
                   className="rounded-lg p-4 mb-4"
@@ -862,7 +872,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -903,7 +913,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -944,7 +954,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -985,7 +995,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -1028,7 +1038,7 @@ export const ResultsScreen = () => {
                                 cue.confidence >= 75 ? "#22c55e" : cue.confidence >= 50 ? "#3b82f6" : "#f59e0b",
                             }}
                           >
-                            <Text className="text-white text-xs font-bold">{cue.confidence}%</Text>
+                            {sureLabel(cue.confidence) ? <Text className="text-white text-xs font-bold">{reportedAgeConfidence(cue.confidence)}%</Text> : null}
                           </View>
                         </View>
                         <Text className="text-sm mb-2" style={{ color: "#e5e7eb" }}>
@@ -1332,6 +1342,9 @@ export const ResultsScreen = () => {
               viewAngle={currentResult.explainableAge?.viewAngle}
               headPosition={currentResult.explainableAge?.headPosition}
               confidence={currentResult.explainableAge?.overallConfidence}
+              ageLabel={currentResult.explainableAge?.ageLabel}
+              isRange={currentResult.explainableAge?.isRange}
+              freeRetake={freeRetake}
               onRetake={retakeAge}
               ink="#F5F5DC"
               accent="#E0A45A"
@@ -1484,7 +1497,7 @@ export const ResultsScreen = () => {
 };
 
 // Helper Components
-const ZoomableImage: React.FC<{ imageUri: string; badge?: string }> = ({ imageUri, badge }) => {
+const ZoomableImage: React.FC<{ imageUri: string; call?: string; ageLabel?: string }> = ({ imageUri, call, ageLabel }) => {
   // Fit the whole photo (no cover crop) so the full rack is visible.
   const aspect = usePhotoAspect(imageUri);
   const [frameWidth, setFrameWidth] = useState(0);
@@ -1565,12 +1578,8 @@ const ZoomableImage: React.FC<{ imageUri: string; badge?: string }> = ({ imageUr
           />
         </Animated.View>
       </GestureDetector>
-      {badge ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-          <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800" }}>{badge}</Text>
-        </View>
-      ) : null}
-      <View className="absolute bottom-2 right-2 bg-black/70 px-2 py-1 rounded">
+      <VerdictMark call={call} age={ageLabel} callColor={call === "SHOOTER" ? "#D4AF37" : "#F5F5DC"} />
+      <View className="absolute top-2 right-2 bg-black/70 px-2 py-1 rounded">
         <Text className="text-white text-xs">Pinch to zoom</Text>
       </View>
     </View>

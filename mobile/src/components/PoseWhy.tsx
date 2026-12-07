@@ -7,26 +7,30 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { DeerPose } from "./DeerPose";
-import { BEST_POSE_LABEL, RETAKE_BUTTON_LABEL, poseRead, type PoseMark } from "../lib/pose-why";
+import { BEST_POSE_LABEL, poseRead, retakeButtonLabel, type PoseMark } from "../lib/pose-why";
 
 interface PoseWhyProps {
   viewAngle?: string | null;
   headPosition?: string | null;
   confidence?: number | null;
+  ageLabel?: string | null;
+  isRange?: boolean | null;
+  /** The next scan will not spend a free analysis. */
+  freeRetake?: boolean;
   onRetake?: () => void;
   ink?: string;
   muted?: string;
   accent?: string;
 }
 
-const ICON_W = 104;
-const ICON_H = 82;
+const ICON_W = 72;
+const ICON_H = 56;
 
 const ROW = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
   minHeight: ICON_H,
-  marginTop: 8,
+  marginTop: 4,
 };
 
 function ReasonRow({
@@ -72,12 +76,16 @@ export function PoseWhy({
   viewAngle,
   headPosition,
   confidence,
+  ageLabel,
+  isRange,
+  freeRetake = false,
   onRetake,
   ink = "#F5F5DC",
   accent = "#E0A45A",
 }: PoseWhyProps) {
-  const read = poseRead({ viewAngle, headPosition, confidence });
+  const read = poseRead({ viewAngle, headPosition, confidence, ageLabel, isRange });
   if (!read) return null;
+  const buttonLabel = retakeButtonLabel(freeRetake);
   const note = read.confidence?.label;
   const marks = read.marks;
   const last = marks.length - 1;
@@ -104,14 +112,14 @@ export function PoseWhy({
       <Pressable
         testID="pose-retake"
         accessibilityRole="button"
-        accessibilityLabel="Retake photo from a broadside angle"
+        accessibilityLabel={freeRetake ? "Retake free" : "Retake photo from a broadside angle"}
         onPress={onRetake}
         style={({ pressed }) => ({
-          marginTop: 12,
-          minHeight: 52,
+          marginTop: 8,
+          minHeight: 48,
           width: "100%",
           borderRadius: 14,
-          paddingVertical: 16,
+          paddingVertical: 10,
           paddingHorizontal: 16,
           backgroundColor: "#D4AF37",
           alignItems: "center",
@@ -128,7 +136,7 @@ export function PoseWhy({
         >
           <Ionicons name="camera" size={20} color="#1a1f16" />
           <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
-            {RETAKE_BUTTON_LABEL}
+            {buttonLabel}
           </Text>
         </View>
         <View

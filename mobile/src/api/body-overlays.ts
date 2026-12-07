@@ -69,3 +69,30 @@ export function dotCenter(
     y: clamp(rawY, rect.top + inset, rect.top + rect.height - inset),
   };
 }
+
+/** Push centers apart until the dots do not touch. A small nudge stays on the same part. */
+export function separateDotCenters(points: { x: number; y: number }[], minDist: number): { x: number; y: number }[] {
+  const next = points.map((point) => ({ x: point.x, y: point.y }));
+  if (!(minDist > 0) || next.length < 2) return next;
+  for (let pass = 0; pass < 12; pass += 1) {
+    for (let i = 0; i < next.length; i += 1) {
+      for (let j = i + 1; j < next.length; j += 1) {
+        let dx = next[j].x - next[i].x;
+        let dy = next[j].y - next[i].y;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= minDist) continue;
+        if (dist < 0.5) {
+          dx = 1;
+          dy = 0;
+          dist = 1;
+        }
+        const push = (minDist - dist) / 2;
+        next[i].x -= (dx / dist) * push;
+        next[i].y -= (dy / dist) * push;
+        next[j].x += (dx / dist) * push;
+        next[j].y += (dy / dist) * push;
+      }
+    }
+  }
+  return next;
+}

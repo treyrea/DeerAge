@@ -19,6 +19,7 @@ import { format } from "date-fns";
 import { formatAgeClass, shownAge } from "../utils/age-class";
 import { hasRealScore } from "../utils/boone-crockett-calculator";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
+import { reportedAgeConfidence } from "../lib/low-confidence-retake";
 import { ErrorModal } from "../components/ErrorModal";
 import { softPulse } from "../lib/haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -241,7 +242,7 @@ function rowHeadline(row: HistoryRow): string {
   const minimum = result.explainableAge?.minimumAgeThreshold;
   const years = result.explainableAge?.estimatedAgeYears ?? 0;
   const call = normalizeFieldCall(result.explainableAge?.fieldCall)
-    ?? (years && typeof minimum === "number" ? fieldRead(years, result.explainableAge?.overallConfidence ?? 60, minimum).fieldCall : result.explainableAge?.shooterPassLabel);
+    ?? (years && typeof minimum === "number" ? fieldRead(years, reportedAgeConfidence(result.explainableAge?.overallConfidence) ?? 0, minimum).fieldCall : result.explainableAge?.shooterPassLabel);
   if (row.kind === "other") {
     return age || formatAgeClass(result.explainableAge?.estimatedAge || result.age?.estimatedAge) || "Saved analysis";
   }
