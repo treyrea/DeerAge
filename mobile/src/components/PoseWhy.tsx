@@ -77,12 +77,13 @@ export function PoseWhy({
   accent = "#E0A45A",
 }: PoseWhyProps) {
   const read = poseRead({ viewAngle, headPosition, confidence });
-  const note = read?.confidence?.label;
-  const marks = read?.marks ?? [];
+  if (!read) return null;
+  const note = read.confidence?.label;
+  const marks = read.marks;
   const last = marks.length - 1;
   return (
     <View testID={read ? "age-low-confidence" : undefined} style={{ marginTop: 4 }}>
-      {marks.length === 0 && note && read?.confidence ? (
+      {marks.length === 0 && note && read.confidence ? (
         <ReasonRow mark={read.confidence} ink={ink} accent={accent} />
       ) : null}
       {marks.map((mark, index) => (
@@ -115,6 +116,7 @@ export function PoseWhy({
           backgroundColor: "#D4AF37",
           alignItems: "center",
           justifyContent: "center",
+          position: "relative",
           opacity: pressed ? 0.72 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
         })}
@@ -122,16 +124,19 @@ export function PoseWhy({
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={{ flexDirection: "row", alignItems: "center", width: "100%" }}
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
         >
-          <View style={{ flex: 1 }} />
           <Ionicons name="camera" size={20} color="#1a1f16" />
-          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17, marginLeft: 8 }}>
+          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
             {RETAKE_BUTTON_LABEL}
           </Text>
-          <View style={{ flex: 1, alignItems: "flex-end" }}>
-            <Ionicons name="chevron-forward" size={20} color="#1a1f16" />
-          </View>
+        </View>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ position: "absolute", right: 16 }}
+        >
+          <Ionicons name="chevron-forward" size={20} color="#1a1f16" />
         </View>
       </Pressable>
     </View>

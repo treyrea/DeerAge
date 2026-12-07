@@ -1,3 +1,4 @@
+import { broadsideRetakeTip } from "./low-confidence-retake";
 import { labelWords, poseRead } from "./pose-why";
 
 function expectFragment(label: string) {
@@ -67,6 +68,28 @@ describe("pose why", () => {
     expect(poseRead({ viewAngle: "BROADSIDE", confidence: 51 })).toBeNull();
     expect(poseRead({ confidence: 0 })).toBeNull();
     expect(poseRead({ confidence: null, viewAngle: null, headPosition: null })).toBeNull();
+  });
+
+  it("keeps a firm broadside free of the hint and the retake button", () => {
+    const firm = { viewAngle: "BROADSIDE", headPosition: "UP", confidence: 82 };
+    expect(broadsideRetakeTip(firm)).toBeNull();
+    expect(poseRead(firm)).toBeNull();
+    expect(poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: 51 })).toBeNull();
+
+    const asked = [
+      { viewAngle: "QUARTERING", headPosition: "UP", confidence: 80 },
+      { viewAngle: "HEAD_ON", headPosition: "UP", confidence: 80 },
+      { viewAngle: "FRONT", headPosition: "UP", confidence: 90 },
+      { viewAngle: "BROADSIDE", headPosition: "UP", confidence: 50 },
+      { viewAngle: "BROADSIDE", headPosition: "DOWN_FEEDING", confidence: 80 },
+    ];
+    for (const input of asked) {
+      expect(poseRead(input)?.retake.label).toBe("Best: broadside, head up");
+    }
+    expect(broadsideRetakeTip({ viewAngle: "QUARTERING", confidence: 80 })).not.toBeNull();
+    expect(broadsideRetakeTip({ viewAngle: "HEAD_ON", confidence: 80 })).not.toBeNull();
+    expect(broadsideRetakeTip({ viewAngle: "FRONT", confidence: 80 })).not.toBeNull();
+    expect(broadsideRetakeTip({ viewAngle: "BROADSIDE", confidence: 50 })).not.toBeNull();
   });
 
   it("does not invent a pose for an unknown angle or an unreported percent", () => {

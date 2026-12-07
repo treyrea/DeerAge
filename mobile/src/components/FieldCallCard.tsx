@@ -127,8 +127,8 @@ export const FieldCallCard = ({
       {scoreLabel ? (
         <Text style={{ color: SECONDARY, marginTop: 10, fontSize: 13 }}>{scoreLabel}</Text>
       ) : null}
-      {!why && typeof reported === "number" && reported > 0 ? (
-        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 17, fontWeight: "700" }}>{reported}% read from the photo</Text>
+      {!why && confidence > 0 ? (
+        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 13 }}>{confidence}% read from the photo</Text>
       ) : null}
     </View>
   );
