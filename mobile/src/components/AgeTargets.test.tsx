@@ -30,7 +30,8 @@ describe("AgeTargets", () => {
     expect(PROS_CORNERS).toHaveLength(2);
     const json = JSON.stringify(renderTargets().toJSON());
     expect(json).toContain("DeerAge");
-    expect(json).toContain("Pro biologists");
+    expect(json).toContain("Deer biologists");
+    expect(json).not.toContain("Pro biologists");
     expect(json).toContain("8 of 10 right");
     expect(json).toContain("About 4 of 10 right");
     expect(json).toContain("Red = exact age");
