@@ -12,6 +12,7 @@ import {
   DeerScoringResult,
   DeerAnalysisFrame,
   AgeEstimation,
+  ExplainableAgeEstimation,
   PropertyRules,
 } from "../types/deer-scoring";
 import { fuseMultiFrameMeasurements, generateExplainableRackScoring, lastProxyAgeYears, lastProxyGrossScore, lastProxyScale, lastScoreJobId, lastShotReceipt } from "../api/deer-analysis";
@@ -27,7 +28,9 @@ import {
 } from "../utils/scale-and-age-estimation";
 import { analyzeExplainableAge } from "../api/explainable-age-analysis";
 import { pickSharpestFrame } from "../lib/sharpest-frame";
-import { consumeMultiPhoto } from "../lib/multi-photo-session";
+import { MULTI_PHOTO_COMBINE_ENABLED } from "../../../shared/multi-photo";
+import { consumeKeptReads, consumeMultiPhoto } from "../lib/multi-photo-session";
+import { ownReadFromAge } from "../lib/own-reads";
 import { AnalysisError, type AnalysisErrorCode, type FairUseLimit } from "../api/errors";
 import { useSubscriptionStore } from "./subscriptionStore";
 import { useNetworkStore } from "./networkStore";
@@ -215,6 +218,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
     if (analysisInFlight) return;
     analysisInFlight = true;
     const multiPhoto = consumeMultiPhoto();
+    const keptReads = consumeKeptReads();
     try {
     console.log("[Store] processFrames called");
 
@@ -283,16 +287,49 @@ export const useDeerScoringStore = create<DeerScoringState>()(
         const pendingDistanceAge = distanceState.pendingDistance;
         const pendingZoomMetaAge = distanceState.pendingZoomMeta;
 
-        const ageFrame = multiPhoto ? capturedFrames[0] : ((await pickSharpestFrame(capturedFrames)) ?? capturedFrames[0]);
-        const ageFrames = multiPhoto ? capturedFrames.slice(0, 3) : [ageFrame];
+        const combine = multiPhoto && MULTI_PHOTO_COMBINE_ENABLED;
+        const separate = multiPhoto && !MULTI_PHOTO_COMBINE_ENABLED;
+        const ageFrame = combine || separate ? capturedFrames[0] : ((await pickSharpestFrame(capturedFrames)) ?? capturedFrames[0]);
+        const ageFrames = combine || separate ? capturedFrames.slice(0, 3) : [ageFrame];
 
-        const explainableAge = await analyzeExplainableAge(
-          ageFrame.imageUri,
-          propertyRules.minimumShooterAge,
-          propertyRules,
-          ageFrames.slice(1).map((frame) => frame.imageUri),
-          consumeScanFollowUp(),
-        );
+        let explainableAge: ExplainableAgeEstimation | undefined;
+        let ownReads: DeerScoringResult["ownReads"];
+        if (separate) {
+          const fresh = [];
+          let followUp = consumeScanFollowUp();
+          for (const frame of ageFrames) {
+            if (!frame.imageUri) continue;
+            if (fresh.length > 0 && !useSubscriptionStore.getState().canStartAnalysis()) break;
+            try {
+              const age = await analyzeExplainableAge(
+                frame.imageUri,
+                propertyRules.minimumShooterAge,
+                propertyRules,
+                [],
+                followUp,
+              );
+              followUp = null;
+              fresh.push(ownReadFromAge(frame.imageUri, age));
+              explainableAge = age;
+            } catch (error) {
+              if (fresh.length === 0) throw error;
+              break;
+            }
+          }
+          if (!explainableAge) {
+            throw new Error("DeerAge couldn't finish this photo. Try it once more.");
+          }
+          const seen = new Set(fresh.map((item) => item.imageUri));
+          ownReads = [...fresh, ...keptReads.filter((item) => item.imageUri && !seen.has(item.imageUri))];
+        } else {
+          explainableAge = await analyzeExplainableAge(
+            ageFrame.imageUri,
+            propertyRules.minimumShooterAge,
+            propertyRules,
+            combine ? ageFrames.slice(1).map((frame) => frame.imageUri) : [],
+            consumeScanFollowUp(),
+          );
+        }
 
         const distanceInfoForScale = pendingDistanceAge ? {
           distanceYards: pendingDistanceAge.distanceYards,
@@ -335,6 +372,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
           analysisConfidence: analysisConfidenceAge,
           distanceAdjusted: !!pendingDistanceAge,
           shotReceipt: lastShotReceipt,
+          ownReads,
         });
 
         // Record telemetry

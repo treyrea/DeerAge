@@ -3,13 +3,13 @@
  * The result frames use the same lead, chips, and coach as an age result.
  */
 
-import React, { useState } from "react";
+import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { ResultLead } from "../components/ResultLead";
 import { BodyCueMethod } from "../components/BodyCueMethod";
-import { PhotoStrip, photoLetter } from "../components/PhotoStrip";
+import { OwnReadsList } from "../components/OwnReadsList";
 import { PoseWhy } from "../components/PoseWhy";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { MultiPhotoPicker } from "../components/MultiPhotoPicker";
@@ -87,8 +87,6 @@ export function featureFrame(frame: string, photos: readonly string[], read: Pre
         <BuckPageView
           name="Big 8 on the creek"
           photo={first}
-          ageLabel="4.5"
-          callLabel="SHOOTER"
           photos={[
             { id: "now", uri: first, dateLabel: "Dec 7", aged: true, ageLabel: "4.5" },
             { id: "new", uri: third || second || first, dateLabel: "Dec 6", aged: false },
@@ -96,7 +94,7 @@ export function featureFrame(frame: string, photos: readonly string[], read: Pre
           ]}
           unaged={1}
           onAddPhoto={() => undefined}
-          onAgeTogether={() => undefined}
+          onAgePhoto={() => undefined}
         />
       </Shell>
     );
@@ -118,59 +116,18 @@ export function featureFrame(frame: string, photos: readonly string[], read: Pre
   return null;
 }
 
-const PHOTO_MARKS: { part: "neck" | "chest" | "belly"; letter: "A" | "B"; text: string; x: number; y: number }[] = [
-  { part: "chest", letter: "A", text: "deep", x: 40, y: 50 },
-  { part: "belly", letter: "A", text: "lean", x: 56, y: 55 },
-  { part: "neck", letter: "B", text: "thick", x: 28, y: 42 },
-];
-
 function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead | null }) {
   const insets = useSafeAreaInsets();
-  const age = "3.5–4.5";
-  const call = "BORDERLINE";
-  const [selected, setSelected] = useState("A");
-  const rows = [
-    { featureId: "neck", cue: "The neck is thick", visible: true },
-    { featureId: "chest", cue: "The chest is deep", visible: true },
-    { featureId: "belly", cue: "The belly is lean", visible: true },
-    { featureId: "legs", cue: "Not visible", visible: false },
-  ];
-  const letters = { neck: "B", chest: "A", belly: "A" } as const;
-  const overlays = overlaysFor(PHOTO_MARKS.filter((mark) => mark.letter === selected));
-  const hero = photos[selected.charCodeAt(0) - 65] ?? photos[0];
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
-        <ResultLead
-          imageUri={hero}
-          call={call}
-          ageLabel={age}
-          callColor={BLIND.ink}
-          overlays={overlays}
-          photoWidth={selected === "A" ? 455 : 454}
-          photoHeight={353}
-          photoCap={280}
-        />
-        <PhotoStrip
-          photos={photos.map((uri, index) => ({ uri, letter: photoLetter(index) }))}
-          selected={selected}
-          onSelect={setSelected}
-          ink={BLIND.ink}
-        />
-        <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} photoLetters={letters} onPress={() => undefined} />
-        <RangeLeanCoach
-          ageLabel={age}
-          isRange
-          cues={[
-            { name: "neck", featureId: "neck", text: "Swollen, still distinct", visible: true },
-            { name: "chest", featureId: "chest", text: "Deep chest, lean waist", visible: true },
-            { name: "belly", featureId: "belly", text: "Lean waist", visible: true },
-            { name: "legs", featureId: "legs", text: "Not visible", visible: false },
+        <OwnReadsList
+          reads={[
+            { imageUri: photos[0] ?? "", callLabel: "SHOOTER", ageLabel: "4.5", dateLabel: "Dec 7" },
+            { imageUri: photos[1] ?? photos[0] ?? "", callLabel: "BORDERLINE", ageLabel: "3.5–4.5", dateLabel: "Nov 2" },
           ]}
-          ink={BLIND.ink}
-          muted={BLIND.muted}
-          line={BLIND.line}
         />
+        <Text style={{ color: BLIND.muted, fontSize: 13, fontWeight: "700", marginTop: 8 }}>Each photo keeps its own read.</Text>
       </ScrollView>
       <Footer />
     </View>

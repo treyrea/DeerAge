@@ -66,6 +66,42 @@ describe("buck hit list", () => {
     expect(JSON.stringify(glance)).not.toContain("%");
   });
 
+  it("keeps each photo's own age when the reads differ", () => {
+    const split: Buck = {
+      ...buck,
+      sightings: [
+        {
+          id: "mature",
+          uris: ["file://mature.jpg"],
+          seenAt: Date.parse("2026-11-02T12:00:00Z"),
+          read: {
+            ageLabel: "5.5",
+            isRange: false,
+            low: 5.5,
+            high: 5.5,
+            cues: [],
+          },
+        },
+        {
+          id: "young",
+          uris: ["file://young.jpg"],
+          seenAt: Date.parse("2026-12-07T12:00:00Z"),
+          read: {
+            ageLabel: "2.5",
+            isRange: false,
+            low: 2.5,
+            high: 2.5,
+            cues: [],
+          },
+        },
+      ],
+    };
+    const glance = buckGlance(split, 4.5, new Date("2026-12-07T18:00:00Z"));
+    expect(glance.ageLabel).toBe("2.5");
+    expect(glance.call).toBe("LET WALK");
+    expect(glance.photos.map((photo) => photo.ageLabel ?? "Not aged")).toEqual(["2.5", "5.5"]);
+  });
+
   it("lets a photo sit on the buck without a read or a scan", () => {
     expect(buck.sightings.find((sighting) => sighting.id === "photo-only")?.read).toBeNull();
     expect(cleanBuckName("  Big   8 on the creek  ")).toBe("Big 8 on the creek");

@@ -37,6 +37,7 @@ import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
+import { keptFromResult } from "../lib/own-reads";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
 import { fittedPhotoHeight } from "../lib/photo-fit";
@@ -102,7 +103,7 @@ export const HistoryDetailScreen = () => {
   const addAngle = () => {
     const uris = capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3);
     if (uris.length === 0) return;
-    navigation.navigate("MultiPhoto", { uris });
+    navigation.navigate("MultiPhoto", { uris, known: keptFromResult(result) });
   };
 
   const scoreThisRack = async () => {

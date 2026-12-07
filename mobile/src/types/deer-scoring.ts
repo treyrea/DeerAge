@@ -459,6 +459,24 @@ export interface DeerAnalysisFrame {
   angleLabel?: string;
 }
 
+/** One photo's age. Not a merge with any other photo. */
+export interface OwnAgeRead {
+  imageUri: string;
+  ageLabel: string;
+  callLabel: string;
+  read: {
+    ageLabel: string;
+    isRange: boolean;
+    low: number;
+    high: number;
+    viewAngle?: string | null;
+    headPosition?: string | null;
+    cues: { name?: string | null; featureId?: string | null; text?: string | null; visible?: boolean }[];
+    hunterCue?: string | null;
+    reason?: string | null;
+  };
+}
+
 export interface DeerScoringResult {
   // Identification
   analysisId: string;
@@ -488,6 +506,8 @@ export interface DeerScoringResult {
 
   // Explainable age estimation (new for Age My Deer mode)
   explainableAge?: ExplainableAgeEstimation;
+  /** One entry per photo when combining is off. Each age is that photo's own read. */
+  ownReads?: OwnAgeRead[];
 
   // TPWD-Compliant age analysis (warden-defensible)
   tpwdCompliantAge?: TPWDCompliantAgeAnalysis;

@@ -8,9 +8,13 @@ import test from "node:test";
 import { emptyUsage } from "../cost.js";
 import { createScanBudget } from "./budget.js";
 import { defaultAgingConfig } from "./aging.js";
-import { combinePhotoReads, cuesFromNote, walksHeld, SCANS_PER_MULTI_READ, wordCount, type PhotoRead } from "./multi-photo.js";
+import { MULTI_PHOTO_COMBINE_ENABLED, combinePhotoReads, cuesFromNote, walksHeld, SCANS_PER_MULTI_READ, wordCount, type PhotoRead } from "./multi-photo.js";
 import { combineWalks, resolveMultiPhotoAge } from "./multi-age.js";
 import type { WalkResult } from "./pipeline.js";
+
+test("combining stays off while the combiner code remains", () => {
+  assert.equal(MULTI_PHOTO_COMBINE_ENABLED, false);
+});
 
 test("the server copy of the combiner matches shared/multi-photo.ts", () => {
   const shared = readFileSync(new URL("../../../shared/multi-photo.ts", import.meta.url), "utf8");

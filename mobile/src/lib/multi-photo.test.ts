@@ -1,4 +1,4 @@
-import { combinePhotoReads, callForRange, walksHeld, SCANS_PER_MULTI_READ, wordCount, type PhotoRead } from "../../../shared/multi-photo";
+import { MULTI_PHOTO_COMBINE_ENABLED, combinePhotoReads, callForRange, walksHeld, SCANS_PER_MULTI_READ, wordCount, type PhotoRead } from "../../../shared/multi-photo";
 import { rangeLeanBlock } from "./range-lean-cues";
 
 function photo(id: string, extra: Partial<PhotoRead>): PhotoRead {
@@ -47,6 +47,10 @@ describe("multi-photo read", () => {
       expect(words).toBeGreaterThanOrEqual(2);
       expect(words).toBeLessThanOrEqual(5);
     }
+  });
+
+  it("keeps the combiner off the shipping path", () => {
+    expect(MULTI_PHOTO_COMBINE_ENABLED).toBe(false);
   });
 
   it("charges one scan for up to three photos", () => {

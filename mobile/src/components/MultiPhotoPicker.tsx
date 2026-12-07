@@ -54,7 +54,7 @@ export function MultiPhotoPicker({
           </View>
         ))}
       </View>
-      <Text style={{ color: MUTED, textAlign: "center", marginTop: 16, fontSize: 15, fontWeight: "700" }}>One scan · up to 3</Text>
+      <Text style={{ color: MUTED, textAlign: "center", marginTop: 16, fontSize: 15, fontWeight: "700" }}>Each photo is its own read.</Text>
       <View style={{ flex: 1 }} />
       <Pressable
         testID="multi-read"
@@ -64,7 +64,7 @@ export function MultiPhotoPicker({
         onPress={onRead}
         style={{ minHeight: 56, borderRadius: 14, backgroundColor: ready ? GOLD : "#3A3832", alignItems: "center", justifyContent: "center" }}
       >
-        <Text style={{ color: ready ? "#1A1814" : MUTED, fontSize: 18, fontWeight: "800" }}>{busy ? "Reading" : "Read this buck"}</Text>
+        <Text style={{ color: ready ? "#1A1814" : MUTED, fontSize: 18, fontWeight: "800" }}>{busy ? "Reading" : photos.length > 1 ? "Read each photo" : "Read this photo"}</Text>
       </Pressable>
     </View>
   );

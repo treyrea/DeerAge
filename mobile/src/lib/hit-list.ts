@@ -3,7 +3,7 @@
  * Saving or adding a photo does not spend a scan.
  */
 
-import { callForRange, combinePhotoReads, classStep, type CueId, type FieldCallName, type PartFlag, type PhotoCue, type PhotoRead } from "../../../shared/multi-photo";
+import { callForRange, classStep, type CueId, type FieldCallName, type PartFlag, type PhotoCue } from "../../../shared/multi-photo";
 
 export type StoredRead = {
   ageLabel: string;
@@ -69,24 +69,6 @@ export function lastSeenLabel(seenAt: number | null, now = new Date()): string {
   return `Seen ${shortDate(seenAt, now)}`;
 }
 
-function asRead(sighting: Sighting): PhotoRead | null {
-  if (!sighting.read) return null;
-  const read = sighting.read;
-  return {
-    id: sighting.id,
-    viewAngle: read.viewAngle,
-    headPosition: read.headPosition,
-    parts: read.parts,
-    cues: read.cues,
-    low: read.low,
-    high: read.high,
-    ageLabel: read.ageLabel,
-    isRange: read.isRange,
-    hunterCue: read.hunterCue,
-    reason: read.reason,
-  };
-}
-
 export type TrailMark = {
   id: string;
   label: string;
@@ -117,11 +99,9 @@ export type BuckGlance = {
 };
 
 export function buckGlance(buck: Buck, minimum: number, now = new Date()): BuckGlance {
-  const ordered = [...buck.sightings].sort((a, b) => a.seenAt - b.seenAt);
-  const reads = ordered.map(asRead).filter((read): read is PhotoRead => read != null);
-  const combined = combinePhotoReads(reads);
-  const age = combined.age;
-  const call = age ? callForRange(age.low, age.high, minimum) : null;
+  const newestAged = [...buck.sightings].filter((sighting) => sighting.read).sort((a, b) => b.seenAt - a.seenAt)[0];
+  const own = newestAged?.read ?? null;
+  const call = own ? callForRange(own.low, own.high, minimum) : null;
   const newestFirst = [...buck.sightings].sort((a, b) => b.seenAt - a.seenAt);
   const trail = newestFirst.filter((sighting) => sighting.read).map((sighting) => ({
     id: sighting.id,
@@ -139,7 +119,7 @@ export function buckGlance(buck: Buck, minimum: number, now = new Date()): BuckG
     }));
   return {
     hero: agedHero(buck),
-    ageLabel: age?.label ?? "",
+    ageLabel: own?.ageLabel ?? "",
     call,
     callLabel: call ?? "No read yet",
     minimumLabel: minimumWord(minimum),

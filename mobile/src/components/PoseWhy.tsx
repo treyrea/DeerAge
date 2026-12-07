@@ -84,6 +84,7 @@ export function PoseWhy({
   onRetake,
   onAddAngle,
   ink = "#F5F5DC",
+  muted = "#8E877C",
   accent = "#E0A45A",
 }: PoseWhyProps) {
   const read = poseRead({ viewAngle, headPosition, confidence, ageLabel, isRange });
@@ -155,6 +156,9 @@ export function PoseWhy({
           </Text>
         </Pressable>
       </View>
+      {onAddAngle ? (
+        <Text style={{ color: muted, fontSize: 13, fontWeight: "700", marginTop: 8 }}>Saves another look at this buck.</Text>
+      ) : null}
     </View>
   );
 }

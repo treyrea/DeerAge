@@ -47,6 +47,7 @@ import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { PoseWhy } from "../components/PoseWhy";
 import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
+import { keptFromResult } from "../lib/own-reads";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
 import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackSoftRead } from "../lib/score-estimate";
@@ -1346,7 +1347,10 @@ export const ResultsScreen = () => {
               isRange={currentResult.explainableAge?.isRange}
               freeRetake={freeRetake}
               onRetake={retakeAge}
-              onAddAngle={() => navigation.navigate("MultiPhoto", { uris: currentResult.capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3) })}
+              onAddAngle={() => navigation.navigate("MultiPhoto", {
+                uris: currentResult.capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3),
+                known: keptFromResult(currentResult),
+              })}
               ink="#F5F5DC"
               accent="#E0A45A"
             />

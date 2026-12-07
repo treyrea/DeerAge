@@ -5,12 +5,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as ImagePicker from "expo-image-picker";
-import { READ_PHOTO_CAP } from "../../../shared/multi-photo";
 import { BuckPageView } from "../components/BuckPageView";
 import { buckGlance } from "../lib/hit-list";
 import { softPulse } from "../lib/haptics";
+import { freeLimitParams } from "../lib/paywall-moment";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useHitList } from "../state/hitListStore";
+import { useSubscriptionStore } from "../state/subscriptionStore";
+import type { DeerAnalysisFrame } from "../types/deer-scoring";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -21,7 +23,38 @@ export function BuckScreen() {
   const buck = useHitList((s) => s.bucks.find((item) => item.id === buckId));
   const addPhoto = useHitList((s) => s.addPhoto);
   const minimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
+  const startCapture = useDeerScoringStore((s) => s.startCapture);
+  const addFrame = useDeerScoringStore((s) => s.addFrame);
+  const stopCapture = useDeerScoringStore((s) => s.stopCapture);
+  const processFrames = useDeerScoringStore((s) => s.processFrames);
+  const setAnalysisMode = useDeerScoringStore((s) => s.setAnalysisMode);
   const glance = buck ? buckGlance(buck, minimum) : null;
+
+  const ageThis = async () => {
+    if (!buck) return;
+    if (!useSubscriptionStore.getState().canStartAnalysis()) {
+      navigation.navigate("TierPaywall", freeLimitParams());
+      return;
+    }
+    const sighting = [...buck.sightings].filter((item) => !item.read).sort((a, b) => b.seenAt - a.seenAt)[0];
+    const uri = sighting?.uris[sighting.uris.length - 1] ?? "";
+    if (!uri) return;
+    softPulse();
+    setAnalysisMode("age");
+    startCapture();
+    const frame: DeerAnalysisFrame = {
+      frameIndex: 0,
+      imageUri: uri,
+      detectedAntlers: false,
+      confidence: "Low",
+      partialOcclusion: false,
+    };
+    addFrame(frame);
+    stopCapture();
+    const processPromise = processFrames();
+    navigation.navigate("Processing");
+    await processPromise;
+  };
 
   const add = async () => {
     softPulse();
@@ -52,18 +85,10 @@ export function BuckScreen() {
       <BuckPageView
         name={buck.name}
         photo={glance.hero}
-        ageLabel={glance.ageLabel}
-        callLabel={glance.callLabel}
         photos={glance.photos}
         unaged={glance.unaged}
         onAddPhoto={() => { void add(); }}
-        onAgeTogether={glance.unaged > 0 ? () => {
-          const unaged = buck.sightings.filter((sighting) => !sighting.read).flatMap((sighting) => sighting.uris);
-          const aged = buck.sightings.filter((sighting) => sighting.read).flatMap((sighting) => sighting.uris);
-          const uris = [...unaged, ...aged].filter(Boolean).slice(0, READ_PHOTO_CAP);
-          if (uris.length === 0) return;
-          navigation.navigate("MultiPhoto", { uris });
-        } : undefined}
+        onAgePhoto={glance.unaged > 0 ? () => { void ageThis(); } : undefined}
       />
     </View>
   );

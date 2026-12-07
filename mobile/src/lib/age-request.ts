@@ -5,6 +5,7 @@
  * second path reuses the first body age for this photo.
  */
 
+import { MULTI_PHOTO_COMBINE_ENABLED } from "../../../shared/multi-photo";
 import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 
 export interface AgeAnalysisRequest {
@@ -24,7 +25,9 @@ export function ageAnalysisRequest(input: {
   /** Present on the score-then-age path. Ignored so it cannot change the read. */
   rack?: unknown;
 }): AgeAnalysisRequest {
-  const extras = (input.extraImageUris ?? []).filter((uri) => uri && uri !== input.imageUri);
+  const extras = MULTI_PHOTO_COMBINE_ENABLED
+    ? (input.extraImageUris ?? []).filter((uri) => uri && uri !== input.imageUri)
+    : [];
   const request: AgeAnalysisRequest = {
     mode: "age",
     imageUris: [input.imageUri, ...extras].slice(0, 3),
@@ -43,7 +46,9 @@ export function ageCacheKey(input: {
   species: string;
 }): string {
   const image = input.fingerprint && input.fingerprint.length > 0 ? input.fingerprint : input.imageUri;
-  const extras = (input.extraImageUris ?? []).filter((uri) => uri && uri !== input.imageUri).join("\0");
+  const extras = MULTI_PHOTO_COMBINE_ENABLED
+    ? (input.extraImageUris ?? []).filter((uri) => uri && uri !== input.imageUri).join("\0")
+    : "";
   return [image, extras, String(input.minimumShooterAge), input.species].join("\0");
 }
 

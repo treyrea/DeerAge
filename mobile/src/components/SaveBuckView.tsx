@@ -22,6 +22,7 @@ export function SaveBuckView({
   bucks,
   onPick,
   onCreate,
+  note,
 }: {
   photo: string;
   ageLabel: string;
@@ -29,6 +30,7 @@ export function SaveBuckView({
   bucks: readonly SaveChoice[];
   onPick: (id: string) => void;
   onCreate: (name: string) => void;
+  note?: string;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -39,6 +41,7 @@ export function SaveBuckView({
         <View style={{ flex: 1 }}>
           <Text style={{ color: call === "SHOOTER" ? "#7EBF93" : "#E0A45A", fontSize: 28, fontWeight: "800" }}>{call}</Text>
           <Text style={{ color: INK, fontSize: 28, fontWeight: "800" }} numberOfLines={1}>{ageLabel}</Text>
+          {note ? <Text style={{ color: MUTED, fontSize: 13, fontWeight: "700", marginTop: 2 }}>{note}</Text> : null}
         </View>
       </View>
       <View style={{ marginTop: 16, gap: 8 }}>

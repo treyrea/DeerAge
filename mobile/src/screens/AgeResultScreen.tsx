@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { keptFromResult } from "../lib/own-reads";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
 import { extraBodyNotes, methodChipFindings, regionRows, withDescribeCues } from "../utils/body-cues";
@@ -40,6 +41,7 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { OwnReadsList } from "../components/OwnReadsList";
 import { PhotoStrip, photoLetter } from "../components/PhotoStrip";
 import { SaveBuckView } from "../components/SaveBuckView";
 import { agedHero, type StoredRead } from "../lib/hit-list";
@@ -166,6 +168,8 @@ export const AgeResultScreen = () => {
 
   const explainableAge = currentResult.explainableAge;
   const frames = currentResult.capturedFrames ?? [];
+  const ownReads = currentResult.ownReads ?? [];
+  const listed = ownReads.length > 1;
   const imageUri = frames[0]?.imageUri;
   const rackAction = rackCta({
     imageUri,
@@ -290,6 +294,15 @@ export const AgeResultScreen = () => {
   });
 
   const keepOnBuck = async (id: string) => {
+    if (listed) {
+      for (const item of ownReads) {
+        const ok = await saveToBuck(id, { uris: [item.imageUri], seenAt: Date.now(), read: item.read });
+        if (!ok) return;
+      }
+      softPulse();
+      setShowSave(false);
+      return;
+    }
     const ok = await saveToBuck(id, sighting());
     if (!ok) return;
     softPulse();
@@ -297,6 +310,19 @@ export const AgeResultScreen = () => {
   };
 
   const keepOnNewBuck = async (name: string) => {
+    if (listed) {
+      const [first, ...rest] = ownReads;
+      if (!first) return;
+      const id = await createBuck(name, { uris: [first.imageUri], seenAt: Date.now(), read: first.read });
+      if (!id) return;
+      for (const item of rest) {
+        const ok = await saveToBuck(id, { uris: [item.imageUri], seenAt: Date.now(), read: item.read });
+        if (!ok) return;
+      }
+      softPulse();
+      setShowSave(false);
+      return;
+    }
     const id = await createBuck(name, sighting());
     if (!id) return;
     softPulse();
@@ -371,7 +397,19 @@ export const AgeResultScreen = () => {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
       >
-        {heroUri ? (
+        {listed ? (
+          <>
+            <OwnReadsList
+              reads={ownReads.map((item) => ({
+                imageUri: item.imageUri,
+                ageLabel: item.ageLabel,
+                callLabel: item.callLabel,
+                dateLabel: "Today",
+              }))}
+            />
+            <Text style={{ color: BLIND.muted, fontSize: 13, fontWeight: "700", marginTop: 8 }}>Each photo keeps its own read.</Text>
+          </>
+        ) : heroUri ? (
           <ResultLead
             imageUri={heroUri}
             call={heroCall || undefined}
@@ -395,14 +433,14 @@ export const AgeResultScreen = () => {
             {heroCall}
           </Text>
         ) : null}
-        {frames.length > 1 ? (
+        {listed || frames.length < 2 ? null : (
           <PhotoStrip
             photos={frames.map((frame, index) => ({ uri: frame.imageUri, letter: photoLetter(index) }))}
             selected={selectedLetter}
             onSelect={(letter) => setPickedPhoto(letter.charCodeAt(0) - 65)}
             ink={BLIND.ink}
           />
-        ) : null}
+        )}
 
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ flex: 1 }}>
@@ -419,12 +457,12 @@ export const AgeResultScreen = () => {
             />
             <FreeScansLeft />
             <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
-            <BodyCueMethod
+            {listed ? null : <BodyCueMethod
               ink={BLIND.ink}
               findings={methodChipFindings(chipRows)}
               photoLetters={photoLetters}
               onPress={() => navigation.navigate("OfflineAgeGuide")}
-            />
+            />}
             {hasMinimum ? (
               <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
                 {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
@@ -437,7 +475,7 @@ export const AgeResultScreen = () => {
           </View>
         </View>
 
-        <RangeLeanCoach
+        {listed ? null : <RangeLeanCoach
           ageLabel={explainableAge.ageLabel}
           isRange={explainableAge.isRange}
           cues={cuesForLean(explainableAge)}
@@ -450,7 +488,7 @@ export const AgeResultScreen = () => {
             viewAngle: explainableAge.viewAngle,
             headPosition: explainableAge.headPosition,
           })}
-        />
+        />}
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
         <PoseWhy
@@ -461,7 +499,10 @@ export const AgeResultScreen = () => {
           isRange={explainableAge.isRange}
           freeRetake={freeRetake}
           onRetake={() => leave("scan")}
-          onAddAngle={frames.length < 3 && imageUri ? () => navigation.navigate("MultiPhoto", { uris: frames.map((frame) => frame.imageUri).filter(Boolean) }) : undefined}
+          onAddAngle={frames.length < 3 && imageUri ? () => navigation.navigate("MultiPhoto", {
+            uris: [...new Set([...ownReads.map((item) => item.imageUri), ...frames.map((frame) => frame.imageUri)].filter(Boolean))].slice(0, 3),
+            known: keptFromResult(currentResult),
+          }) : undefined}
           ink={BLIND.ink}
           muted="#8E877C"
           accent={BLIND.walk}
@@ -691,9 +732,10 @@ export const AgeResultScreen = () => {
             <Text style={{ color: BLIND.ink, fontSize: 20, fontWeight: "800", marginLeft: 4 }}>Save to a buck</Text>
           </View>
           <SaveBuckView
-            photo={imageUri ?? ""}
-            ageLabel={ageClassLabel}
-            call={heroCall || "BORDERLINE"}
+            photo={listed ? ownReads[0]?.imageUri ?? "" : imageUri ?? ""}
+            ageLabel={listed ? ownReads[0]?.ageLabel ?? ageClassLabel : ageClassLabel}
+            call={listed ? ownReads[0]?.callLabel || "BORDERLINE" : heroCall || "BORDERLINE"}
+            note={listed ? "Each photo keeps its own age." : undefined}
             bucks={bucks.map((buck) => ({ id: buck.id, name: buck.name, photo: agedHero(buck) }))}
             onPick={(id) => { void keepOnBuck(id); }}
             onCreate={(name) => { void keepOnNewBuck(name); }}

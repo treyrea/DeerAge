@@ -5,14 +5,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as ImagePicker from "expo-image-picker";
-import { READ_PHOTO_CAP } from "../../../shared/multi-photo";
+import { MULTI_PHOTO_COMBINE_ENABLED, READ_PHOTO_CAP } from "../../../shared/multi-photo";
 import { MultiPhotoPicker } from "../components/MultiPhotoPicker";
 import { beginMultiPhoto } from "../lib/multi-photo-session";
 import { softPulse } from "../lib/haptics";
 import { freeLimitParams } from "../lib/paywall-moment";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useSubscriptionStore } from "../state/subscriptionStore";
-import type { DeerAnalysisFrame } from "../types/deer-scoring";
+import type { DeerAnalysisFrame, OwnAgeRead } from "../types/deer-scoring";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -42,6 +42,11 @@ export function MultiPhotoScreen() {
 
   const read = async () => {
     if (photos.length === 0 || busy) return;
+    const known = MULTI_PHOTO_COMBINE_ENABLED
+      ? []
+      : ((route.params as { known?: OwnAgeRead[] } | undefined)?.known ?? []).filter((item) => photos.includes(item.imageUri));
+    const fresh = MULTI_PHOTO_COMBINE_ENABLED ? photos : photos.filter((uri) => !known.some((item) => item.imageUri === uri));
+    if (fresh.length === 0) return;
     if (!useSubscriptionStore.getState().canStartAnalysis()) {
       navigation.navigate("TierPaywall", freeLimitParams());
       return;
@@ -49,9 +54,9 @@ export function MultiPhotoScreen() {
     setBusy(true);
     softPulse();
     setAnalysisMode("age");
-    if (photos.length > 1) beginMultiPhoto();
+    if (photos.length > 1 || known.length > 0) beginMultiPhoto(known);
     startCapture();
-    photos.forEach((imageUri, frameIndex) => {
+    fresh.forEach((imageUri, frameIndex) => {
       const frame: DeerAnalysisFrame = {
         frameIndex,
         imageUri,

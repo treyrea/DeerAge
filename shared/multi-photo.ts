@@ -10,6 +10,12 @@
 
 export const READ_PHOTO_CAP = 3;
 
+/**
+ * Shipping is off. Each photo is today's single-photo read.
+ * The combiner below stays for tests and is not on the call path.
+ */
+export const MULTI_PHOTO_COMBINE_ENABLED = false;
+
 /** A multi-photo read is still one scan. The cap only limits the photos. */
 export const SCANS_PER_MULTI_READ = 1;
 

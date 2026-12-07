@@ -1,38 +1,26 @@
 import React from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { VerdictMark } from "./VerdictMark";
 import type { BuckPhoto } from "../lib/hit-list";
-import { BLIND } from "../utils/blind-verdict";
 
 const INK = "#E6E0D4";
 const MUTED = "#9C9486";
 const GOLD = "#C4A15A";
 
-function callColor(call: string): string {
-  if (call === "SHOOTER") return BLIND.take;
-  if (call === "LET WALK") return BLIND.walk;
-  return BLIND.ink;
-}
-
-/** One buck. The call is the big word. A photo without a read stays out of the age. */
+/** One buck. Each photo keeps the age from its own read. */
 export function BuckPageView({
   name,
   photo,
-  ageLabel,
-  callLabel,
   photos,
   unaged,
   onAddPhoto,
-  onAgeTogether,
+  onAgePhoto,
 }: {
   name: string;
   photo: string;
-  ageLabel: string;
-  callLabel: string;
   photos: readonly BuckPhoto[];
   unaged: number;
   onAddPhoto: () => void;
-  onAgeTogether?: () => void;
+  onAgePhoto?: () => void;
 }) {
   return (
     <View style={{ flex: 1 }}>
@@ -44,7 +32,6 @@ export function BuckPageView({
           </>
         ) : null}
       </View>
-      <VerdictMark call={callLabel === "No read yet" ? "" : callLabel} age={ageLabel} callColor={callColor(callLabel)} />
       <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
         {photos.map((item) => {
           const newestAged = photos.find((photo) => photo.aged)?.id === item.id;
@@ -61,15 +48,15 @@ export function BuckPageView({
         })}
       </View>
       <View style={{ flex: 1 }} />
-      {unaged > 0 && onAgeTogether ? (
+      {unaged > 0 && onAgePhoto ? (
         <Pressable
-          testID="age-these-together"
+          testID="age-this-photo"
           accessibilityRole="button"
-          accessibilityLabel="Age these together"
-          onPress={onAgeTogether}
+          accessibilityLabel="Age this photo"
+          onPress={onAgePhoto}
           style={{ minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", alignItems: "center", justifyContent: "center", marginBottom: 8 }}
         >
-          <Text style={{ color: INK, fontSize: 16, fontWeight: "800" }}>Age these together</Text>
+          <Text style={{ color: INK, fontSize: 16, fontWeight: "800" }}>Age this photo</Text>
         </Pressable>
       ) : null}
       <Pressable

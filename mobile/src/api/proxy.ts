@@ -3,6 +3,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { decode as decodeJpeg } from "jpeg-js";
 import { Image } from "react-native";
+import { MULTI_PHOTO_COMBINE_ENABLED } from "../../../shared/multi-photo";
 import { findCircularVignetteCrop, scaleCropRect } from "../lib/vignette-crop";
 import { AnalysisError, type AnalysisErrorCode } from "./errors";
 import { useScanProgress } from "../state/scanProgress";
@@ -224,8 +225,8 @@ export async function analyzeImages(input: {
     throw new AnalysisError("quota");
   }
 
-  // A burst stays one photo. A chosen set of 2–3 is one age read. Rack still sends up to 4.
-  const max = input.mode === "score" ? 4 : input.mode === "age" && input.imageUris.length > 1 ? 3 : 1;
+  // A burst stays one photo. Extra age photos are sent only while combining is on. Rack still sends up to 4.
+  const max = input.mode === "score" ? 4 : input.mode === "age" && MULTI_PHOTO_COMBINE_ENABLED && input.imageUris.length > 1 ? 3 : 1;
   lastShotReceipt = null;
   useScanProgress.getState().start(input.mode);
   const indexes = sampleFrames(input.imageUris.map((_, index) => index), max);

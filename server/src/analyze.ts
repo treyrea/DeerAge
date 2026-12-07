@@ -25,7 +25,7 @@ import { circuitNote, circuitOpen } from "./hydrogen/circuit.js";
 import { resolveHydrogenAge } from "./hydrogen/failover.js";
 import { ageWithRouter } from "./hydrogen/age-with-router.js";
 import { resolveMultiPhotoAge } from "./hydrogen/multi-age.js";
-import { walksHeld } from "./hydrogen/multi-photo.js";
+import { MULTI_PHOTO_COMBINE_ENABLED, walksHeld } from "./hydrogen/multi-photo.js";
 import { hydrogenFinishPlan, noDeerCopy, noDeerJobError, noDeerJobForMode } from "./hydrogen/no-deer.js";
 import { subjectJobError, type SubjectStop } from "./hydrogen/subject.js";
 import { createScanBudget } from "./hydrogen/budget.js";
@@ -321,7 +321,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
     }
 
     spendReserved = engine === "hydrogen"
-      ? hydrogenReserveUsd() * walksHeld(images.length)
+      ? hydrogenReserveUsd() * (MULTI_PHOTO_COMBINE_ENABLED ? walksHeld(images.length) : 1)
       : mode === "quick"
         ? quickReserveUsd({
           engine: quickEngine,
@@ -536,7 +536,7 @@ async function finishJob(input: {
       });
       // Runs beside the age read; it only draws outlines and never changes the age.
       const outlines = aging.bodyBoxes ? findBodyBoxes(input.images[0], gatewayBoxCaller) : null;
-      const resolved = input.images.length > 1
+      const resolved = MULTI_PHOTO_COMBINE_ENABLED && input.images.length > 1
         ? await resolveMultiPhotoAge({
           images: input.images,
           usage: input.usage,

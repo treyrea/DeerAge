@@ -53,7 +53,7 @@ export type HomeStackParamList = {
   QuickCheckResult: { result: QuickAgeResult; imageUri: string };
   TierPaywall: { reason?: string; resultSummary?: PaywallResultSummary };
   Feed: undefined;
-  MultiPhoto: { uris?: string[] } | undefined;
+  MultiPhoto: { uris?: string[]; known?: import("../types/deer-scoring").OwnAgeRead[] } | undefined;
   HitList: undefined;
   Buck: { buckId: string };
   NameBuck: undefined;
@@ -62,7 +62,7 @@ export type HomeStackParamList = {
 export type HistoryStackParamList = {
   HistoryMain: undefined;
   HistoryDetail: { result?: DeerScoringResult; shotId?: string };
-  MultiPhoto: { uris?: string[] } | undefined;
+  MultiPhoto: { uris?: string[]; known?: import("../types/deer-scoring").OwnAgeRead[] } | undefined;
   HitList: undefined;
   Buck: { buckId: string };
   NameBuck: undefined;
