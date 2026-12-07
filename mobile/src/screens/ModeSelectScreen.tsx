@@ -229,6 +229,23 @@ export const ModeSelectScreen = () => {
             </Text>
           </View>
         </Pressable>
+        {isAgeMode ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Several photos"
+            onPress={() => {
+              softPulse();
+              if (!canProceed) {
+                navigation.navigate("TierPaywall", freeLimitParams());
+                return;
+              }
+              navigation.navigate("MultiPhoto");
+            }}
+            style={{ minHeight: 48, alignItems: "center", justifyContent: "center", marginBottom: 8 }}
+          >
+            <Text style={{ color: "#D4AF37", fontSize: 17, fontWeight: "800" }}>2–3 photos</Text>
+          </Pressable>
+        ) : null}
         <Text style={{ color: "#E5D4B8", fontSize: 15, lineHeight: 21, textAlign: "center", marginTop: -8 }}>
           {BUDDY_PHOTO_LINE}
         </Text>

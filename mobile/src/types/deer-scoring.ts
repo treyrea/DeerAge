@@ -150,11 +150,15 @@ export type AgeCueName =
 
 export interface AgeCue {
   name: AgeCueName;
+  /** Body part id when the engine named neck, chest, belly, or legs. */
+  featureId?: string;
   displayName: string;
   detectedPattern: string;
   confidence: number; // 0-100
   ageWeight: number; // -3 to +3, how much this pushes younger (-) or older (+)
   explanation: string;
+  /** False when this photo cannot show the part. Absent on older reads. */
+  visible?: boolean;
 }
 
 // Explainable Rack Scoring Types
@@ -309,6 +313,9 @@ export interface ExplainableAgeEstimation {
   viewAngle?: string;
   /** Photo-quality head. DOWN_FEEDING is head down. Missing means the server did not say. */
   headPosition?: string;
+  /** Photos in this one read. Absent means a single photo. */
+  photoCount?: number;
+  cueSources?: { cue: string; label: string; photoId?: string | null; visible: boolean }[];
 }
 
 export interface PropertyRules {
@@ -452,6 +459,24 @@ export interface DeerAnalysisFrame {
   angleLabel?: string;
 }
 
+/** One photo's age. Not a merge with any other photo. */
+export interface OwnAgeRead {
+  imageUri: string;
+  ageLabel: string;
+  callLabel: string;
+  read: {
+    ageLabel: string;
+    isRange: boolean;
+    low: number;
+    high: number;
+    viewAngle?: string | null;
+    headPosition?: string | null;
+    cues: { name?: string | null; featureId?: string | null; text?: string | null; visible?: boolean }[];
+    hunterCue?: string | null;
+    reason?: string | null;
+  };
+}
+
 export interface DeerScoringResult {
   // Identification
   analysisId: string;
@@ -481,6 +506,8 @@ export interface DeerScoringResult {
 
   // Explainable age estimation (new for Age My Deer mode)
   explainableAge?: ExplainableAgeEstimation;
+  /** One entry per photo when combining is off. Each age is that photo's own read. */
+  ownReads?: OwnAgeRead[];
 
   // TPWD-Compliant age analysis (warden-defensible)
   tpwdCompliantAge?: TPWDCompliantAgeAnalysis;

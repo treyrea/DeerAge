@@ -5,6 +5,7 @@
  * second path reuses the first body age for this photo.
  */
 
+import { MULTI_PHOTO_COMBINE_ENABLED } from "../../../shared/multi-photo";
 import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 
 export interface AgeAnalysisRequest {
@@ -17,15 +18,19 @@ export interface AgeAnalysisRequest {
 
 export function ageAnalysisRequest(input: {
   imageUri: string;
+  extraImageUris?: string[] | null;
   minimumShooterAge: number;
   species: string;
   rescoreOf?: string | null;
   /** Present on the score-then-age path. Ignored so it cannot change the read. */
   rack?: unknown;
 }): AgeAnalysisRequest {
+  const extras = MULTI_PHOTO_COMBINE_ENABLED
+    ? (input.extraImageUris ?? []).filter((uri) => uri && uri !== input.imageUri)
+    : [];
   const request: AgeAnalysisRequest = {
     mode: "age",
-    imageUris: [input.imageUri],
+    imageUris: [input.imageUri, ...extras].slice(0, 3),
     minimumShooterAge: input.minimumShooterAge,
     species: input.species,
   };
@@ -35,12 +40,16 @@ export function ageAnalysisRequest(input: {
 
 export function ageCacheKey(input: {
   imageUri: string;
+  extraImageUris?: string[] | null;
   fingerprint?: string | null;
   minimumShooterAge: number;
   species: string;
 }): string {
   const image = input.fingerprint && input.fingerprint.length > 0 ? input.fingerprint : input.imageUri;
-  return [image, String(input.minimumShooterAge), input.species].join("\0");
+  const extras = MULTI_PHOTO_COMBINE_ENABLED
+    ? (input.extraImageUris ?? []).filter((uri) => uri && uri !== input.imageUri).join("\0")
+    : "";
+  return [image, extras, String(input.minimumShooterAge), input.species].join("\0");
 }
 
 const ages = new Map<string, ExplainableAgeEstimation>();

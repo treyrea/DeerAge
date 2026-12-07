@@ -408,10 +408,12 @@ type LeanOverlay = {
 type CueSource = {
   detectedCues?: {
     name?: string;
+    featureId?: string;
     displayName?: string;
     detectedPattern?: string;
     explanation?: string;
     ageWeight?: number;
+    visible?: boolean;
   }[] | null;
   cueBullets?: {
     area?: string;
@@ -434,12 +436,14 @@ export function cuesForLean(source: CueSource | null | undefined): ReportedCue[]
   for (const cue of source.detectedCues ?? []) {
     out.push({
       name: cue.name,
+      featureId: cue.featureId,
       displayName: cue.displayName,
       detectedPattern: cue.detectedPattern,
       explanation: cue.explanation,
       text: cue.explanation,
       pattern: cue.detectedPattern,
       ageWeight: cue.ageWeight,
+      visible: cue.visible,
     });
   }
   for (const bullet of source.cueBullets ?? []) {

@@ -40,6 +40,7 @@ export interface AgeResultInput {
   distanceMeasurement?: DeerScoringResult["distanceMeasurement"];
   zoomMeta?: DeerScoringResult["zoomMeta"];
   shotReceipt?: DeerScoringResult["shotReceipt"];
+  ownReads?: DeerScoringResult["ownReads"];
 }
 
 export function createAgeResult(input: AgeResultInput): DeerScoringResult {
@@ -61,5 +62,6 @@ export function createAgeResult(input: AgeResultInput): DeerScoringResult {
     analysisConfidence: input.analysisConfidence,
     distanceAdjusted: input.distanceAdjusted,
     shotReceipt: input.shotReceipt,
+    ...(input.ownReads && input.ownReads.length > 0 ? { ownReads: input.ownReads } : {}),
   };
 }

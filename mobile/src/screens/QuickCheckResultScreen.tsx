@@ -322,6 +322,21 @@ export const QuickCheckResultScreen = () => {
               viewAngle={result.viewAngle}
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
+              onAddAngle={() => navigation.navigate("MultiPhoto", {
+                uris: [imageUri],
+                known: result.ageLabel ? [{
+                  imageUri,
+                  ageLabel: result.ageLabel,
+                  callLabel: result.fieldCall || (result.decision === "SHOOT" ? "SHOOTER" : "LET WALK"),
+                  read: {
+                    ageLabel: result.ageLabel,
+                    isRange: result.isRange === true,
+                    low: result.ageYears ?? 0,
+                    high: result.ageYears ?? 0,
+                    cues: [],
+                  },
+                }] : [],
+              })}
               freeRetake={freeRetake}
               ageLabel={result.ageLabel}
               isRange={result.isRange}
@@ -337,6 +352,21 @@ export const QuickCheckResultScreen = () => {
               viewAngle={result.viewAngle}
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
+              onAddAngle={() => navigation.navigate("MultiPhoto", {
+                uris: [imageUri],
+                known: result.ageLabel ? [{
+                  imageUri,
+                  ageLabel: result.ageLabel,
+                  callLabel: result.fieldCall || (result.decision === "SHOOT" ? "SHOOTER" : "LET WALK"),
+                  read: {
+                    ageLabel: result.ageLabel,
+                    isRange: result.isRange === true,
+                    low: result.ageYears ?? 0,
+                    high: result.ageYears ?? 0,
+                    cues: [],
+                  },
+                }] : [],
+              })}
               freeRetake={freeRetake}
               ageLabel={result.ageLabel}
               isRange={result.isRange}

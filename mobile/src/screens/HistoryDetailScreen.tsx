@@ -37,6 +37,7 @@ import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus } from "../lib/score-estimate";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
+import { keptFromResult } from "../lib/own-reads";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
 import { fittedPhotoHeight } from "../lib/photo-fit";
@@ -98,6 +99,11 @@ export const HistoryDetailScreen = () => {
     setAnalysisMode("age");
     const confirmed = huntConfirmedToday(useHunterProfile.getState());
     navigation.navigate("Home", confirmed ? { screen: "Camera" } : { screen: "ModeSelect", params: { mode: "age" } });
+  };
+  const addAngle = () => {
+    const uris = capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3);
+    if (uris.length === 0) return;
+    navigation.navigate("MultiPhoto", { uris, known: keptFromResult(result) });
   };
 
   const scoreThisRack = async () => {
@@ -315,6 +321,7 @@ export const HistoryDetailScreen = () => {
                       isRange={explainableAge?.isRange}
                       freeRetake={freeRetake}
                       onRetake={retakeAge}
+                      onAddAngle={addAngle}
                       ink="#FFFFFF"
                       muted="#C9B48F"
                       accent="#F5D7A1"
@@ -537,6 +544,7 @@ export const HistoryDetailScreen = () => {
                   isRange={explainableAge?.isRange}
                   freeRetake={freeRetake}
                   onRetake={retakeAge}
+                  onAddAngle={addAngle}
                   ink="#F5F5DC"
                   muted="#8E877C"
                   accent="#F5D7A1"

@@ -18,6 +18,8 @@ interface PoseWhyProps {
   /** The next scan will not spend a free analysis. */
   freeRetake?: boolean;
   onRetake?: () => void;
+  /** Better than a full retake when one angle hid a cue. */
+  onAddAngle?: () => void;
   ink?: string;
   muted?: string;
   accent?: string;
@@ -80,7 +82,9 @@ export function PoseWhy({
   isRange,
   freeRetake = false,
   onRetake,
+  onAddAngle,
   ink = "#F5F5DC",
+  muted = "#8E877C",
   accent = "#E0A45A",
 }: PoseWhyProps) {
   const read = poseRead({ viewAngle, headPosition, confidence, ageLabel, isRange });
@@ -109,6 +113,26 @@ export function PoseWhy({
           {BEST_POSE_LABEL}
         </Text>
       </View>
+      {onAddAngle ? (
+        <Pressable
+          testID="pose-add-angle"
+          accessibilityRole="button"
+          accessibilityLabel="Add another angle"
+          onPress={onAddAngle}
+          style={({ pressed }) => ({
+            marginTop: 8,
+            minHeight: 48,
+            width: "100%",
+            borderRadius: 14,
+            backgroundColor: "#D4AF37",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.72 : 1,
+          })}
+        >
+          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 16 }}>Add another angle</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         testID="pose-retake"
         accessibilityRole="button"
@@ -121,7 +145,9 @@ export function PoseWhy({
           borderRadius: 14,
           paddingVertical: 10,
           paddingHorizontal: 16,
-          backgroundColor: "#D4AF37",
+          backgroundColor: onAddAngle ? "#1C1B17" : "#D4AF37",
+          borderWidth: onAddAngle ? 1.5 : 0,
+          borderColor: "#3A3832",
           alignItems: "center",
           justifyContent: "center",
           position: "relative",
@@ -134,8 +160,8 @@ export function PoseWhy({
           importantForAccessibility="no-hide-descendants"
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
         >
-          <Ionicons name="camera" size={20} color="#1a1f16" />
-          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
+          <Ionicons name="camera" size={20} color={onAddAngle ? ink : "#1a1f16"} />
+          <Text style={{ color: onAddAngle ? ink : "#1a1f16", fontWeight: "800", fontSize: 17 }}>
             {buttonLabel}
           </Text>
         </View>
@@ -144,9 +170,12 @@ export function PoseWhy({
           importantForAccessibility="no-hide-descendants"
           style={{ position: "absolute", right: 16 }}
         >
-          <Ionicons name="chevron-forward" size={20} color="#1a1f16" />
+          <Ionicons name="chevron-forward" size={20} color={onAddAngle ? ink : "#1a1f16"} />
         </View>
       </Pressable>
+      {onAddAngle ? (
+        <Text style={{ color: muted, fontSize: 13, fontWeight: "700", marginTop: 8 }}>Saves another look at this buck.</Text>
+      ) : null}
     </View>
   );
 }
