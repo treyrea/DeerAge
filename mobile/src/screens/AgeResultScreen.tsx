@@ -38,6 +38,9 @@ import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
+import { poseRead } from "../lib/pose-why";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorModal } from "../components/ErrorModal";
 import {
@@ -332,6 +335,20 @@ export const AgeResultScreen = () => {
             )}
           </View>
         </View>
+
+        <RangeLeanCoach
+          ageLabel={explainableAge.ageLabel}
+          isRange={explainableAge.isRange}
+          cues={cuesForLean(explainableAge)}
+          ink={BLIND.ink}
+          muted={BLIND.muted}
+          line={BLIND.line}
+          tight={Boolean(poseRead({
+            viewAngle: explainableAge.viewAngle,
+            headPosition: explainableAge.headPosition,
+            confidence: explainableAge.overallConfidence,
+          }))}
+        />
 
         <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
         <PoseWhy

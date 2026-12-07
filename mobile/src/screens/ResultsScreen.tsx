@@ -12,6 +12,9 @@ import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { FieldCallCard } from "../components/FieldCallCard";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { cuesForLean } from "../lib/range-lean-cues";
+import { poseRead } from "../lib/pose-why";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
 import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
@@ -437,6 +440,9 @@ export const ResultsScreen = () => {
               readConfidence={currentResult.explainableAge ? currentResult.explainableAge.overallConfidence : currentResult.shotReceipt?.summary.confidence}
               onRetake={retakeAge}
               scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
+              ageLabel={currentResult.explainableAge?.ageLabel}
+              isRange={currentResult.explainableAge?.isRange}
+              reportedCues={cuesForLean(currentResult.explainableAge)}
             />
           ) : null}
           <PointsRuleNote line={pointsLine} />
@@ -497,6 +503,18 @@ export const ResultsScreen = () => {
             <View className="mb-4">
               <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Estimated Age</Text>
               <Text className="text-3xl font-bold text-white">{displayedAge}</Text>
+              {shootOrPass ? null : (
+                <RangeLeanCoach
+                  ageLabel={currentResult.explainableAge?.ageLabel}
+                  isRange={currentResult.explainableAge?.isRange}
+                  cues={cuesForLean(currentResult.explainableAge)}
+                  tight={Boolean(poseRead({
+                    viewAngle: currentResult.explainableAge?.viewAngle,
+                    headPosition: currentResult.explainableAge?.headPosition,
+                    confidence: currentResult.explainableAge?.overallConfidence,
+                  }))}
+                />
+              )}
               <ChallengeShare
                 photoUri={currentResult.capturedFrames?.[0]?.imageUri}
                 answer={{
