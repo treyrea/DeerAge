@@ -46,7 +46,8 @@ import { PoseWhy } from "../components/PoseWhy";
 import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
-import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary } from "../lib/score-estimate";
+import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackSoftRead } from "../lib/score-estimate";
+import { RackSoftRow } from "../components/RackSoftRow";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
 import { MIN_TAP, tapSquare } from "../theme/tap";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
@@ -535,6 +536,14 @@ export const ResultsScreen = () => {
                 {showNet ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
               </View>
               {showNet && !showCategoryNet ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
+              <RackSoftRow
+                read={rackSoftRead({
+                  measurementQuality: currentResult.explainableRackScore?.measurementQuality,
+                  angleQuality: currentResult.explainableRackScore?.angleQuality,
+                  headPosition: currentResult.explainableAge?.headPosition,
+                  net: score.netNonTypical,
+                })}
+              />
               {adjustedScore !== null && showNet && (
                 <Text className="text-xs mt-1" style={{ color: "#D4AF37" }}>
                   Original AI: {netInches.toFixed(1)}&quot; • Adjusted for {manualCount} points
@@ -786,18 +795,6 @@ export const ResultsScreen = () => {
             >
               <View className="-mt-2">
                 {/* Measurement Quality Notice */}
-                {currentResult.explainableRackScore.measurementQuality === "fair" ||
-                 currentResult.explainableRackScore.measurementQuality === "poor" ? (
-                  <View
-                    testID="rack-confidence"
-                    accessibilityLabel="Softer rack read"
-                    style={{ flexDirection: "row", alignItems: "center", marginBottom: 12, minHeight: 44 }}
-                  >
-                    <Ionicons name="warning-outline" size={22} color="#f59e0b" />
-                    <Text style={{ color: "#F5F5DC", fontSize: 17, fontWeight: "700", marginLeft: 10 }}>Softer rack read</Text>
-                  </View>
-                ) : null}
-
                 {/* B&C Qualification Status */}
                 <View
                   className="rounded-lg p-4 mb-4"

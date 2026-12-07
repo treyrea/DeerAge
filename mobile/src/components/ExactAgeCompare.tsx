@@ -25,11 +25,14 @@ function ScaleBar({
   label,
   percent,
   color,
+  onSource,
 }: {
   testID: string;
   label: string;
   percent: number;
   color: string;
+  /** Opens the citation. Only the wildlife-pro bar has one. */
+  onSource?: () => void;
 }) {
   return (
     <View style={{ height: 16, flexDirection: "row", alignItems: "center" }}>
@@ -37,7 +40,7 @@ function ScaleBar({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.85}
-        style={{ width: 146, color: CREAM, fontSize: 12, fontWeight: "700" }}
+        style={{ width: onSource ? 128 : 146, color: CREAM, fontSize: 12, fontWeight: "700" }}
       >
         {label}
       </Text>
@@ -47,6 +50,18 @@ function ScaleBar({
           style={{ width: exactAgeBarWidth(percent), height: "100%", borderRadius: 5, backgroundColor: color }}
         />
       </View>
+      {onSource ? (
+        <Pressable
+          testID="exact-age-source"
+          accessibilityRole="button"
+          accessibilityLabel="Source"
+          onPress={onSource}
+          hitSlop={10}
+          style={{ marginLeft: 6, width: 18, height: 16, alignItems: "center", justifyContent: "center" }}
+        >
+          <Ionicons name="information-circle-outline" size={14} color={GOLD} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -124,7 +139,13 @@ export function ExactAgeCompare() {
       >
         <ScaleBar testID="exact-age-bar-deerage" label={DEERAGE_BAR_LABEL} percent={DEERAGE_EXACT_PERCENT} color={GOLD} />
         <View style={{ height: 4 }} />
-        <ScaleBar testID="exact-age-bar-pros" label={PROS_BAR_LABEL} percent={PROS_EXACT_PERCENT} color={SECONDARY} />
+        <ScaleBar
+          testID="exact-age-bar-pros"
+          label={PROS_BAR_LABEL}
+          percent={PROS_EXACT_PERCENT}
+          color={SECONDARY}
+          onSource={() => setOpen(true)}
+        />
       </View>
       <CitationSheet open={open} onClose={() => setOpen(false)} />
     </View>

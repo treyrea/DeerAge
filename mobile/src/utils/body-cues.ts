@@ -173,8 +173,37 @@ function plain(value: string): string {
   return stripMarkdown(value).replace(/\s+/g, " ").trim();
 }
 
-/** One numbered row per overlay, in payload order. The anchor is the box center unless one was sent. */
+/** Neck 1, chest 2, belly 3, legs 4. Other parts stay unnumbered by this map. */
+export function methodPartNumber(featureId: string, name = ""): 1 | 2 | 3 | 4 | null {
+  const id = featureId.trim().toLowerCase();
+  if (id === "neck" || id.includes("neck")) return 1;
+  if (id === "chest" || id.includes("chest")) return 2;
+  if (id === "belly" || id.includes("belly") || id.includes("flank") || id.includes("waist")) return 3;
+  if (id === "legs" || id === "leg" || id.includes("leg")) return 4;
+  const label = name.trim().toLowerCase();
+  if (label.startsWith("neck")) return 1;
+  if (label.startsWith("chest")) return 2;
+  if (label.startsWith("belly") || label.startsWith("waist") || label.startsWith("flank")) return 3;
+  if (label.startsWith("leg")) return 4;
+  return null;
+}
+
+/**
+ * Numbered rows. Neck, chest, belly, and legs keep 1–4 so the method chips
+ * match the dots. Any other part takes the next free number.
+ */
 export function regionRows(overlays: BodyRegionInput[]): BodyRegionRow[] {
+  const parts = overlays.map((row) => methodPartNumber(row.featureId, clean(row.name) || row.featureId));
+  const used = new Set<number>(parts.filter((part): part is 1 | 2 | 3 | 4 => part != null));
+  let next = 1;
+  const numbers = parts.map((part) => {
+    if (part != null) return part;
+    while (used.has(next)) next += 1;
+    const number = next;
+    used.add(number);
+    next += 1;
+    return number;
+  });
   return overlays.map((row, index) => {
     const name = clean(row.name) || row.featureId;
     const provided = row.shortCue ? shortCue(row.shortCue) : "";
@@ -184,7 +213,7 @@ export function regionRows(overlays: BodyRegionInput[]): BodyRegionRow[] {
     const lean = ageLean(row);
     return {
       featureId: row.featureId,
-      number: index + 1,
+      number: numbers[index] ?? index + 1,
       name,
       cue,
       detail,

@@ -1,6 +1,6 @@
 /**
- * The field call, then the age, on the photo.
- * The call is the largest type. Numbered cue marks stay in the photo itself.
+ * The field call, then the age.
+ * A band sits under the photo. An overlay is pinned inside the drawn photo.
  */
 
 import React from "react";
@@ -12,52 +12,43 @@ export function VerdictMark({
   age,
   callColor = CREAM,
   callTestID,
-  edge = "bottom",
+  placement = "band",
 }: {
   call?: string;
   age?: string;
   callColor?: string;
   callTestID?: string;
-  /** Top keeps the numbered body marks clear. */
-  edge?: "top" | "bottom";
+  /** Band is in normal flow. Overlay is absolute, so the parent positions it. */
+  placement?: "overlay" | "band";
 }) {
   const word = call?.trim() ?? "";
   const years = age?.trim() ?? "";
   if (!word && !years) return null;
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: 12,
-        right: 72,
-        top: edge === "top" ? 12 : undefined,
-        bottom: edge === "bottom" ? 12 : undefined,
-      }}
-    >
-      <View style={{ alignSelf: "flex-start", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "rgba(18, 20, 16, 0.78)" }}>
-        {word ? (
-          <Text
-            testID={callTestID}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}
-            style={{ color: callColor, fontSize: 40, fontWeight: "800", letterSpacing: 0.3 }}
-          >
-            {word}
-          </Text>
-        ) : null}
-        {years ? (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            style={{ color: CREAM, fontSize: 18, fontWeight: "700", marginTop: word ? 2 : 0 }}
-          >
-            {years}
-          </Text>
-        ) : null}
-      </View>
+  const card = (
+    <View style={{ alignSelf: "flex-start", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: placement === "band" ? "transparent" : "rgba(18, 20, 16, 0.78)" }}>
+      {word ? (
+        <Text
+          testID={callTestID}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={{ color: callColor, fontSize: 40, fontWeight: "800", letterSpacing: 0.3 }}
+        >
+          {word}
+        </Text>
+      ) : null}
+      {years ? (
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={{ color: CREAM, fontSize: 18, fontWeight: "700", marginTop: word ? 2 : 0 }}
+        >
+          {years}
+        </Text>
+      ) : null}
     </View>
   );
+  if (placement === "overlay") return card;
+  return <View pointerEvents="none" style={{ paddingHorizontal: 4, paddingTop: 8 }}>{card}</View>;
 }

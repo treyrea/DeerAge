@@ -69,10 +69,26 @@ export function lowestStorePrice(products: StorePrice[]): string | null {
  * Three icon steps. The store price stays on the plan cards, not in this list.
  * Nothing here names a reminder or a charge date.
  */
-function scanCountLabel(used: number, total: number): string {
-  if (used <= 0) return `${total} free scans`;
-  if (used >= total) return "Scans used";
-  return used === 1 ? "1 scan used" : `${used} scans used`;
+/** One reading of the free-scan counter. The timeline and the exit button both use it. */
+export function freeScanFacts(remainingFree: number, total = FREE_LIFETIME_ANALYSES): {
+  used: number;
+  remaining: number;
+  total: number;
+} {
+  const safeTotal = Number.isFinite(total) && total > 0 ? Math.floor(total) : FREE_LIFETIME_ANALYSES;
+  const remaining = clampRemaining(remainingFree, safeTotal);
+  return { used: safeTotal - remaining, remaining, total: safeTotal };
+}
+
+function knownCountLabel(remaining: number): string {
+  if (remaining <= 0) return "Scans used";
+  if (remaining === 1) return "1 free left";
+  return `${remaining} free left`;
+}
+
+function knownPlanLabel(remaining: number, total: number): string {
+  if (remaining <= 0) return "Pick a plan";
+  return `Plan after ${total} free`;
 }
 
 export function scanTimeline(input: {
@@ -82,10 +98,9 @@ export function scanTimeline(input: {
   /** What this photo already showed, e.g. "3.5 yrs · SHOOTER". */
   known?: string | null;
 }): ScanTimeline {
-  const total = input.total ?? FREE_LIFETIME_ANALYSES;
-  const safeTotal = Number.isFinite(total) && total > 0 ? Math.floor(total) : FREE_LIFETIME_ANALYSES;
-  const remaining = clampRemaining(input.remainingFree, safeTotal);
-  const used = safeTotal - remaining;
+  const facts = freeScanFacts(input.remainingFree, input.total);
+  const { used, remaining } = facts;
+  const safeTotal = facts.total;
   const known = (input.known ?? "").replace(/\s+/g, " ").trim();
   const progress: TimelineStep = used <= 0
     ? { id: "now", icon: "now", label: `${safeTotal} free scans`, detail: "" }
@@ -103,8 +118,8 @@ export function scanTimeline(input: {
   return {
     steps: [
       { id: "known", icon: "check", label: known, detail: "", current: used < safeTotal },
-      { id: "count", icon: used >= safeTotal ? "check" : "now", label: scanCountLabel(used, safeTotal), detail: "", small: true },
-      plan,
+      { id: "count", icon: used >= safeTotal ? "check" : "now", label: knownCountLabel(remaining), detail: "", small: true },
+      remaining > 0 ? { ...plan, label: knownPlanLabel(remaining, safeTotal), current: false } : plan,
       safe,
     ],
   };
@@ -155,9 +170,11 @@ export function ageCallBadge(age: string | null | undefined, call: string | null
 }
 
 /** First-result exit. Hidden once no free scans remain. */
-export function keepScanningLabel(remaining: number | null): string | null {
+export function keepScanningLabel(remaining: number | null, total = FREE_LIFETIME_ANALYSES): string | null {
   if (remaining == null || !Number.isFinite(remaining) || remaining <= 0) return null;
-  return `Keep scanning free (${Math.floor(remaining)} left)`;
+  const facts = freeScanFacts(remaining, total);
+  if (facts.remaining <= 0) return null;
+  return `Keep scanning free (${facts.remaining} left)`;
 }
 
 export function freeScansLeftLine(input: {

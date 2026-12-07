@@ -5,7 +5,7 @@ import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-
 import { leadCueLines, leadOverlays, type LeadCueLine } from "../lib/lead-cues";
 import { CREAM, GOLD, INK } from "../theme/contrast";
 import type { BodyFeatureOverlay } from "../types/deer-scoring";
-import { regionRows, shortCue } from "../utils/body-cues";
+import { methodPartNumber, regionRows, shortCue } from "../utils/body-cues";
 import { VerdictMark } from "./VerdictMark";
 
 const DOT = 26;
@@ -63,7 +63,8 @@ export function ResultLead({
   callTestID,
   badge,
 }: ResultLeadProps & { badge?: string }) {
-  const rows = regionRows(leadOverlays(overlays));
+  const method = overlays.filter((row) => methodPartNumber(row.featureId, row.name) != null);
+  const rows = regionRows(method.length > 0 ? method : leadOverlays(overlays));
   const lines = rows.length > 0 ? [] : leadCueLines(cues);
   const [photoSize, setPhotoSize] = useState({ width: 0, height: 0 });
   const [frame, setFrame] = useState({ width: 0, height: 0 });
@@ -99,9 +100,7 @@ export function ResultLead({
           setFrame({ width, height });
         }}
       />
-      {call || ageLabel ? (
-        <VerdictMark call={call} age={ageLabel} callColor={callColor} callTestID={callTestID} edge="top" />
-      ) : badge ? (
+      {call || ageLabel ? null : badge ? (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "flex-end", alignItems: "flex-start", padding: 12 }}>
           <View style={{ borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "rgba(18, 20, 16, 0.78)" }}>
             <Text testID={callTestID} numberOfLines={1} style={{ color: CREAM, fontSize: 22, fontWeight: "800" }}>
@@ -147,6 +146,9 @@ export function ResultLead({
           {photo}
         </Pressable>
       ) : photo}
+      {call || ageLabel ? (
+        <VerdictMark call={call} age={ageLabel} callColor={callColor} callTestID={callTestID} placement="band" />
+      ) : null}
       {rows.map((row) => (
         <CueGlance key={row.featureId} name={row.name} text={row.cue || row.name} />
       ))}

@@ -71,7 +71,7 @@ describe("ExactAgeCompare", () => {
     expect(tree.root.findByType(Modal).props.visible).toBe(false);
 
     TestRenderer.act(() => {
-      tree.root.findByProps({ testID: "exact-age-different-photos" }).props.onPress?.();
+      tree.root.findByProps({ testID: "exact-age-source" }).props.onPress?.();
     });
 
     expect(tree.root.findByType(Modal).props.visible).toBe(true);

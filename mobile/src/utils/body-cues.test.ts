@@ -134,7 +134,7 @@ describe("regionRows", () => {
         boundingBox: { x: 50, y: 50, width: 25, height: 16 },
       },
     ]);
-    expect(rows.map((row) => row.number)).toEqual([1, 2]);
+    expect(rows.map((row) => row.number)).toEqual([1, 3]);
     expect(rows[0]).toMatchObject({
       featureId: "neck",
       name: "Neck",
