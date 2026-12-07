@@ -1,10 +1,11 @@
 import React from "react";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
-import { PaywallOffer } from "./PaywallOffer";
+import { PaywallOffer, PRE_SHOT_RECORDS_ACCESSIBILITY, PRE_SHOT_RECORDS_LABEL } from "./PaywallOffer";
 import { PAYWALL_HERO_HEIGHT, paywallHeroHeight } from "../lib/exact-age-compare";
+import { SEASON_PASS_DETAIL } from "../lib/paywall-offer";
 
 type Node = {
-  props: { style?: unknown };
+  props: { style?: unknown; accessibilityLabel?: string };
   findByProps: (props: Record<string, unknown>) => Node;
 };
 
@@ -43,7 +44,7 @@ function renderOffer(showExactAgeCompare: boolean) {
         plans={[{
           id: "season",
           title: "Season Pass",
-          detail: "Season ends Jan 31. One payment, no renewal",
+          detail: SEASON_PASS_DETAIL,
           priceLabel: "$19.99",
           trialLabel: null,
         }]}
@@ -76,5 +77,48 @@ describe("PaywallOffer exact age comparison", () => {
     expect(shownJson).toContain("DeerAge 55%");
     expect(shownJson).toContain("Wildlife pros 36%");
     expect(flat(shown.root.findByProps({ testID: "paywall-hero" }).props.style).height).toBe(paywallHeroHeight(true, true));
+    expect(shownJson).toContain(SEASON_PASS_DETAIL);
+    expect(shownJson).not.toContain("Season ends Jan 31. One payment, no renewal");
+    expect(shownJson).not.toContain("Billed every month. Cancel anytime.");
+  });
+
+  it("replaces the pre-shot sentence with an icon row and keeps the sentence for VoiceOver", () => {
+    let tree!: ReturnType<typeof TestRenderer.create>;
+    TestRenderer.act(() => {
+      tree = TestRenderer.create(
+        <PaywallOffer
+          topInset={47}
+          bottomInset={34}
+          quietDismiss={false}
+          restoring={false}
+          onClose={() => undefined}
+          onRestore={() => undefined}
+          summary={null}
+          headline="Know if he's a shooter."
+          firstResult={false}
+          showMomentLine={false}
+          showPlanNotes={false}
+          timeline={null}
+          seasonAvailable
+          subhead=""
+          fairUsePerDay={40}
+          recordsOn
+          plans={[]}
+          selected="season"
+          onSelect={() => undefined}
+          loading={false}
+          error={null}
+          purchasing={false}
+          onBuy={() => undefined}
+          disclosure={null}
+          proofLine="Right on 8 in 10 bucks"
+        />,
+      );
+    });
+    const row = tree.root.findByProps({ testID: "paywall-records" });
+    expect(row.props.accessibilityLabel).toBe(PRE_SHOT_RECORDS_ACCESSIBILITY);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain(PRE_SHOT_RECORDS_LABEL);
+    expect(json).toContain("Right on 8 in 10 bucks");
   });
 });

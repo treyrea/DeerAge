@@ -1,5 +1,5 @@
-import React from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { PaywallResultSummary } from "../lib/products";
@@ -8,9 +8,14 @@ import { ageCallBadge, type TimelineStep } from "../lib/first-result-paywall";
 import { proofCopy } from "../lib/challenge-share";
 import { STORE_REVIEW_QUOTE } from "../lib/pack-deal";
 import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
+import { CREAM, GOLD, SECONDARY } from "../theme/contrast";
 import { ExactAgeCompare } from "./ExactAgeCompare";
 import { ProofLine } from "./ProofLine";
 import { ScanTimelineView } from "./ScanTimeline";
+
+/** Visible label. The full sentence stays on the accessibility label. */
+export const PRE_SHOT_RECORDS_LABEL = "Pre-shot records included";
+export const PRE_SHOT_RECORDS_ACCESSIBILITY = "A plan includes every pre-shot record. The most recent record stays free.";
 
 export interface PaywallPlanCard {
   id: PaywallPlanId;
@@ -91,7 +96,23 @@ export function PaywallOffer({
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
   const proof = proofCopy(proofLine, proofFootnote);
   const badge = summary ? ageCallBadge(summary.headline, summary.call) : "";
-  const heroHeight = paywallHeroHeight(showExactAgeCompare, Boolean(summary?.imageUri));
+  const windowHeight = useWindowDimensions().height;
+  const compact = windowHeight > 0 && windowHeight <= 860;
+  const headerHeight = compact ? 44 : 68;
+  const padTop = compact ? 6 : 20;
+  const padBottom = bottomInset + (compact ? 6 : 28);
+  const heroGap = compact ? 8 : 14;
+  const [belowHero, setBelowHero] = useState(0);
+  const hasPhoto = Boolean(summary?.imageUri);
+  const heroCap = paywallHeroHeight(showExactAgeCompare, hasPhoto);
+  const budget = windowHeight - topInset - headerHeight - padTop - padBottom;
+  const heroRoom = budget - belowHero - (hasPhoto ? heroGap : 0);
+  const heroHeight = !hasPhoto || heroCap === 0
+    ? 0
+    : belowHero <= 0 || windowHeight <= 0
+      ? heroCap
+      : Math.max(72, Math.min(heroCap, heroRoom));
+  const fits = !hasPhoto || (belowHero > 0 && heroRoom >= 72);
   const planIcon: Record<PaywallPlanId, keyof typeof Ionicons.glyphMap> = {
     season: "calendar-outline",
     monthly: "repeat",
@@ -100,7 +121,7 @@ export function PaywallOffer({
   return (
     <View style={{ flex: 1, backgroundColor: "#1a1f16" }}>
       <LinearGradient colors={["#2B3420", "#1a1f16"]} style={{ flex: 1, paddingTop: topInset }}>
-        <View style={{ paddingHorizontal: 20, paddingVertical: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <View style={{ paddingHorizontal: compact ? 16 : 20, height: headerHeight, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Pressable testID="paywall-close" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <Ionicons name="close" size={quietDismiss ? 20 : 28} color="#F5F5DC" />
           </Pressable>
@@ -110,10 +131,11 @@ export function PaywallOffer({
         </View>
         <ScrollView
           testID="paywall-scroll"
-          contentContainerStyle={{ padding: 20, paddingBottom: bottomInset + 28 }}
+          scrollEnabled={!fits}
+          contentContainerStyle={{ paddingHorizontal: compact ? 16 : 20, paddingTop: padTop, paddingBottom: padBottom, flexGrow: 1 }}
         >
           {summary?.imageUri ? (
-            <View testID="paywall-hero" style={{ height: heroHeight, borderRadius: 16, overflow: "hidden", marginBottom: 14, backgroundColor: "#121410" }}>
+            <View testID="paywall-hero" style={{ height: heroHeight, borderRadius: 16, overflow: "hidden", marginBottom: heroGap, backgroundColor: "#121410" }}>
               <Image source={{ uri: summary.imageUri }} style={{ width: "100%", height: heroHeight }} resizeMode="cover" />
               {badge ? (
                 <View style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
@@ -125,10 +147,14 @@ export function PaywallOffer({
             <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800", marginBottom: 12 }}>{badge}</Text>
           ) : null}
 
-          <Text testID="paywall-headline" style={{ color: "#F5F5DC", fontSize: firstResult ? 26 : 28, fontWeight: "800" }}>{headline}</Text>
+          <View onLayout={(event) => {
+            const next = Math.ceil(event.nativeEvent.layout.height);
+            setBelowHero((current) => (current === next ? current : next));
+          }}>
+          <Text testID="paywall-headline" style={{ color: CREAM, fontSize: compact ? 22 : (firstResult ? 26 : 28), fontWeight: "800" }}>{headline}</Text>
           {timeline ? (
-            <View style={{ marginTop: 16 }}>
-              <ScanTimelineView steps={timeline.steps} />
+            <View style={{ marginTop: compact ? 8 : 16 }}>
+              <ScanTimelineView steps={timeline.steps} compact={compact} />
             </View>
           ) : null}
           {showMomentLine ? (
@@ -148,13 +174,21 @@ export function PaywallOffer({
             </>
           ) : null}
           {recordsOn ? (
-            <Text style={{ color: "#E5D4B8", marginBottom: 18, lineHeight: 20 }}>
-              A plan includes every pre-shot record. The most recent record stays free.
-            </Text>
+            <View
+              testID="paywall-records"
+              accessible
+              accessibilityLabel={PRE_SHOT_RECORDS_ACCESSIBILITY}
+              style={{ flexDirection: "row", alignItems: "center", marginTop: compact ? 8 : 0, marginBottom: compact ? 8 : 12 }}
+            >
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: GOLD, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="clipboard-outline" size={12} color={GOLD} />
+              </View>
+              <Text style={{ color: CREAM, fontSize: compact ? 15 : 16, fontWeight: "800", marginLeft: 12, flex: 1 }}>{PRE_SHOT_RECORDS_LABEL}</Text>
+            </View>
           ) : null}
 
           {proof ? (
-            <ProofLine line={proof.line} footnote={proof.footnote} tone="shells" />
+            <ProofLine line={proof.line} footnote={proof.footnote} tone="badge" />
           ) : (
             <View testID="paywall-review" style={{ flexDirection: "row", alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
               <Text style={{ color: "#D4AF37", fontSize: 14, marginRight: 6 }}>★★★★★</Text>
@@ -173,10 +207,12 @@ export function PaywallOffer({
               <Pressable
                 key={plan.id}
                 onPress={() => onSelect(plan.id)}
+                testID={`paywall-plan-${plan.id}`}
                 style={{
-                  borderRadius: 16,
-                  padding: 16,
-                  marginBottom: 12,
+                  borderRadius: 14,
+                  paddingVertical: compact ? 8 : 16,
+                  paddingHorizontal: compact ? 12 : 16,
+                  marginBottom: compact ? 6 : 12,
                   backgroundColor: isSelected ? "#3D4A2F" : "#24301c",
                   borderWidth: 2,
                   borderColor: isSelected ? "#D4AF37" : "#3D4A2F",
@@ -184,12 +220,12 @@ export function PaywallOffer({
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, paddingRight: 8 }}>
-                    <Ionicons name={planIcon[plan.id]} size={20} color="#D4AF37" />
-                    <Text style={{ color: "#F5F5DC", fontSize: 18, fontWeight: "800", flex: 1 }}>{plan.title}</Text>
+                    <Ionicons name={planIcon[plan.id]} size={18} color={GOLD} />
+                    <Text style={{ color: CREAM, fontSize: compact ? 16 : 18, fontWeight: "800", flex: 1 }}>{plan.title}</Text>
                   </View>
-                  <Text style={{ color: "#D4AF37", fontSize: isSelected ? 22 : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>
+                  <Text style={{ color: GOLD, fontSize: isSelected ? (compact ? 18 : 22) : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>
                 </View>
-                <Text style={{ color: "#E5D4B8", marginTop: 6, fontSize: 15, lineHeight: 20 }}>
+                <Text style={{ color: "#E5D4B8", marginTop: compact ? 2 : 6, fontSize: compact ? 13 : 15, lineHeight: compact ? 17 : 20 }}>
                   {plan.eachScan ? `${plan.detail} · ${plan.eachScan}` : plan.detail}
                 </Text>
                 {plan.trialLabel ? <Text style={{ color: "#bbf7d0", marginTop: 6 }}>{plan.trialLabel}</Text> : null}
@@ -200,12 +236,13 @@ export function PaywallOffer({
           {error ? <Text style={{ color: "#fecaca", textAlign: "center", marginVertical: 8 }}>{error}</Text> : null}
 
           <Pressable
+            testID="paywall-buy"
             onPress={onBuy}
             disabled={purchasing || loading}
-            style={{ backgroundColor: "#D4AF37", borderRadius: 14, paddingVertical: 16, alignItems: "center", marginTop: 8 }}
+            style={{ backgroundColor: GOLD, borderRadius: 14, paddingVertical: compact ? 12 : 16, alignItems: "center", marginTop: compact ? 2 : 8 }}
           >
             {purchasing ? <ActivityIndicator color="#1a1f16" /> : (
-              <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
+              <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: compact ? 16 : 17 }}>
                 {selectedPlan?.priceLabel ? `Continue with ${selectedPlan.title}` : "Plan unavailable"}
               </Text>
             )}
@@ -216,17 +253,18 @@ export function PaywallOffer({
               testID="paywall-keep-scanning"
               accessibilityRole="button"
               onPress={onKeepScanning}
-              style={{ minHeight: 48, width: "100%", alignItems: "center", justifyContent: "center", marginTop: 4, paddingVertical: 12 }}
+              style={{ minHeight: compact ? 36 : 48, width: "100%", alignItems: "center", justifyContent: "center", marginTop: compact ? 2 : 4, paddingVertical: compact ? 4 : 12 }}
             >
-              <Text style={{ color: "#E5D4B8", fontSize: 16, fontWeight: "400" }}>{keepScanningLabel}</Text>
+              <Text style={{ color: "#E5D4B8", fontSize: compact ? 15 : 16, fontWeight: "400" }}>{keepScanningLabel}</Text>
             </Pressable>
           ) : null}
 
           {disclosure ? (
-            <Text style={{ color: "#8B7355", fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 14 }}>
+            <Text testID="paywall-disclosure" style={{ color: SECONDARY, fontSize: 12, lineHeight: 16, textAlign: "center", marginTop: compact ? 4 : 14 }}>
               {disclosure}
             </Text>
           ) : null}
+          </View>
         </ScrollView>
       </LinearGradient>
     </View>
