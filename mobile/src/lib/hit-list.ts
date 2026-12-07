@@ -3,7 +3,7 @@
  * Saving or adding a photo does not spend a scan.
  */
 
-import { callForRange, callWord, combinePhotoReads, classStep, type CueId, type FieldCallName, type PartFlag, type PhotoCue, type PhotoRead } from "../../../shared/multi-photo";
+import { callForRange, combinePhotoReads, classStep, type CueId, type FieldCallName, type PartFlag, type PhotoCue, type PhotoRead } from "../../../shared/multi-photo";
 
 export type StoredRead = {
   ageLabel: string;
@@ -46,18 +46,27 @@ export function heroUri(buck: Buck): string {
   return latest ? buckPhoto(latest) : "";
 }
 
+/** The picture that belongs to the current age. An un-aged photo does not replace it. */
+export function agedHero(buck: Buck): string {
+  const aged = [...buck.sightings].filter((sighting) => sighting.read).sort((a, b) => b.seenAt - a.seenAt);
+  if (aged[0]) return buckPhoto(aged[0]);
+  return heroUri(buck);
+}
+
 export function lastSeenAt(buck: Buck): number | null {
   if (buck.sightings.length === 0) return null;
   return Math.max(...buck.sightings.map((sighting) => sighting.seenAt));
 }
 
+export function shortDate(seenAt: number, now = new Date()): string {
+  const date = new Date(seenAt);
+  const month = date.toLocaleString("en-US", { month: "short" });
+  return date.getFullYear() === now.getFullYear() ? `${month} ${date.getDate()}` : `${month} ${date.getFullYear()}`;
+}
+
 export function lastSeenLabel(seenAt: number | null, now = new Date()): string {
   if (seenAt == null) return "Not seen yet";
-  const date = new Date(seenAt);
-  const sameYear = date.getFullYear() === now.getFullYear();
-  const month = date.toLocaleString("en-US", { month: "short" });
-  const day = date.getDate();
-  return sameYear ? `Seen ${month} ${day}` : `Seen ${month} ${date.getFullYear()}`;
+  return `Seen ${shortDate(seenAt, now)}`;
 }
 
 function asRead(sighting: Sighting): PhotoRead | null {
@@ -84,15 +93,24 @@ export type TrailMark = {
   current: boolean;
 };
 
+export type BuckPhoto = {
+  id: string;
+  uri: string;
+  dateLabel: string;
+  aged: boolean;
+};
+
 export type BuckGlance = {
   hero: string;
   ageLabel: string;
   call: FieldCallName | null;
+  /** SHOOTER, LET WALK, or BORDERLINE. */
   callLabel: string;
   minimumLabel: string;
   lastSeen: string;
   trail: TrailMark[];
-  sources: { cue: CueId; label: string; visible: boolean }[];
+  photos: BuckPhoto[];
+  unaged: number;
 };
 
 export function buckGlance(buck: Buck, minimum: number, now = new Date()): BuckGlance {
@@ -107,15 +125,24 @@ export function buckGlance(buck: Buck, minimum: number, now = new Date()): BuckG
     current: false,
   }));
   if (trail.length > 0) trail[trail.length - 1].current = true;
+  const photos = [...buck.sightings]
+    .sort((a, b) => a.seenAt - b.seenAt)
+    .map((sighting) => ({
+      id: sighting.id,
+      uri: buckPhoto(sighting),
+      dateLabel: shortDate(sighting.seenAt, now),
+      aged: sighting.read != null,
+    }));
   return {
-    hero: heroUri(buck),
+    hero: agedHero(buck),
     ageLabel: age?.label ?? "",
     call,
-    callLabel: call ? callWord(call) : "No read yet",
+    callLabel: call ?? "No read yet",
     minimumLabel: minimumWord(minimum),
     lastSeen: lastSeenLabel(lastSeenAt(buck), now),
     trail: trail.slice(-4),
-    sources: combined.sources.map((source) => ({ cue: source.cue, label: source.label, visible: source.visible })),
+    photos,
+    unaged: photos.filter((photo) => !photo.aged).length,
   };
 }
 

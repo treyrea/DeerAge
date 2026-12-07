@@ -1,93 +1,28 @@
 /**
  * 390×844 frames for the multi-photo read and the buck hit list.
- * Loaded only from the confidence preview. No model calls.
+ * The result frames use the same lead, chips, and coach as an age result.
  */
 
-import React, { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import React from "react";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { combinePhotoReads } from "../../../shared/multi-photo";
-import { buckGlance, type Buck } from "../lib/hit-list";
+import { ResultLead } from "../components/ResultLead";
+import { BodyCueMethod } from "../components/BodyCueMethod";
+import { PhotoStrip } from "../components/PhotoStrip";
+import { PoseWhy } from "../components/PoseWhy";
+import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { MultiPhotoPicker } from "../components/MultiPhotoPicker";
 import { BuckPageView } from "../components/BuckPageView";
 import { HitListView } from "../components/HitListView";
 import { SaveBuckView } from "../components/SaveBuckView";
-import { CueSourceRow } from "../components/CueSourceRow";
-import { RangeLeanCoach } from "../components/RangeLeanCoach";
-import { PoseWhy } from "../components/PoseWhy";
+import { methodChipFindings } from "../utils/body-cues";
+import { hasPoseProblem } from "../lib/pose-why";
 import { BLIND } from "../utils/blind-verdict";
+import type { PreviewRead } from "./preview-input";
+import type { BodyFeatureOverlay } from "../types/deer-scoring";
 
-const READS = combinePhotoReads([
-  {
-    id: "down",
-    viewAngle: "BROADSIDE",
-    headPosition: "DOWN_FEEDING",
-    parts: { neck: "hidden", chest: "visible", belly: "visible", legs: "hidden" },
-    low: 3.5,
-    high: 4.5,
-    ageLabel: "3.5–4.5",
-    isRange: true,
-    cues: [
-      { name: "chest", text: "Deep chest, lean waist" },
-      { name: "belly", text: "Lean waist" },
-    ],
-  },
-  {
-    id: "side",
-    viewAngle: "BROADSIDE",
-    headPosition: "UP",
-    parts: { neck: "visible", chest: "hidden", belly: "hidden", legs: "hidden" },
-    low: 3.5,
-    high: 4.5,
-    ageLabel: "3.5–4.5",
-    isRange: true,
-    cues: [{ name: "neck", text: "Swollen, still distinct" }],
-  },
-]);
-
-const BUCK: Buck = {
-  id: "creek",
-  name: "Big 8 on the creek",
-  createdAt: Date.parse("2026-11-02T12:00:00Z"),
-  sightings: [
-    {
-      id: "s1",
-      uris: ["early"],
-      seenAt: Date.parse("2026-11-02T12:00:00Z"),
-      read: {
-        ageLabel: "3.5–4.5",
-        isRange: true,
-        low: 3.5,
-        high: 4.5,
-        viewAngle: "QUARTERING",
-        headPosition: "UP",
-        parts: { neck: "visible", chest: "hidden", belly: "hidden", legs: "hidden" },
-        cues: [{ name: "neck", text: "Swollen, still distinct" }],
-      },
-    },
-    {
-      id: "s2",
-      uris: ["later"],
-      seenAt: Date.parse("2026-12-07T12:00:00Z"),
-      read: {
-        ageLabel: "4.5",
-        isRange: false,
-        low: 4.5,
-        high: 4.5,
-        viewAngle: "BROADSIDE",
-        headPosition: "UP",
-        parts: { neck: "visible", chest: "visible", belly: "visible", legs: "visible" },
-        cues: [
-          { name: "neck", text: "Blends into shoulders" },
-          { name: "chest", text: "Waist as deep as chest" },
-          { name: "belly", text: "Belly full, no sag" },
-          { name: "legs", text: "Legs look long" },
-        ],
-      },
-    },
-  ],
-};
+const PART: Record<string, string> = { neck: "Neck", chest: "Chest", belly: "Belly", legs: "Legs" };
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -95,31 +30,50 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 12, paddingHorizontal: 16 }}>
       <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, marginBottom: 8 }}>
         <Ionicons name="chevron-back" size={26} color={BLIND.ink} />
-        <Text style={{ color: BLIND.ink, fontSize: 20, fontWeight: "800", marginLeft: 8 }}>{title}</Text>
+        <Text style={{ color: BLIND.ink, fontSize: 20, fontWeight: "800", marginLeft: 8 }} numberOfLines={1}>{title}</Text>
       </View>
       {children}
     </View>
   );
 }
 
-export function featureFrame(frame: string, photo: string): React.ReactNode | null {
+function overlaysFor(findings: PreviewRead["findings"]): BodyFeatureOverlay[] {
+  return (findings ?? []).filter((finding) => finding.visible !== false).map((finding) => {
+    const id = finding.part.trim().toLowerCase();
+    const x = finding.x ?? 50;
+    const y = finding.y ?? 50;
+    const name = PART[id] ?? finding.part;
+    return {
+      featureId: id,
+      name,
+      boundingBox: { x: x - 8, y: y - 8, width: 16, height: 16 },
+      label: finding.text ? `${name}: ${finding.text}` : name,
+      confidence: 0,
+      anchor: { x, y },
+      ...(finding.text ? { shortCue: finding.text } : {}),
+    };
+  });
+}
+
+export function featureFrame(frame: string, photos: readonly string[], read: PreviewRead | null): React.ReactNode | null {
+  const [first, second, third] = photos;
+  if (!first) return null;
   if (frame === "multi-picker") {
     return (
       <Shell title="One buck">
-        <MultiPhotoPicker photos={[photo, photo]} onAdd={() => undefined} onRemove={() => undefined} onRead={() => undefined} />
+        <MultiPhotoPicker photos={[first, second ?? first].slice(0, second ? 2 : 1)} onAdd={() => undefined} onRemove={() => undefined} onRead={() => undefined} />
       </Shell>
     );
   }
-  if (frame === "multi-result") {
-    return <MultiResult photo={photo} />;
-  }
+  if (frame === "multi-result") return <MultiResult photos={photos.filter(Boolean).slice(0, 3)} read={read} />;
+  if (frame === "add-angle") return <AddAngle photo={first} read={read} />;
   if (frame === "hit-list") {
     return (
       <Shell title="Hit list">
         <HitListView
           rows={[
-            { id: "creek", name: "Big 8 on the creek", photo, age: "4.5" },
-            { id: "ridge", name: "Ridge fork", photo, age: "2.5" },
+            { id: "creek", name: "Big 8 on the creek", photo: first, call: "SHOOTER", seen: "Seen Dec 7" },
+            { id: "ridge", name: "Ridge fork", photo: second || first, call: "LET WALK", seen: "Seen Nov 30" },
           ]}
           onOpen={() => undefined}
           onName={() => undefined}
@@ -128,103 +82,160 @@ export function featureFrame(frame: string, photo: string): React.ReactNode | nu
     );
   }
   if (frame === "buck") {
-    const glance = buckGlance(BUCK, 4.5, new Date("2026-12-07T18:00:00Z"));
     return (
       <Shell title="Big 8 on the creek">
         <BuckPageView
           name="Big 8 on the creek"
-          photo={photo}
-          ageLabel={glance.ageLabel}
-          callLabel={glance.callLabel}
-          take={glance.call === "SHOOTER"}
-          minimumLabel={glance.minimumLabel}
-          lastSeen={glance.lastSeen}
-          trail={glance.trail}
-          chips={glance.sources}
+          photo={first}
+          ageLabel="4.5"
+          callLabel="SHOOTER"
+          trail={[
+            { id: "a", label: "3.5–4.5", current: false },
+            { id: "b", label: "4.5", current: true },
+          ]}
+          photos={[
+            { id: "early", uri: second || first, dateLabel: "Nov 2", aged: true },
+            { id: "now", uri: first, dateLabel: "Dec 7", aged: true },
+            { id: "new", uri: third || second || first, dateLabel: "Dec 7", aged: false },
+          ]}
+          unaged={1}
           onAddPhoto={() => undefined}
+          onAgeTogether={() => undefined}
         />
       </Shell>
     );
   }
   if (frame === "save-buck") {
-    return <SaveFrame photo={photo} />;
-  }
-  if (frame === "add-angle") {
-    return <AddAngle photo={photo} />;
+    return (
+      <Shell title="Save to a buck">
+        <SaveBuckView
+          photo={first}
+          ageLabel="4.5 yrs"
+          call="SHOOTER"
+          bucks={[{ id: "creek", name: "Big 8 on the creek", photo: first }]}
+          onPick={() => undefined}
+          onCreate={() => undefined}
+        />
+      </Shell>
+    );
   }
   return null;
 }
 
-function MultiResult({ photo }: { photo: string }) {
+function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead | null }) {
   const insets = useSafeAreaInsets();
-  const age = READS.age?.label ?? "3.5–4.5";
+  const age = "3.5–4.5";
+  const call = "BORDERLINE";
+  const rows = [
+    { featureId: "neck", cue: "The neck is thick", visible: true },
+    { featureId: "chest", cue: "The chest is deep", visible: true },
+    { featureId: "belly", cue: "The belly is lean", visible: true },
+    { featureId: "legs", cue: "Not visible", visible: false },
+  ];
+  const overlays = overlaysFor([
+    { part: "neck", text: "thick", x: 42, y: 32, visible: true },
+    { part: "chest", text: "deep", x: 55, y: 48, visible: true },
+    { part: "belly", text: "lean", x: 62, y: 58, visible: true },
+  ]);
+  const numbers = { neck: 2, chest: 1, belly: 1 };
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: 16 }}>
-        <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#1C1B17", height: 132 }}>
-          <Image source={{ uri: photo }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-        </View>
-        <Text style={{ color: BLIND.ink, fontSize: 40, fontWeight: "800", marginTop: 6, lineHeight: 44 }}>{age}</Text>
-        <Text style={{ color: BLIND.walk, fontSize: 18, fontWeight: "800" }}>Let him walk</Text>
-        <CueSourceRow chips={READS.sources} ink={BLIND.ink} muted={BLIND.muted} />
+      <View style={{ flex: 1, paddingHorizontal: 20 }}>
+        <ResultLead
+          imageUri={photos[0]}
+          call={call}
+          ageLabel={age}
+          callColor={BLIND.ink}
+          overlays={overlays}
+          photoCap={150}
+        />
+        <PhotoStrip photos={photos.map((uri, index) => ({ uri, n: index + 1 }))} ink={BLIND.ink} />
+        <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} photoNumbers={numbers} onPress={() => undefined} />
         <RangeLeanCoach
           ageLabel={age}
-          isRange={READS.age?.isRange}
-          cues={READS.cues}
+          isRange
+          cues={[
+            { name: "neck", featureId: "neck", text: "Swollen, still distinct", visible: true },
+            { name: "chest", featureId: "chest", text: "Deep chest, lean waist", visible: true },
+            { name: "belly", featureId: "belly", text: "Lean waist", visible: true },
+            { name: "legs", featureId: "legs", text: "Not visible", visible: false },
+          ]}
           ink={BLIND.ink}
           muted={BLIND.muted}
           line={BLIND.line}
         />
       </View>
-      <View style={{ flex: 1 }} />
-      <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingBottom: insets.bottom + 8 }}>
-        <Pressable style={{ flex: 1, minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>Scan again</Text>
-        </Pressable>
-        <Pressable style={{ flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: BLIND.button, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: BLIND.buttonInk, fontSize: 17, fontWeight: "700" }}>Done</Text>
-        </Pressable>
-      </View>
+      <Footer />
     </View>
   );
 }
 
-function AddAngle({ photo }: { photo: string }) {
+function AddAngle({ photo, read }: { photo: string; read: PreviewRead | null }) {
+  const insets = useSafeAreaInsets();
+  const age = read?.age?.trim() || "3.5–4.5";
+  const call = read?.call?.trim() || "BORDERLINE";
+  const viewAngle = read?.pose?.viewAngle ?? "QUARTERING_TOWARD";
+  const headPosition = read?.pose?.headPosition ?? "UP";
+  const range = read?.isRange !== false;
+  const overlays = overlaysFor(read?.findings);
+  const rows = (read?.findings ?? []).map((finding) => ({
+    featureId: finding.part,
+    cue: finding.text,
+    visible: finding.visible,
+  }));
+  return (
+    <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
+      <View style={{ flex: 1, paddingHorizontal: 20 }}>
+        <ResultLead
+          imageUri={photo}
+          call={call}
+          ageLabel={age}
+          callColor={call === "LET WALK" ? BLIND.walk : call === "SHOOTER" ? BLIND.take : BLIND.ink}
+          overlays={overlays}
+          photoWidth={read?.photoSize?.width}
+          photoHeight={read?.photoSize?.height}
+          photoCap={200}
+        />
+        <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} onPress={() => undefined} />
+        <RangeLeanCoach
+          ageLabel={age}
+          isRange={range}
+          cues={read?.cues}
+          viewAngle={viewAngle}
+          headPosition={headPosition}
+          ink={BLIND.ink}
+          muted={BLIND.muted}
+          line={BLIND.line}
+          tight={hasPoseProblem({ viewAngle, headPosition })}
+        />
+        <PoseWhy
+          viewAngle={viewAngle}
+          headPosition={headPosition}
+          confidence={null}
+          ageLabel={age}
+          isRange={range}
+          freeRetake
+          onAddAngle={() => undefined}
+          onRetake={() => undefined}
+          ink={BLIND.ink}
+          accent={BLIND.walk}
+        />
+      </View>
+      <Footer />
+    </View>
+  );
+}
+
+function Footer() {
   const insets = useSafeAreaInsets();
   return (
-    <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top, paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-      <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#1C1B17", height: 220 }}>
-        <Image source={{ uri: photo }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-      </View>
-      <Text style={{ color: BLIND.ink, fontSize: 48, fontWeight: "800", marginTop: 8, lineHeight: 52 }}>3.5–4.5</Text>
-      <Text style={{ color: BLIND.walk, fontSize: 18, fontWeight: "800", marginBottom: 8 }}>Let him walk</Text>
-      <PoseWhy
-        viewAngle="QUARTERING"
-        headPosition="UP"
-        confidence={null}
-        freeRetake
-        onAddAngle={() => undefined}
-        onRetake={() => undefined}
-        ink={BLIND.ink}
-        accent={BLIND.walk}
-      />
+    <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 8, backgroundColor: BLIND.bg }}>
+      <Pressable style={{ flex: 1, minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>Scan again</Text>
+      </Pressable>
+      <Pressable style={{ flex: 1, minHeight: 52, borderRadius: 14, backgroundColor: BLIND.button, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ color: BLIND.buttonInk, fontSize: 17, fontWeight: "700" }}>Done</Text>
+      </Pressable>
     </View>
-  );
-}
-
-function SaveFrame({ photo }: { photo: string }) {
-  const [name, setName] = useState("");
-  return (
-    <Shell title="Save to a buck">
-      <SaveBuckView
-        photo={photo}
-        ageLabel="4.5"
-        name={name}
-        onChangeName={setName}
-        bucks={[{ id: "creek", name: "Big 8 on the creek", photo }]}
-        onPick={() => undefined}
-        onSave={() => undefined}
-      />
-    </Shell>
   );
 }

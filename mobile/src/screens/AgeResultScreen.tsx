@@ -40,9 +40,10 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
-import { CueSourceRow } from "../components/CueSourceRow";
+import { PhotoStrip } from "../components/PhotoStrip";
 import { SaveBuckView } from "../components/SaveBuckView";
-import { heroUri, type StoredRead } from "../lib/hit-list";
+import { agedHero, type StoredRead } from "../lib/hit-list";
+import type { MethodChipId } from "../utils/body-cues";
 import { useHitList } from "../state/hitListStore";
 import { cuesForLean } from "../lib/range-lean-cues";
 import { PhotoViewer } from "../components/PhotoViewer";
@@ -77,7 +78,6 @@ export const AgeResultScreen = () => {
   const [hasSaved, setHasSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [showSave, setShowSave] = useState(false);
-  const [buckName, setBuckName] = useState("");
   const bucks = useHitList((s) => s.bucks);
   const createBuck = useHitList((s) => s.createBuck);
   const saveToBuck = useHitList((s) => s.saveToBuck);
@@ -293,16 +293,32 @@ export const AgeResultScreen = () => {
     if (!ok) return;
     softPulse();
     setShowSave(false);
-    setBuckName("");
   };
 
-  const keepOnNewBuck = async () => {
-    const id = await createBuck(buckName, sighting());
+  const keepOnNewBuck = async (name: string) => {
+    const id = await createBuck(name, sighting());
     if (!id) return;
     softPulse();
-    setBuckName("");
     setShowSave(false);
   };
+
+  const sources = explainableAge.cueSources ?? [];
+  const photoNumbers = sources.reduce<Partial<Record<MethodChipId, number>>>((acc, source) => {
+    const parsed = Number(source.photoId);
+    const n = Number.isFinite(parsed) ? parsed + 1 : undefined;
+    if (n && (source.cue === "neck" || source.cue === "chest" || source.cue === "belly" || source.cue === "legs")) acc[source.cue] = n;
+    return acc;
+  }, {});
+  const chipRows = sources.length > 0
+    ? sources.map((source) => {
+      const cue = explainableAge.detectedCues.find((item) => (item.featureId || item.name) === source.cue);
+      return {
+        featureId: source.cue,
+        cue: source.visible ? (cue?.detectedPattern || cue?.explanation || "") : "Not visible",
+        visible: source.visible,
+      };
+    })
+    : regionRows(overlays);
 
   return (
     <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
@@ -347,6 +363,9 @@ export const AgeResultScreen = () => {
             {heroCall}
           </Text>
         ) : null}
+        {frames.length > 1 ? (
+          <PhotoStrip photos={frames.map((frame, index) => ({ uri: frame.imageUri, n: index + 1 }))} ink={BLIND.ink} />
+        ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ flex: 1 }}>
@@ -365,7 +384,8 @@ export const AgeResultScreen = () => {
             <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
             <BodyCueMethod
               ink={BLIND.ink}
-              findings={methodChipFindings(regionRows(overlays))}
+              findings={methodChipFindings(chipRows)}
+              photoNumbers={photoNumbers}
               onPress={() => navigation.navigate("OfflineAgeGuide")}
             />
             {hasMinimum ? (
@@ -380,9 +400,6 @@ export const AgeResultScreen = () => {
           </View>
         </View>
 
-        {explainableAge.cueSources && explainableAge.cueSources.length > 0 ? (
-          <CueSourceRow chips={explainableAge.cueSources} ink={BLIND.ink} muted={BLIND.muted} />
-        ) : null}
         <RangeLeanCoach
           ageLabel={explainableAge.ageLabel}
           isRange={explainableAge.isRange}
@@ -639,11 +656,10 @@ export const AgeResultScreen = () => {
           <SaveBuckView
             photo={imageUri ?? ""}
             ageLabel={ageClassLabel}
-            name={buckName}
-            onChangeName={setBuckName}
-            bucks={bucks.map((buck) => ({ id: buck.id, name: buck.name, photo: heroUri(buck) }))}
+            call={heroCall || "BORDERLINE"}
+            bucks={bucks.map((buck) => ({ id: buck.id, name: buck.name, photo: agedHero(buck) }))}
             onPick={(id) => { void keepOnBuck(id); }}
-            onSave={() => { void keepOnNewBuck(); }}
+            onCreate={(name) => { void keepOnNewBuck(name); }}
           />
         </View>
       </Modal>

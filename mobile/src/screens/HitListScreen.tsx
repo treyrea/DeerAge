@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HitListView } from "../components/HitListView";
-import { buckGlance, heroUri } from "../lib/hit-list";
+import { buckGlance } from "../lib/hit-list";
 import { softPulse } from "../lib/haptics";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { useHitList } from "../state/hitListStore";
@@ -17,12 +17,16 @@ export function HitListScreen() {
   const insets = useSafeAreaInsets();
   const bucks = useHitList((s) => s.bucks);
   const minimum = useDeerScoringStore((s) => s.propertyRules.minimumShooterAge);
-  const rows = bucks.map((buck) => ({
-    id: buck.id,
-    name: buck.name,
-    photo: heroUri(buck),
-    age: buckGlance(buck, minimum).ageLabel,
-  }));
+  const rows = bucks.map((buck) => {
+    const glance = buckGlance(buck, minimum);
+    return {
+      id: buck.id,
+      name: buck.name,
+      photo: glance.hero,
+      call: glance.callLabel,
+      seen: glance.lastSeen,
+    };
+  });
 
   return (
     <View style={{ flex: 1, backgroundColor: "#121410", paddingTop: insets.top, paddingBottom: insets.bottom + 12, paddingHorizontal: 16 }}>

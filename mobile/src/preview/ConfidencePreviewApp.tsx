@@ -14,7 +14,7 @@ import { PoseWhy } from "../components/PoseWhy";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import type { ReportedCue } from "../lib/range-lean-cues";
 import { hasPoseProblem, poseRead } from "../lib/pose-why";
-import { normalizePreviewRead, previewCoachOpen, previewPhoto, previewRead, previewReadUrl, type PreviewRead } from "./preview-input";
+import { normalizePreviewRead, previewAlbum, previewCoachOpen, previewPhoto, previewRead, previewReadUrl, type PreviewRead } from "./preview-input";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { ageCallBadge, keepScanningLabel, scanTimeline } from "../lib/first-result-paywall";
@@ -307,7 +307,7 @@ export function ConfidencePreviewApp() {
 
   if (!ready || (readUrl && !read)) return <View testID="confidence-preview-loading" style={{ flex: 1, backgroundColor: "#121410" }} />;
 
-  const featured = featureFrame(frame, photo);
+  const featured = featureFrame(frame, previewAlbum(photo), read);
   const body = featured
     ?? (frame === "paywall"
       ? <PaywallFrame read={read} photo={photo} />

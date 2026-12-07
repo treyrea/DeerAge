@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as ImagePicker from "expo-image-picker";
+import { READ_PHOTO_CAP } from "../../../shared/multi-photo";
 import { BuckPageView } from "../components/BuckPageView";
 import { buckGlance } from "../lib/hit-list";
 import { softPulse } from "../lib/haptics";
@@ -53,12 +54,17 @@ export function BuckScreen() {
         photo={glance.hero}
         ageLabel={glance.ageLabel}
         callLabel={glance.callLabel}
-        take={glance.call === "SHOOTER"}
-        minimumLabel={glance.minimumLabel}
-        lastSeen={glance.lastSeen}
         trail={glance.trail}
-        chips={glance.sources}
+        photos={glance.photos}
+        unaged={glance.unaged}
         onAddPhoto={() => { void add(); }}
+        onAgeTogether={glance.unaged > 0 ? () => {
+          const unaged = buck.sightings.filter((sighting) => !sighting.read).flatMap((sighting) => sighting.uris);
+          const aged = buck.sightings.filter((sighting) => sighting.read).flatMap((sighting) => sighting.uris);
+          const uris = [...unaged, ...aged].filter(Boolean).slice(0, READ_PHOTO_CAP);
+          if (uris.length === 0) return;
+          navigation.navigate("MultiPhoto", { uris });
+        } : undefined}
       />
     </View>
   );

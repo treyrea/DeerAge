@@ -1,5 +1,6 @@
 import React from "react";
 import { Image, Pressable, Text, View } from "react-native";
+import { BLIND } from "../utils/blind-verdict";
 
 const INK = "#E6E0D4";
 const MUTED = "#9C9486";
@@ -9,10 +10,17 @@ export type HitRow = {
   id: string;
   name: string;
   photo: string;
-  age: string;
+  call: string;
+  seen: string;
 };
 
-/** Pick a buck. Naming a new one is the other door, one tap away. */
+function callColor(call: string): string {
+  if (call === "SHOOTER") return BLIND.take;
+  if (call === "LET WALK") return BLIND.walk;
+  return BLIND.ink;
+}
+
+/** Who is a shooter. Photo, verdict, and last seen on every row. */
 export function HitListView({
   rows,
   onOpen,
@@ -34,7 +42,7 @@ export function HitListView({
             <Pressable
               key={row.id}
               accessibilityRole="button"
-              accessibilityLabel={row.age ? `${row.name}, ${row.age}` : row.name}
+              accessibilityLabel={`${row.name}. ${row.call}. ${row.seen}`}
               onPress={() => onOpen(row.id)}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, borderRadius: 14, backgroundColor: "#1C1B17", padding: 8 }}
             >
@@ -45,7 +53,8 @@ export function HitListView({
               )}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: INK, fontSize: 17, fontWeight: "800" }} numberOfLines={1}>{row.name}</Text>
-                {row.age ? <Text style={{ color: GOLD, fontSize: 15, fontWeight: "800", marginTop: 2 }}>{row.age}</Text> : null}
+                <Text style={{ color: callColor(row.call), fontSize: 15, fontWeight: "800", marginTop: 2 }}>{row.call}</Text>
+                <Text style={{ color: MUTED, fontSize: 13, fontWeight: "700", marginTop: 1 }}>{row.seen}</Text>
               </View>
             </Pressable>
           ))}

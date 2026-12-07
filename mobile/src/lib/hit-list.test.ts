@@ -51,15 +51,17 @@ const buck: Buck = {
 describe("buck hit list", () => {
   it("shows the latest photo, the firmed age, and the lease call", () => {
     const glance = buckGlance(buck, 4.5, new Date("2026-12-07T18:00:00Z"));
-    expect(glance.hero).toBe("file://new.jpg");
+    expect(glance.hero).toBe("file://later.jpg");
     expect(glance.ageLabel).toBe("4.5");
     expect(glance.call).toBe("SHOOTER");
-    expect(glance.callLabel).toBe("Take him");
+    expect(glance.callLabel).toBe("SHOOTER");
     expect(glance.minimumLabel).toBe("Min 4.5");
     expect(glance.lastSeen).toBe("Seen Dec 7");
+    expect(glance.unaged).toBe(1);
+    expect(glance.photos.map((photo) => photo.dateLabel)).toEqual(["Nov 2", "Dec 1", "Dec 7"]);
+    expect(glance.photos.find((photo) => photo.id === "photo-only")?.aged).toBe(false);
     expect(glance.trail.map((mark) => mark.label)).toEqual(["3.5–4.5", "4.5"]);
     expect(glance.trail[1]?.current).toBe(true);
-    expect(glance.sources.find((row) => row.cue === "chest")?.visible).toBe(true);
     expect(JSON.stringify(glance)).not.toContain("%");
   });
 
