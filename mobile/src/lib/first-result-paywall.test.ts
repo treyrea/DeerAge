@@ -3,6 +3,7 @@ import {
   GENERIC_RESULT_HEADLINE,
   NO_SURPRISES,
   GROUP_LINE,
+  ageCallBadge,
   firstResultHeadline,
   freeScansLeftLine,
   keepScanningLabel,
@@ -66,30 +67,30 @@ describe("onboarding scan intro, once", () => {
 });
 
 describe("scan timeline", () => {
-  it("is three vertical steps before any scan, with the store price on the plan step", () => {
+  it("is three icon steps before any scan, and the price stays off the labels", () => {
     const timeline = scanTimeline({ remainingFree: 3, lowestPrice: "€2,99" });
     expect(timeline.steps).toHaveLength(3);
     expect(timeline.steps.map((step) => step.label)).toEqual([
-      "Now",
-      "After your 3rd scan",
-      "No surprises",
+      "3 free scans",
+      "Scan 3: pick a plan",
+      "No charge unless you pick",
     ]);
-    expect(timeline.steps.map((step) => step.icon)).toEqual(["now", "plan", "safe"]);
-    expect(timeline.steps[0]?.detail).toBe("3 free scans, no card needed");
-    expect(timeline.steps[1]?.detail).toBe("Pick a plan from €2,99");
-    expect(timeline.steps[2]?.detail).toBe(NO_SURPRISES);
-    expect(JSON.stringify(timeline)).not.toMatch(/·|remind|renews|charge date/i);
+    expect(timeline.steps.map((step) => step.icon)).toEqual(["now", "lock", "safe"]);
+    expect(timeline.steps.every((step) => step.detail === "")).toBe(true);
+    expect(JSON.stringify(timeline)).not.toMatch(/€|\$|remind|renews|charge date/i);
+    expect(NO_SURPRISES).toBe("No charge unless you pick");
+    expect(NO_SURPRISES.toLowerCase()).not.toMatch(/auto-charged|never charged/);
   });
 
-  it("checks off the scan that is done and counts what is left", () => {
+  it("checks off the scan that is done", () => {
     const timeline = scanTimeline({ remainingFree: 2, lowestPrice: "€2,99" });
     expect(timeline.steps[0]).toEqual({
       id: "used",
       icon: "check",
       label: "Scan 1 done",
-      detail: "2 free scans left",
+      detail: "",
     });
-    expect(timeline.steps[1]?.detail).toBe("Pick a plan from €2,99");
+    expect(timeline.steps[1]?.label).toBe("Scan 3: pick a plan");
     expect(timeline.steps).toHaveLength(3);
   });
 
@@ -98,16 +99,17 @@ describe("scan timeline", () => {
     expect(timeline.steps[0]).toEqual({
       id: "used",
       icon: "check",
-      label: "Free scans used",
-      detail: "All 3 free scans are used",
+      label: "Scans used",
+      detail: "",
     });
     expect(timeline.steps[1]).toEqual({
       id: "plan",
-      icon: "now",
-      label: "Now",
-      detail: "Pick a plan to keep scanning",
+      icon: "lock",
+      label: "Pick a plan",
+      detail: "",
+      current: true,
     });
-    expect(timeline.steps[2]).toMatchObject({ icon: "safe", label: "No surprises" });
+    expect(timeline.steps[2]).toMatchObject({ icon: "safe", label: "No charge unless you pick" });
     expect(timeline.steps[1]?.detail).not.toMatch(/€|\$|from/);
     expect(timeline.steps.some((step) => /left|after your 3rd/i.test(`${step.label} ${step.detail}`))).toBe(false);
   });
@@ -116,15 +118,15 @@ describe("scan timeline", () => {
     expect(scanTimeline({ remainingFree: 1 }).steps[0]).toMatchObject({
       icon: "check",
       label: "Scan 2 done",
-      detail: "1 free scan left",
+      detail: "",
     });
     expect(scanTimeline({ remainingFree: 9 }).steps[0]?.icon).toBe("now");
-    expect(scanTimeline({ remainingFree: -4 }).steps[0]?.detail).toBe("All 3 free scans are used");
+    expect(scanTimeline({ remainingFree: -4 }).steps[0]).toMatchObject({ icon: "check", label: "Scans used" });
   });
 
   it("leaves the price off when the store did not return one", () => {
-    expect(scanTimeline({ remainingFree: 3, lowestPrice: "  " }).steps[1]?.detail).toBe("Pick a plan");
-    expect(scanTimeline({ remainingFree: 3 }).steps[1]?.detail).not.toMatch(/\$|\d/);
+    expect(scanTimeline({ remainingFree: 3, lowestPrice: "  " }).steps[1]?.label).toBe("Scan 3: pick a plan");
+    expect(scanTimeline({ remainingFree: 3 }).steps[1]?.label).not.toMatch(/\$/);
   });
 });
 
@@ -148,17 +150,20 @@ describe("lowest store price", () => {
 });
 
 describe("first-result headline and scans left", () => {
-  it("builds the headline from the age the result already shows", () => {
-    expect(firstResultHeadline("3.5")).toBe(`Your buck: 3.5 years. ${GENERIC_RESULT_HEADLINE}`);
-    expect(firstResultHeadline("3.5–4.5")).toBe(`Your buck: 3.5–4.5 years. ${GENERIC_RESULT_HEADLINE}`);
-    expect(firstResultHeadline("2.5-3.5 years")).toBe(`Your buck: 2.5-3.5 years. ${GENERIC_RESULT_HEADLINE}`);
+  it("keeps the headline to a glance and puts the age on the badge", () => {
+    expect(firstResultHeadline("3.5")).toBe(GENERIC_RESULT_HEADLINE);
+    expect(firstResultHeadline("3.5").split(/\s+/).length).toBeLessThanOrEqual(6);
+    expect(ageCallBadge("3.5", "SHOOTER")).toBe("3.5 yrs · SHOOTER");
+    expect(ageCallBadge("3.5–4.5", "LET WALK")).toBe("3.5–4.5 yrs · LET WALK");
+    expect(ageCallBadge("2.5-3.5 years", "SHOOTER")).toBe("2.5-3.5 yrs · SHOOTER");
   });
 
   it("falls back when the result has no age", () => {
     expect(firstResultHeadline("")).toBe(GENERIC_RESULT_HEADLINE);
     expect(firstResultHeadline("  ")).toBe(GENERIC_RESULT_HEADLINE);
     expect(firstResultHeadline("Your last deer")).toBe(GENERIC_RESULT_HEADLINE);
-    expect(firstResultHeadline("Age class unavailable")).toBe(GENERIC_RESULT_HEADLINE);
+    expect(ageCallBadge("", "SHOOTER")).toBe("SHOOTER");
+    expect(ageCallBadge("Age class unavailable", "SHOOTER")).toBe("SHOOTER");
   });
 
   it("names the free-scan exit from the scans still left", () => {

@@ -11,13 +11,13 @@ const TRACK = "#5A6447";
 const ICON: Record<TimelineIcon, keyof typeof Ionicons.glyphMap> = {
   now: "ellipse",
   check: "checkmark",
-  plan: "ellipse-outline",
+  lock: "lock-closed",
   safe: "shield-outline",
 };
 
 function ScanStep({ step, last, compact }: { step: TimelineStep; last: boolean; compact: boolean }) {
   const done = step.icon === "check";
-  const current = step.icon === "now";
+  const current = step.current === true || step.icon === "now";
   return (
     <View style={{ flexDirection: "row" }}>
       <View style={{ width: 28, alignItems: "center" }}>
@@ -39,7 +39,9 @@ function ScanStep({ step, last, compact }: { step: TimelineStep; last: boolean; 
       </View>
       <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : compact ? 10 : 18 }}>
         <Text style={{ color: current ? GOLD : CREAM, fontSize: compact ? 15 : 16, fontWeight: "800" }}>{step.label}</Text>
-        <Text style={{ color: INK, fontSize: compact ? 14 : 15, lineHeight: compact ? 18 : 20, marginTop: 2 }}>{step.detail}</Text>
+        {step.detail ? (
+          <Text style={{ color: INK, fontSize: compact ? 14 : 15, lineHeight: compact ? 18 : 20, marginTop: 2 }}>{step.detail}</Text>
+        ) : null}
       </View>
     </View>
   );

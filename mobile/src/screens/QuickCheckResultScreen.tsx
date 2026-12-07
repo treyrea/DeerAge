@@ -39,6 +39,7 @@ import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
+import { ageCallBadge } from "../lib/first-result-paywall";
 import { withDescribeCues } from "../utils/body-cues";
 import { INK, SECONDARY } from "../theme/contrast";
 import { tapSquare } from "../theme/tap";
@@ -297,6 +298,7 @@ export const QuickCheckResultScreen = () => {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
           <ResultLead
             imageUri={imageUri}
+            badge={ageCallBadge(ageClassLabel, callWord)}
             call={callWord}
             overlays={overlays}
             cues={cueLines}

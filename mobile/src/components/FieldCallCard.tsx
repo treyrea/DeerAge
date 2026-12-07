@@ -1,8 +1,20 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
 import { bulletsFrom, fieldRead, type CueBullet, type FieldCall } from "../utils/field-call";
+import { shortCue } from "../utils/body-cues";
 import { CREAM, SECONDARY } from "../theme/contrast";
+
+function traitFor(name: string): IllustratedTraitId | null {
+  const key = name.toLowerCase();
+  if (key.includes("neck") || key.includes("brisket")) return "neck";
+  if (key.includes("chest")) return "chest";
+  if (key.includes("belly") || key.includes("flank")) return "belly";
+  if (key.includes("leg")) return "legs";
+  if (key.includes("body") || key.includes("build") || key.includes("torso")) return "build";
+  return null;
+}
 
 interface FieldCallCardProps {
   ageYears: number;
@@ -73,12 +85,19 @@ export const FieldCallCard = ({
       ) : null}
       {lines.length > 0 ? (
         <View style={{ marginTop: 14 }}>
-          <Text style={{ color: "#D4AF37", fontSize: 12, fontWeight: "700", marginBottom: 6 }}>WHY THIS AGE CLASS</Text>
-          {lines.map((line) => (
-            <Text key={`${line.area}-${line.text}`} style={{ color: "#F5F5DC", marginBottom: 6, lineHeight: 20 }}>
-              {line.area}: {line.text}
-            </Text>
-          ))}
+          {lines.map((line) => {
+            const trait = traitFor(line.area);
+            return (
+            <View key={`${line.area}-${line.text}`} style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
+              {trait ? (
+                <Image source={guidePicture(trait, 3)} style={{ width: 56, height: 40, borderRadius: 8, marginRight: 10, backgroundColor: "#193723" }} resizeMode="cover" />
+              ) : null}
+              <Text style={{ color: "#F5F5DC", fontSize: 16, fontWeight: "700", flex: 1 }}>
+                {shortCue(line.text, 5) || line.area}
+              </Text>
+            </View>
+            );
+          })}
         </View>
       ) : null}
       {bodyOnlyAge != null ? (

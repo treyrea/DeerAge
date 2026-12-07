@@ -9,18 +9,21 @@ export type PaywallPlacement = "first_result" | "quota";
 
 export const GROUP_LINE = "Age every deer your buddies text you, too.";
 export const BUDDY_PHOTO_LINE = "Got a pic from a buddy? Pick it from your photos.";
-export const NO_SURPRISES = "You're never charged unless you choose a plan.";
-export const GENERIC_RESULT_HEADLINE = "Keep aging every deer this season.";
+export const NO_SURPRISES = "No charge unless you pick";
+export const GENERIC_RESULT_HEADLINE = "Keep aging this season.";
 
 const NOT_AN_AGE = new Set(["", "age class unavailable", "your last deer"]);
 
-export type TimelineIcon = "now" | "check" | "plan" | "safe";
+export type TimelineIcon = "now" | "check" | "lock" | "safe";
 
 export interface TimelineStep {
   id: string;
   icon: TimelineIcon;
   label: string;
+  /** Empty when the icon and label already say it. */
   detail: string;
+  /** Highlighted step. The lock is current once the free scans are used. */
+  current?: boolean;
 }
 
 export interface ScanTimeline {
@@ -59,14 +62,9 @@ export function lowestStorePrice(products: StorePrice[]): string | null {
   return best?.priceString ?? null;
 }
 
-function planDetail(lowestPrice: string | null | undefined): string {
-  const price = cleanStorePrice(lowestPrice);
-  return price ? `Pick a plan from ${price}` : "Pick a plan";
-}
-
 /**
- * Three vertical steps. No reminder and no charge date: nothing bills on its own.
- * The plan price is a store price string when the caller has one.
+ * Three icon steps. The store price stays on the plan cards, not in this list.
+ * Nothing here names a reminder or a charge date.
  */
 export function scanTimeline(input: {
   remainingFree: number;
@@ -78,28 +76,19 @@ export function scanTimeline(input: {
   const remaining = clampRemaining(input.remainingFree, safeTotal);
   const used = safeTotal - remaining;
   const progress: TimelineStep = used <= 0
-    ? { id: "now", icon: "now", label: "Now", detail: `${safeTotal} free scans, no card needed` }
+    ? { id: "now", icon: "now", label: `${safeTotal} free scans`, detail: "" }
     : used >= safeTotal
-      ? { id: "used", icon: "check", label: "Free scans used", detail: `All ${safeTotal} free scans are used` }
-      : {
-          id: "used",
-          icon: "check",
-          label: `Scan ${used} done`,
-          detail: remaining === 1 ? "1 free scan left" : `${remaining} free scans left`,
-        };
+      ? { id: "used", icon: "check", label: "Scans used", detail: "" }
+      : { id: "used", icon: "check", label: `Scan ${used} done`, detail: "" };
+  const planLabel = safeTotal === 3 ? "Scan 3: pick a plan" : `Scan ${safeTotal}: plan`;
   const plan: TimelineStep = used >= safeTotal
-    ? { id: "plan", icon: "now", label: "Now", detail: "Pick a plan to keep scanning" }
-    : {
-        id: "plan",
-        icon: "plan",
-        label: safeTotal === 3 ? "After your 3rd scan" : `After scan ${safeTotal}`,
-        detail: planDetail(input.lowestPrice),
-      };
+    ? { id: "plan", icon: "lock", label: "Pick a plan", detail: "", current: true }
+    : { id: "plan", icon: "lock", label: planLabel, detail: "" };
   return {
     steps: [
       progress,
       plan,
-      { id: "safe", icon: "safe", label: "No surprises", detail: NO_SURPRISES },
+      { id: "safe", icon: "safe", label: NO_SURPRISES, detail: "" },
     ],
   };
 }
@@ -133,11 +122,19 @@ export function shouldShowScanIntro(input: {
   return true;
 }
 
-export function firstResultHeadline(ageLabel: string | null | undefined): string {
-  const age = (ageLabel ?? "").replace(/\s+/g, " ").trim();
-  if (NOT_AN_AGE.has(age.toLowerCase())) return GENERIC_RESULT_HEADLINE;
-  const withYears = /years?/i.test(age) ? age : `${age} years`;
-  return `Your buck: ${withYears}. ${GENERIC_RESULT_HEADLINE}`;
+/** Short headline. The age and the call sit on the photo badge, not in this line. */
+export function firstResultHeadline(_ageLabel: string | null | undefined): string {
+  return GENERIC_RESULT_HEADLINE;
+}
+
+/** Bold overlay, e.g. "3.5 yrs · SHOOTER". A missing age or call is left out. */
+export function ageCallBadge(age: string | null | undefined, call: string | null | undefined): string {
+  const raw = (age ?? "").replace(/\s+/g, " ").trim();
+  const ageBit = !raw || NOT_AN_AGE.has(raw.toLowerCase())
+    ? ""
+    : `${raw.replace(/\s*years?\b/gi, "").trim()} yrs`;
+  const callBit = (call ?? "").split("·")[0].replace(/\s+/g, " ").trim();
+  return [ageBit, callBit].filter(Boolean).join(" · ");
 }
 
 /** First-result exit. Hidden once no free scans remain. */

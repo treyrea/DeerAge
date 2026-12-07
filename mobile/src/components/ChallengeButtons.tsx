@@ -29,10 +29,11 @@ function OutlineButton({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
+        gap: 8,
         paddingHorizontal: 16,
       }}
     >
-      <Ionicons name={icon} size={20} color="#F5F5DC" style={{ marginRight: 8 }} />
+      <Ionicons name={icon} size={20} color="#F5F5DC" />
       <Text style={{ color: "#F5F5DC", fontSize: 16, fontWeight: "700" }}>{label}</Text>
     </Pressable>
   );

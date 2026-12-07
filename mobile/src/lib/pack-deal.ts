@@ -6,7 +6,7 @@
 export const SHELLS_LINE = "Less than a box of shells. Know before you pull the trigger.";
 export const SEASON_ENDS_LINE = "Season ends Jan 31";
 export const PACK_BENEFIT = "10 scans · never expire · carry over to next season · no subscription";
-export const NEXT_BUCK_HEADLINE = "Next buck you see this weekend: know if he's a shooter.";
+export const NEXT_BUCK_HEADLINE = "Know if he's a shooter.";
 export const QUOTA_HEADLINE_FALLBACK = "Keep aging deer";
 
 export const STORE_REVIEW_QUOTE = "Super accurate! Errors on being a younger buck so you don't shoot younger than legal (cool aspect of it).";
@@ -61,5 +61,5 @@ export function shouldShowLowPackPrompt(input: {
 export function lowPackLine(scanCredits: number): string {
   const credits = Math.max(0, Math.floor(scanCredits));
   const noun = credits === 1 ? "scan" : "scans";
-  return `${credits} ${noun} left. Running low? Season Pass covers the rest of the season.`;
+  return `${credits} ${noun} left · Season Pass covers the rest`;
 }

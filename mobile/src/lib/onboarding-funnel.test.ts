@@ -33,9 +33,9 @@ describe("merged onboarding finale", () => {
   it("puts the sample and the timeline on the last step, with Start scanning", () => {
     const model = finaleModel(true);
     expect(model.stepLabel).toBe("3 of 3");
-    expect(model.title).toBe("Here's a sample");
-    expect(model.sample.age).toBe("4.5 · SHOOTER");
-    expect(model.sample.cues).toContain("Belly has some sag");
+    expect(model.title).toBe("A sample buck");
+    expect(model.sample.age).toBe("4.5 yrs · SHOOTER");
+    expect(model.sample.cues).toBe("Belly sags");
     expect(model.timeline).toBe(true);
     expect(model.timelineLabel).toBe("Three free scans");
     expect(model.buttonLabel).toBe("Start scanning");
