@@ -24,6 +24,8 @@ import { geminiCaller } from "./hydrogen/gemini.js";
 import { circuitNote, circuitOpen } from "./hydrogen/circuit.js";
 import { resolveHydrogenAge } from "./hydrogen/failover.js";
 import { ageWithRouter } from "./hydrogen/age-with-router.js";
+import { resolveMultiPhotoAge } from "./hydrogen/multi-age.js";
+import { walksHeld } from "./hydrogen/multi-photo.js";
 import { hydrogenFinishPlan, noDeerCopy, noDeerJobError, noDeerJobForMode } from "./hydrogen/no-deer.js";
 import { subjectJobError, type SubjectStop } from "./hydrogen/subject.js";
 import { createScanBudget } from "./hydrogen/budget.js";
@@ -319,7 +321,7 @@ export async function runAnalysis(body: AnalyzeBody, auth: Auth) {
     }
 
     spendReserved = engine === "hydrogen"
-      ? hydrogenReserveUsd()
+      ? hydrogenReserveUsd() * walksHeld(images.length)
       : mode === "quick"
         ? quickReserveUsd({
           engine: quickEngine,
@@ -534,19 +536,28 @@ async function finishJob(input: {
       });
       // Runs beside the age read; it only draws outlines and never changes the age.
       const outlines = aging.bodyBoxes ? findBodyBoxes(input.images[0], gatewayBoxCaller) : null;
-      const resolved = await resolveHydrogenAge({
-        minimum: input.minimum,
-        rangeNote: aging.rangeNote,
-        backupOnStop: aging.router === "c4nr",
-        circuitOpen: () => circuitOpen("gemini"),
-        note: (ok) => circuitNote("gemini", ok),
-        primary: () => ageWithRouter({ call: caller, settings: aging, progress }),
-        backup: async () => {
-          const age = await runAgeCall(input.images[0], input.minimum);
-          if (age.stop === "not_deer") return { kind: "no_deer" };
-          return age.result;
-        },
-      });
+      const resolved = input.images.length > 1
+        ? await resolveMultiPhotoAge({
+          images: input.images,
+          usage: input.usage,
+          minimum: input.minimum,
+          aging,
+          budget,
+          progress,
+        })
+        : await resolveHydrogenAge({
+          minimum: input.minimum,
+          rangeNote: aging.rangeNote,
+          backupOnStop: aging.router === "c4nr",
+          circuitOpen: () => circuitOpen("gemini"),
+          note: (ok) => circuitNote("gemini", ok),
+          primary: () => ageWithRouter({ call: caller, settings: aging, progress }),
+          backup: async () => {
+            const age = await runAgeCall(input.images[0], input.minimum);
+            if (age.stop === "not_deer") return { kind: "no_deer" };
+            return age.result;
+          },
+        });
       console.log(JSON.stringify({
         event: "provider_latency",
         provider: resolved.kind === "age" && resolved.backup ? "gateway" : "gemini",

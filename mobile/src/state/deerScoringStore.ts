@@ -27,6 +27,7 @@ import {
 } from "../utils/scale-and-age-estimation";
 import { analyzeExplainableAge } from "../api/explainable-age-analysis";
 import { pickSharpestFrame } from "../lib/sharpest-frame";
+import { consumeMultiPhoto } from "../lib/multi-photo-session";
 import { AnalysisError, type AnalysisErrorCode, type FairUseLimit } from "../api/errors";
 import { useSubscriptionStore } from "./subscriptionStore";
 import { useNetworkStore } from "./networkStore";
@@ -212,6 +213,7 @@ export const useDeerScoringStore = create<DeerScoringState>()(
   processFrames: async () => {
     if (analysisInFlight) return;
     analysisInFlight = true;
+    const multiPhoto = consumeMultiPhoto();
     try {
     console.log("[Store] processFrames called");
 
@@ -280,14 +282,14 @@ export const useDeerScoringStore = create<DeerScoringState>()(
         const pendingDistanceAge = distanceState.pendingDistance;
         const pendingZoomMetaAge = distanceState.pendingZoomMeta;
 
-        const ageFrame = (await pickSharpestFrame(capturedFrames)) ?? capturedFrames[0];
-        const ageFrames = [ageFrame];
+        const ageFrame = multiPhoto ? capturedFrames[0] : ((await pickSharpestFrame(capturedFrames)) ?? capturedFrames[0]);
+        const ageFrames = multiPhoto ? capturedFrames.slice(0, 3) : [ageFrame];
 
         const explainableAge = await analyzeExplainableAge(
           ageFrame.imageUri,
           propertyRules.minimumShooterAge,
           propertyRules,
-          [],
+          ageFrames.slice(1).map((frame) => frame.imageUri),
           consumeScanFollowUp(),
         );
 

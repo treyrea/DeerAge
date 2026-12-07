@@ -12,7 +12,7 @@
 
 import { buildCloserPrompt, hydrogenPrompts } from "./prompts.js";
 import type { WalkStep } from "../progress.js";
-import { RETAKE_MESSAGES, PAIRS, allowRange, decideQuality, deerAnswer, formatFinal, parseCloser, parseGate, parseQuality } from "./rules.js";
+import { RETAKE_MESSAGES, PAIRS, allowRange, decideQuality, deerAnswer, formatFinal, parseCloser, parseGate, parseQuality, qualityParts, type PartFlag } from "./rules.js";
 import { parseSubject, subjectHalt, subjectPrompt, type SubjectFacts } from "./subject.js";
 
 export interface ModelReply {
@@ -52,7 +52,7 @@ export type WalkResult =
   | { kind: "no_antlers"; message: string }
   | { kind: "not_live"; message: string }
   | { kind: "no_body"; message: string }
-  | { kind: "retake"; message: string; fails: string[]; viewAngle?: string; headPosition?: string }
+  | { kind: "retake"; message: string; fails: string[]; viewAngle?: string; headPosition?: string; parts?: Partial<Record<"neck" | "chest" | "belly" | "legs", PartFlag>> }
   | {
       kind: "age";
       label: string;
@@ -67,6 +67,8 @@ export type WalkResult =
       viewAngle?: string;
       /** Photo-quality head_position. Cue tip only. UP is not a weak pose. */
       headPosition?: string;
+      /** Quality-check visibility. Pose can still hide a part the flag called visible. */
+      parts?: Partial<Record<"neck" | "chest" | "belly" | "legs", PartFlag>>;
       /** True only for the baby-gate yearling. R4a needs it. */
       viaBabyGate?: boolean;
     }
@@ -80,12 +82,14 @@ interface Pending {
   cancel: () => void;
 }
 
-function poseFrom(quality: { view_angle?: string; head_position?: string }): { viewAngle?: string; headPosition?: string } {
+function poseFrom(quality: { view_angle?: string; head_position?: string; neck_chest_visible?: string; belly_waist_visible?: string; legs_judgeable?: string }): { viewAngle?: string; headPosition?: string; parts?: Partial<Record<"neck" | "chest" | "belly" | "legs", PartFlag>> } {
   const viewAngle = quality.view_angle?.trim();
   const headPosition = quality.head_position?.trim();
+  const parts = qualityParts(quality);
   return {
     ...(viewAngle ? { viewAngle } : {}),
     ...(headPosition ? { headPosition } : {}),
+    ...(Object.keys(parts).length > 0 ? { parts } : {}),
   };
 }
 

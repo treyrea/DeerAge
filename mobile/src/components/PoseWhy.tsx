@@ -16,6 +16,8 @@ interface PoseWhyProps {
   /** The next scan will not spend a free analysis. */
   freeRetake?: boolean;
   onRetake?: () => void;
+  /** Better than a full retake when one angle hid a cue. */
+  onAddAngle?: () => void;
   ink?: string;
   muted?: string;
   accent?: string;
@@ -76,6 +78,7 @@ export function PoseWhy({
   confidence,
   freeRetake = false,
   onRetake,
+  onAddAngle,
   ink = "#F5F5DC",
   accent = "#E0A45A",
 }: PoseWhyProps) {
@@ -105,44 +108,49 @@ export function PoseWhy({
           {BEST_POSE_LABEL}
         </Text>
       </View>
-      <Pressable
-        testID="pose-retake"
-        accessibilityRole="button"
-        accessibilityLabel={freeRetake ? "Retake free" : "Retake photo from a broadside angle"}
-        onPress={onRetake}
-        style={({ pressed }) => ({
-          marginTop: 8,
-          minHeight: 48,
-          width: "100%",
-          borderRadius: 14,
-          paddingVertical: 10,
-          paddingHorizontal: 16,
-          backgroundColor: "#D4AF37",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-          opacity: pressed ? 0.72 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
-        })}
-      >
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+      <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+        {onAddAngle ? (
+          <Pressable
+            testID="pose-add-angle"
+            accessibilityRole="button"
+            accessibilityLabel="Add another angle"
+            onPress={onAddAngle}
+            style={({ pressed }) => ({
+              flex: 1.35,
+              minHeight: 48,
+              borderRadius: 14,
+              backgroundColor: "#D4AF37",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 16 }}>Add another angle</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          testID="pose-retake"
+          accessibilityRole="button"
+          accessibilityLabel={freeRetake ? "Retake free" : "Retake photo from a broadside angle"}
+          onPress={onRetake}
+          style={({ pressed }) => ({
+            flex: 1,
+            minHeight: 48,
+            borderRadius: 14,
+            paddingHorizontal: 10,
+            backgroundColor: onAddAngle ? "#1C1B17" : "#D4AF37",
+            borderWidth: onAddAngle ? 1.5 : 0,
+            borderColor: "#3A3832",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.72 : 1,
+          })}
         >
-          <Ionicons name="camera" size={20} color="#1a1f16" />
-          <Text style={{ color: "#1a1f16", fontWeight: "800", fontSize: 17 }}>
+          <Text style={{ color: onAddAngle ? ink : "#1a1f16", fontWeight: "800", fontSize: 16 }}>
             {buttonLabel}
           </Text>
-        </View>
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{ position: "absolute", right: 16 }}
-        >
-          <Ionicons name="chevron-forward" size={20} color="#1a1f16" />
-        </View>
-      </Pressable>
+        </Pressable>
+      </View>
     </View>
   );
 }

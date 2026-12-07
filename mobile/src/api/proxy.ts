@@ -224,8 +224,8 @@ export async function analyzeImages(input: {
     throw new AnalysisError("quota");
   }
 
-  // Age and Quick Check only need one photo. Rack/score still sends up to 4.
-  const max = input.mode === "score" ? 4 : 1;
+  // A burst stays one photo. A chosen set of 2–3 is one age read. Rack still sends up to 4.
+  const max = input.mode === "score" ? 4 : input.mode === "age" && input.imageUris.length > 1 ? 3 : 1;
   lastShotReceipt = null;
   useScanProgress.getState().start(input.mode);
   const indexes = sampleFrames(input.imageUris.map((_, index) => index), max);

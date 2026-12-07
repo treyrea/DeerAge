@@ -35,6 +35,7 @@ interface FieldCallCardProps {
   /** Percent the pipeline reported. Falls back to confidence when omitted. */
   readConfidence?: number | null;
   onRetake?: () => void;
+  onAddAngle?: () => void;
   /** The next scan will not spend a free analysis. */
   freeRetake?: boolean;
   ageLabel?: string;
@@ -70,6 +71,7 @@ export const FieldCallCard = ({
   headPosition,
   readConfidence,
   onRetake,
+  onAddAngle,
   freeRetake = false,
   ageLabel,
   hunterCue,
@@ -140,6 +142,7 @@ export const FieldCallCard = ({
         confidence={reported}
         freeRetake={freeRetake}
         onRetake={onRetake}
+        onAddAngle={onAddAngle}
         ink="#F5F5DC"
         muted="#8E877C"
         accent="#E0A45A"

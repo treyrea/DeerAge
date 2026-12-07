@@ -46,6 +46,22 @@ export interface QualityDecision {
   retake_message: string;
 }
 
+export type PartFlag = "visible" | "hidden";
+
+/** What the quality check said about each body cue. CANT_TELL is left unset. */
+export function qualityParts(fields: QualityFields): Partial<Record<"neck" | "chest" | "belly" | "legs", PartFlag>> {
+  const parts: Partial<Record<"neck" | "chest" | "belly" | "legs", PartFlag>> = {};
+  const mark = (key: "neck" | "chest" | "belly" | "legs", value: string | undefined) => {
+    if (value === "NO") parts[key] = "hidden";
+    else if (value === "YES") parts[key] = "visible";
+  };
+  mark("neck", fields.neck_chest_visible);
+  mark("chest", fields.neck_chest_visible);
+  mark("belly", fields.belly_waist_visible);
+  mark("legs", fields.legs_judgeable);
+  return parts;
+}
+
 export interface CloserParse {
   closer: "YOUNGER" | "OLDER" | "RANGE" | "";
   reason: string;

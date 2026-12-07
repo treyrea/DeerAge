@@ -98,6 +98,11 @@ export const HistoryDetailScreen = () => {
     const confirmed = huntConfirmedToday(useHunterProfile.getState());
     navigation.navigate("Home", confirmed ? { screen: "Camera" } : { screen: "ModeSelect", params: { mode: "age" } });
   };
+  const addAngle = () => {
+    const uris = capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3);
+    if (uris.length === 0) return;
+    navigation.navigate("MultiPhoto", { uris });
+  };
 
   const scoreThisRack = async () => {
     if (scoringRack.current) return;
@@ -315,6 +320,7 @@ export const HistoryDetailScreen = () => {
                       confidence={explainableAge?.overallConfidence}
                       freeRetake={freeRetake}
                       onRetake={retakeAge}
+                      onAddAngle={addAngle}
                       ink="#FFFFFF"
                       muted="#C9B48F"
                       accent="#F5D7A1"
@@ -536,6 +542,7 @@ export const HistoryDetailScreen = () => {
                   confidence={explainableAge?.overallConfidence}
                   freeRetake={freeRetake}
                   onRetake={retakeAge}
+                  onAddAngle={addAngle}
                   ink="#F5F5DC"
                   muted="#8E877C"
                   accent="#F5D7A1"

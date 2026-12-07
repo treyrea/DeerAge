@@ -31,6 +31,10 @@ import { TierPaywallScreen } from "../screens/TierPaywallScreen";
 import { ManageSubscriptionScreen } from "../screens/ManageSubscriptionScreen";
 import { MessagesScreen } from "../screens/MessagesScreen";
 import { FeedScreen } from "../screens/FeedScreen";
+import { MultiPhotoScreen } from "../screens/MultiPhotoScreen";
+import { HitListScreen } from "../screens/HitListScreen";
+import { BuckScreen } from "../screens/BuckScreen";
+import { NameBuckScreen } from "../screens/NameBuckScreen";
 import type { PaywallResultSummary } from "../lib/products";
 
 // Stack param lists
@@ -49,11 +53,19 @@ export type HomeStackParamList = {
   QuickCheckResult: { result: QuickAgeResult; imageUri: string };
   TierPaywall: { reason?: string; resultSummary?: PaywallResultSummary };
   Feed: undefined;
+  MultiPhoto: { uris?: string[] } | undefined;
+  HitList: undefined;
+  Buck: { buckId: string };
+  NameBuck: undefined;
 };
 
 export type HistoryStackParamList = {
   HistoryMain: undefined;
   HistoryDetail: { result?: DeerScoringResult; shotId?: string };
+  MultiPhoto: { uris?: string[] } | undefined;
+  HitList: undefined;
+  Buck: { buckId: string };
+  NameBuck: undefined;
 };
 
 export type SettingsStackParamList = {
@@ -89,6 +101,10 @@ const HomeStackNavigator = () => {
       <HomeStack.Screen name="ModeSelect" component={ModeSelectScreen} />
       <HomeStack.Screen name="Camera" component={DeerCameraScreen} />
       <HomeStack.Screen name="PhotoSelect" component={PhotoSelectScreen} />
+      <HomeStack.Screen name="MultiPhoto" component={MultiPhotoScreen} />
+      <HomeStack.Screen name="HitList" component={HitListScreen} />
+      <HomeStack.Screen name="Buck" component={BuckScreen} />
+      <HomeStack.Screen name="NameBuck" component={NameBuckScreen} />
       <HomeStack.Screen name="Processing" component={ProcessingScreen} />
       <HomeStack.Screen name="Results" component={ResultsScreen} />
       <HomeStack.Screen name="AddAngles" component={AddAnglesScreen} />
@@ -118,6 +134,10 @@ const HistoryStackNavigator = () => {
     >
       <HistoryStack.Screen name="HistoryMain" component={HistoryScreen} />
       <HistoryStack.Screen name="HistoryDetail" component={HistoryDetailScreen} />
+      <HistoryStack.Screen name="MultiPhoto" component={MultiPhotoScreen} />
+      <HistoryStack.Screen name="HitList" component={HitListScreen} />
+      <HistoryStack.Screen name="Buck" component={BuckScreen} />
+      <HistoryStack.Screen name="NameBuck" component={NameBuckScreen} />
     </HistoryStack.Navigator>
   );
 };
@@ -189,6 +209,10 @@ export const RootNavigator = () => {
               "ModeSelect",
               "Camera",
               "PhotoSelect",
+              "MultiPhoto",
+              "HitList",
+              "Buck",
+              "NameBuck",
               "Processing",
               "Results",
               "AddAngles",
@@ -231,7 +255,7 @@ export const RootNavigator = () => {
           // Hide tab bar on detail view
           tabBarStyle: ((navRoute) => {
             const routeName = getFocusedRouteNameFromRoute(navRoute) ?? "HistoryMain";
-            if (routeName === "HistoryDetail") {
+            if (routeName === "HistoryDetail" || routeName === "MultiPhoto" || routeName === "HitList" || routeName === "Buck" || routeName === "NameBuck") {
               return { display: "none" };
             }
             return {

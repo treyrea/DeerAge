@@ -77,13 +77,15 @@ function poseOf(walk: WalkResult | null): { viewAngle?: string; headPosition?: s
   return {};
 }
 
-function poseFields(walk: WalkResult | null): { viewAngle?: string; headPosition?: string } {
+function poseFields(walk: WalkResult | null): { viewAngle?: string; headPosition?: string; parts?: NonNullable<Extract<WalkResult, { kind: "age" }>["parts"]> } {
   const pose = poseOf(walk);
   const viewAngle = pose.viewAngle?.trim();
   const headPosition = pose.headPosition?.trim();
+  const parts = walk && (walk.kind === "age" || walk.kind === "retake") ? walk.parts : undefined;
   return {
     ...(viewAngle ? { viewAngle } : {}),
     ...(headPosition ? { headPosition } : {}),
+    ...(parts && Object.keys(parts).length > 0 ? { parts } : {}),
   };
 }
 
@@ -100,7 +102,7 @@ function shownAge(result: RouteResult, walk: WalkResult | null, rule: RuleDecisi
         ? walk.message
         : "Try another photo of the whole deer.";
     const fails = walk?.kind === "retake" ? walk.fails : [];
-    return { kind: "retake", message: withPoseTip(message, rule, walk), fails };
+    return { kind: "retake", message: withPoseTip(message, rule, walk), fails, ...poseFields(walk) };
   }
   if (result.lo == null || result.hi == null || !result.label) {
     return { kind: "stop", reason: result.branch || "no answer" };

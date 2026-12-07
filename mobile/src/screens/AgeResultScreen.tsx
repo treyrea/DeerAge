@@ -18,6 +18,7 @@ import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, take
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { useDeerScoringStore } from "../state/deerScoringStore";
+import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { PreShotBar } from "../components/PreShotBar";
@@ -39,6 +40,10 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
+import { CueSourceRow } from "../components/CueSourceRow";
+import { SaveBuckView } from "../components/SaveBuckView";
+import { heroUri, type StoredRead } from "../lib/hit-list";
+import { useHitList } from "../state/hitListStore";
 import { cuesForLean } from "../lib/range-lean-cues";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorModal } from "../components/ErrorModal";
@@ -71,6 +76,11 @@ export const AgeResultScreen = () => {
   const minimumPoints = useDeerScoringStore((s) => s.propertyRules.minimumPoints);
   const [hasSaved, setHasSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [showSave, setShowSave] = useState(false);
+  const [buckName, setBuckName] = useState("");
+  const bucks = useHitList((s) => s.bucks);
+  const createBuck = useHitList((s) => s.createBuck);
+  const saveToBuck = useHitList((s) => s.saveToBuck);
   const [showWhy, setShowWhy] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [showModelCard, setShowModelCard] = useState(false);
@@ -272,6 +282,28 @@ export const AgeResultScreen = () => {
     setShowSuccessModal(true);
   };
 
+  const sighting = () => ({
+    uris: frames.map((frame) => frame.imageUri).filter(Boolean),
+    seenAt: Date.now(),
+    read: readOf(explainableAge),
+  });
+
+  const keepOnBuck = async (id: string) => {
+    const ok = await saveToBuck(id, sighting());
+    if (!ok) return;
+    softPulse();
+    setShowSave(false);
+    setBuckName("");
+  };
+
+  const keepOnNewBuck = async () => {
+    const id = await createBuck(buckName, sighting());
+    if (!id) return;
+    softPulse();
+    setBuckName("");
+    setShowSave(false);
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
       <StatusBar barStyle="light-content" />
@@ -348,6 +380,9 @@ export const AgeResultScreen = () => {
           </View>
         </View>
 
+        {explainableAge.cueSources && explainableAge.cueSources.length > 0 ? (
+          <CueSourceRow chips={explainableAge.cueSources} ink={BLIND.ink} muted={BLIND.muted} />
+        ) : null}
         <RangeLeanCoach
           ageLabel={explainableAge.ageLabel}
           isRange={explainableAge.isRange}
@@ -371,6 +406,7 @@ export const AgeResultScreen = () => {
           confidence={explainableAge.overallConfidence}
           freeRetake={freeRetake}
           onRetake={() => leave("scan")}
+          onAddAngle={frames.length < 3 && imageUri ? () => navigation.navigate("MultiPhoto", { uris: frames.map((frame) => frame.imageUri).filter(Boolean) }) : undefined}
           ink={BLIND.ink}
           muted="#8E877C"
           accent={BLIND.walk}
@@ -507,6 +543,15 @@ export const AgeResultScreen = () => {
             <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>{scoreSummary}</Text>
           </Pressable>
         ) : null}
+        <Pressable
+          testID="save-to-buck"
+          accessibilityRole="button"
+          accessibilityLabel="Save to a buck"
+          onPress={() => setShowSave(true)}
+          style={{ minHeight: 44, alignItems: "center", justifyContent: "center", marginBottom: 8 }}
+        >
+          <Text style={{ color: BLIND.button, fontSize: 17, fontWeight: "800" }}>Save to a buck</Text>
+        </Pressable>
         <View style={{ flexDirection: "row", gap: 12 }}>
         <Pressable
           testID="age-scan-again"
@@ -582,9 +627,51 @@ export const AgeResultScreen = () => {
         confirmText="OK"
       />
       {imageUri ? <PhotoViewer visible={photoOpen} imageUri={imageUri} onClose={() => setPhotoOpen(false)} /> : null}
+      <Modal visible={showSave} animationType="slide" onRequestClose={() => setShowSave(false)}>
+        <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 12, paddingHorizontal: 16 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, marginBottom: 8 }}>
+            <Pressable accessibilityLabel="Close" onPress={() => setShowSave(false)} hitSlop={8} style={tapSquare}>
+              <Ionicons name="chevron-back" size={26} color={BLIND.ink} />
+            </Pressable>
+            <Text style={{ color: BLIND.ink, fontSize: 20, fontWeight: "800", marginLeft: 4 }}>Save to a buck</Text>
+          </View>
+          <SaveBuckView
+            photo={imageUri ?? ""}
+            ageLabel={ageClassLabel}
+            name={buckName}
+            onChangeName={setBuckName}
+            bucks={bucks.map((buck) => ({ id: buck.id, name: buck.name, photo: heroUri(buck) }))}
+            onPick={(id) => { void keepOnBuck(id); }}
+            onSave={() => { void keepOnNewBuck(); }}
+          />
+        </View>
+      </Modal>
     </View>
   );
 };
+
+function readOf(explainable: ExplainableAgeEstimation): StoredRead {
+  const label = explainable.ageLabel?.trim() || String(explainable.estimatedAgeYears);
+  const pair = label.match(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)/);
+  const low = pair ? Number(pair[1]) : explainable.estimatedAgeYears;
+  const high = pair ? Number(pair[2]) : low;
+  return {
+    ageLabel: label,
+    isRange: Boolean(pair) || explainable.isRange === true,
+    low,
+    high,
+    viewAngle: explainable.viewAngle,
+    headPosition: explainable.headPosition,
+    cues: explainable.detectedCues.map((cue) => ({
+      name: cue.featureId || cue.name,
+      featureId: cue.featureId || cue.name,
+      text: cue.detectedPattern || cue.explanation,
+      visible: cue.visible,
+    })),
+    hunterCue: explainable.hunterCue,
+    reason: explainable.reasons?.[0],
+  };
+}
 
 function MoreRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (

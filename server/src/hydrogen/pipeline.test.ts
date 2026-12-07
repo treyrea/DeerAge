@@ -180,6 +180,7 @@ test("baby gate stops at 1.5 and does not describe or compare", async () => {
     observations: "Thin body and a young face.",
     viewAngle: "BROADSIDE",
     headPosition: "UP",
+    parts: { neck: "visible", chest: "visible", belly: "visible", legs: "visible" },
     viaBabyGate: true,
   });
   assert.equal(script.prompts.length, 2);

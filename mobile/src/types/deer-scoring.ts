@@ -150,11 +150,15 @@ export type AgeCueName =
 
 export interface AgeCue {
   name: AgeCueName;
+  /** Body part id when the engine named neck, chest, belly, or legs. */
+  featureId?: string;
   displayName: string;
   detectedPattern: string;
   confidence: number; // 0-100
   ageWeight: number; // -3 to +3, how much this pushes younger (-) or older (+)
   explanation: string;
+  /** False when this photo cannot show the part. Absent on older reads. */
+  visible?: boolean;
 }
 
 // Explainable Rack Scoring Types
@@ -309,6 +313,9 @@ export interface ExplainableAgeEstimation {
   viewAngle?: string;
   /** Photo-quality head. DOWN_FEEDING is head down. Missing means the server did not say. */
   headPosition?: string;
+  /** Photos in this one read. Absent means a single photo. */
+  photoCount?: number;
+  cueSources?: { cue: string; label: string; photoId?: string | null; visible: boolean }[];
 }
 
 export interface PropertyRules {

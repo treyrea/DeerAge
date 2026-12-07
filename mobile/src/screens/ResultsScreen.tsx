@@ -1344,6 +1344,7 @@ export const ResultsScreen = () => {
               confidence={currentResult.explainableAge?.overallConfidence}
               freeRetake={freeRetake}
               onRetake={retakeAge}
+              onAddAngle={() => navigation.navigate("MultiPhoto", { uris: currentResult.capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3) })}
               ink="#F5F5DC"
               accent="#E0A45A"
             />

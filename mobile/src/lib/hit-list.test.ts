@@ -1,0 +1,71 @@
+import { buckGlance, cleanBuckName, lastSeenLabel, type Buck } from "./hit-list";
+
+const buck: Buck = {
+  id: "creek",
+  name: "Big 8 on the creek",
+  createdAt: Date.parse("2026-11-02T12:00:00Z"),
+  sightings: [
+    {
+      id: "early",
+      uris: ["file://early.jpg"],
+      seenAt: Date.parse("2026-11-02T12:00:00Z"),
+      read: {
+        ageLabel: "3.5–4.5",
+        isRange: true,
+        low: 3.5,
+        high: 4.5,
+        viewAngle: "QUARTERING",
+        headPosition: "UP",
+        parts: { neck: "visible", chest: "hidden", belly: "hidden", legs: "hidden" },
+        cues: [{ name: "neck", text: "Swollen, still distinct" }],
+      },
+    },
+    {
+      id: "photo-only",
+      uris: ["file://new.jpg"],
+      seenAt: Date.parse("2026-12-07T15:00:00Z"),
+      read: null,
+    },
+    {
+      id: "later",
+      uris: ["file://later.jpg"],
+      seenAt: Date.parse("2026-12-01T12:00:00Z"),
+      read: {
+        ageLabel: "4.5",
+        isRange: false,
+        low: 4.5,
+        high: 4.5,
+        viewAngle: "BROADSIDE",
+        headPosition: "UP",
+        parts: { neck: "visible", chest: "visible", belly: "visible", legs: "visible" },
+        cues: [
+          { name: "neck", text: "Blends into shoulders" },
+          { name: "chest", text: "Waist as deep as chest" },
+          { name: "belly", text: "Full, no sag" },
+        ],
+      },
+    },
+  ],
+};
+
+describe("buck hit list", () => {
+  it("shows the latest photo, the firmed age, and the lease call", () => {
+    const glance = buckGlance(buck, 4.5, new Date("2026-12-07T18:00:00Z"));
+    expect(glance.hero).toBe("file://new.jpg");
+    expect(glance.ageLabel).toBe("4.5");
+    expect(glance.call).toBe("SHOOTER");
+    expect(glance.callLabel).toBe("Take him");
+    expect(glance.minimumLabel).toBe("Min 4.5");
+    expect(glance.lastSeen).toBe("Seen Dec 7");
+    expect(glance.trail.map((mark) => mark.label)).toEqual(["3.5–4.5", "4.5"]);
+    expect(glance.trail[1]?.current).toBe(true);
+    expect(glance.sources.find((row) => row.cue === "chest")?.visible).toBe(true);
+    expect(JSON.stringify(glance)).not.toContain("%");
+  });
+
+  it("lets a photo sit on the buck without a read or a scan", () => {
+    expect(buck.sightings.find((sighting) => sighting.id === "photo-only")?.read).toBeNull();
+    expect(cleanBuckName("  Big   8 on the creek  ")).toBe("Big 8 on the creek");
+    expect(lastSeenLabel(null)).toBe("Not seen yet");
+  });
+});

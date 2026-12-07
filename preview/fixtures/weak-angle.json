@@ -1,0 +1,11 @@
+{
+  "age": "3.5–4.5",
+  "call": "LET WALK",
+  "isRange": true,
+  "pose": { "viewAngle": "QUARTERING", "headPosition": "UP" },
+  "cues": [
+    { "name": "neck", "text": "Swollen, still distinct", "visible": true },
+    { "name": "chest", "visible": false, "text": "Not visible" },
+    { "name": "belly", "visible": false, "text": "Not visible" }
+  ]
+}

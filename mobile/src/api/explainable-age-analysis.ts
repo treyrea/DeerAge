@@ -56,13 +56,19 @@ function cuesFrom(raw: unknown, topCues: string[]): AgeCue[] {
     const item = row as Record<string, unknown>;
     const name = CUE_NAMES.has(item.name as AgeCueName) ? (item.name as AgeCueName) : "chest_depth";
     const confidence = Math.max(0, Math.min(100, Math.round(Number(item.confidence) || 50)));
+    const text = typeof item.pattern === "string" ? item.pattern : typeof item.text === "string" ? item.text : "";
+    const featureId = typeof item.featureId === "string" && item.featureId.trim()
+      ? item.featureId.trim()
+      : typeof item.name === "string" ? item.name : undefined;
     return {
       name,
+      ...(featureId ? { featureId } : {}),
       displayName: typeof item.displayName === "string" ? item.displayName : name.replace(/_/g, " "),
-      detectedPattern: typeof item.pattern === "string" ? item.pattern : "",
+      detectedPattern: text,
       confidence,
       ageWeight: weight(item.indicator),
-      explanation: typeof item.pattern === "string" ? item.pattern : "",
+      explanation: text,
+      ...(item.visible === false ? { visible: false } : item.visible === true ? { visible: true } : {}),
     };
   });
   if (cues.length > 0) return cues;
@@ -85,16 +91,15 @@ export async function analyzeExplainableAge(
 ): Promise<ExplainableAgeEstimation> {
   const profile = useHunterProfile.getState();
   const species = rules?.species ?? profile.species;
-  // One photo, same fields either way in. A burst and the rack score are not sent.
-  void extraImageUris;
   const request = ageAnalysisRequest({
     imageUri,
+    extraImageUris,
     minimumShooterAge,
     species,
     rescoreOf: followUpOf,
   });
   const fingerprint = await fingerprintImageUri(imageUri);
-  const cacheKey = ageCacheKey({ imageUri, fingerprint, minimumShooterAge, species });
+  const cacheKey = ageCacheKey({ imageUri, extraImageUris, fingerprint, minimumShooterAge, species });
   const cached = recallCachedAge(cacheKey);
   if (cached) return cached;
   const response = await analyzeImages({
@@ -157,6 +162,20 @@ export async function analyzeExplainableAge(
     stop: typeof result.stop === "string" ? result.stop : undefined,
     viewAngle: typeof result.viewAngle === "string" && result.viewAngle.trim() ? result.viewAngle.trim() : undefined,
     headPosition: typeof result.headPosition === "string" && result.headPosition.trim() ? result.headPosition.trim() : undefined,
+    photoCount: typeof result.photoCount === "number" ? result.photoCount : undefined,
+    cueSources: Array.isArray(result.cueSources)
+      ? result.cueSources.flatMap((row) => {
+        if (!row || typeof row !== "object") return [];
+        const item = row as { cue?: unknown; label?: unknown; photoId?: unknown; visible?: unknown };
+        if (typeof item.label !== "string" || !item.label.trim()) return [];
+        return [{
+          cue: typeof item.cue === "string" ? item.cue : "",
+          label: item.label.trim(),
+          photoId: typeof item.photoId === "string" ? item.photoId : null,
+          visible: item.visible !== false,
+        }];
+      })
+      : undefined,
   };
   rememberCachedAge(cacheKey, estimation);
   return estimation;

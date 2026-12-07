@@ -322,6 +322,7 @@ export const QuickCheckResultScreen = () => {
               viewAngle={result.viewAngle}
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
+              onAddAngle={() => navigation.navigate("MultiPhoto", { uris: [imageUri] })}
               freeRetake={freeRetake}
               ageLabel={result.ageLabel}
               isRange={result.isRange}
@@ -337,6 +338,7 @@ export const QuickCheckResultScreen = () => {
               viewAngle={result.viewAngle}
               headPosition={result.headPosition}
               onRetake={handleNewCheck}
+              onAddAngle={() => navigation.navigate("MultiPhoto", { uris: [imageUri] })}
               freeRetake={freeRetake}
               ageLabel={result.ageLabel}
               isRange={result.isRange}
