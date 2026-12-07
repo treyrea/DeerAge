@@ -73,12 +73,13 @@ describe("scan timeline", () => {
     expect(timeline.steps.map((step) => step.label)).toEqual([
       "3 free scans",
       "Scan 3: pick a plan",
-      "Never auto-charged",
+      "No charge unless you pick",
     ]);
     expect(timeline.steps.map((step) => step.icon)).toEqual(["now", "lock", "safe"]);
     expect(timeline.steps.every((step) => step.detail === "")).toBe(true);
     expect(JSON.stringify(timeline)).not.toMatch(/€|\$|remind|renews|charge date/i);
-    expect(NO_SURPRISES.toLowerCase()).toMatch(/never charged/);
+    expect(NO_SURPRISES).toBe("No charge unless you pick");
+    expect(NO_SURPRISES.toLowerCase()).not.toMatch(/auto-charged|never charged/);
   });
 
   it("checks off the scan that is done", () => {
@@ -108,7 +109,7 @@ describe("scan timeline", () => {
       detail: "",
       current: true,
     });
-    expect(timeline.steps[2]).toMatchObject({ icon: "safe", label: "Never auto-charged" });
+    expect(timeline.steps[2]).toMatchObject({ icon: "safe", label: "No charge unless you pick" });
     expect(timeline.steps[1]?.detail).not.toMatch(/€|\$|from/);
     expect(timeline.steps.some((step) => /left|after your 3rd/i.test(`${step.label} ${step.detail}`))).toBe(false);
   });

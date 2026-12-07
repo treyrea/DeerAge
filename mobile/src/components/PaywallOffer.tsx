@@ -173,8 +173,8 @@ export function PaywallOffer({
                 }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 8 }}>
-                    <Ionicons name={planIcon[plan.id]} size={20} color="#D4AF37" style={{ marginRight: 8 }} />
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, paddingRight: 8 }}>
+                    <Ionicons name={planIcon[plan.id]} size={20} color="#D4AF37" />
                     <Text style={{ color: "#F5F5DC", fontSize: 18, fontWeight: "800", flex: 1 }}>{plan.title}</Text>
                   </View>
                   <Text style={{ color: "#D4AF37", fontSize: isSelected ? 22 : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>

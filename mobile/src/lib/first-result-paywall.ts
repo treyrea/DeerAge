@@ -9,7 +9,7 @@ export type PaywallPlacement = "first_result" | "quota";
 
 export const GROUP_LINE = "Age every deer your buddies text you, too.";
 export const BUDDY_PHOTO_LINE = "Got a pic from a buddy? Pick it from your photos.";
-export const NO_SURPRISES = "You're never charged unless you choose a plan.";
+export const NO_SURPRISES = "No charge unless you pick";
 export const GENERIC_RESULT_HEADLINE = "Keep aging this season.";
 
 const NOT_AN_AGE = new Set(["", "age class unavailable", "your last deer"]);
@@ -88,7 +88,7 @@ export function scanTimeline(input: {
     steps: [
       progress,
       plan,
-      { id: "safe", icon: "safe", label: "Never auto-charged", detail: "" },
+      { id: "safe", icon: "safe", label: NO_SURPRISES, detail: "" },
     ],
   };
 }
