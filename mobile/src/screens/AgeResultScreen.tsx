@@ -27,6 +27,7 @@ import { FreeScansLeft } from "../components/FreeScansLeft";
 import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
+import { ageCallBadge } from "../lib/first-result-paywall";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
 import { ProofLine } from "../components/ProofLine";
@@ -291,6 +292,7 @@ export const AgeResultScreen = () => {
         {imageUri ? (
           <ResultLead
             imageUri={imageUri}
+            badge={ageCallBadge(ageClassLabel, word || "")}
             call={word || undefined}
             callTestID="age-verdict"
             callColor={verdictColor(kind)}

@@ -29,6 +29,7 @@ import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
 import { PointsRuleNote } from "../components/PointsRuleNote";
 import { ShareableResultCard } from "../components/ShareableResultCard";
+import { ageCallBadge } from "../lib/first-result-paywall";
 import { ageCallFromClass, formatAgeClass } from "../utils/age-class";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -368,7 +369,13 @@ export const ResultsScreen = () => {
           {currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && currentResult.capturedFrames[0].imageUri && (
             <View className="mb-6">
               {!showManualCounter ? (
-                <ZoomableImage imageUri={currentResult.capturedFrames[0].imageUri} />
+                <ZoomableImage
+                  imageUri={currentResult.capturedFrames[0].imageUri}
+                  badge={ageCallBadge(
+                    displayedAge,
+                    currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
+                  )}
+                />
               ) : (
                 <ManualPointCounter
                   imageUri={currentResult.capturedFrames[0].imageUri}
@@ -1466,7 +1473,7 @@ export const ResultsScreen = () => {
 };
 
 // Helper Components
-const ZoomableImage: React.FC<{ imageUri: string }> = ({ imageUri }) => {
+const ZoomableImage: React.FC<{ imageUri: string; badge?: string }> = ({ imageUri, badge }) => {
   // Fit the whole photo (no cover crop) so the full rack is visible.
   const aspect = usePhotoAspect(imageUri);
   const [frameWidth, setFrameWidth] = useState(0);
@@ -1547,6 +1554,11 @@ const ZoomableImage: React.FC<{ imageUri: string }> = ({ imageUri }) => {
           />
         </Animated.View>
       </GestureDetector>
+      {badge ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800" }}>{badge}</Text>
+        </View>
+      ) : null}
       <View className="absolute bottom-2 right-2 bg-black/70 px-2 py-1 rounded">
         <Text className="text-white text-xs">Pinch to zoom</Text>
       </View>

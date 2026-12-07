@@ -3,9 +3,9 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "rea
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { PaywallResultSummary } from "../lib/products";
-import { GROUP_LINE, type TimelineStep } from "../lib/first-result-paywall";
+import { ageCallBadge, type TimelineStep } from "../lib/first-result-paywall";
 import { proofCopy } from "../lib/challenge-share";
-import { SHELLS_LINE, STORE_REVIEW_BYLINE, STORE_REVIEW_QUOTE } from "../lib/pack-deal";
+import { STORE_REVIEW_QUOTE } from "../lib/pack-deal";
 import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
 import { ProofLine } from "./ProofLine";
 import { ScanTimelineView } from "./ScanTimeline";
@@ -84,6 +84,13 @@ export function PaywallOffer({
   proofFootnote?: string;
 }) {
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
+  const proof = proofCopy(proofLine, proofFootnote);
+  const badge = summary ? ageCallBadge(summary.headline, summary.call) : "";
+  const planIcon: Record<PaywallPlanId, keyof typeof Ionicons.glyphMap> = {
+    season: "calendar-outline",
+    monthly: "repeat",
+    pack: "aperture-outline",
+  };
   return (
     <View style={{ flex: 1, backgroundColor: "#1a1f16" }}>
       <LinearGradient colors={["#2B3420", "#1a1f16"]} style={{ flex: 1, paddingTop: topInset }}>
@@ -96,20 +103,17 @@ export function PaywallOffer({
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomInset + 28 }}>
-          {summary ? (
-            <View style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 14, marginBottom: 18, flexDirection: "row" }}>
-              {summary.imageUri ? (
-                <Image source={{ uri: summary.imageUri }} style={{ width: 72, height: 72, borderRadius: 10, marginRight: 12 }} />
+          {summary?.imageUri ? (
+            <View style={{ height: 220, borderRadius: 16, overflow: "hidden", marginBottom: 14, backgroundColor: "#121410" }}>
+              <Image source={{ uri: summary.imageUri }} style={{ width: "100%", height: 220 }} resizeMode="cover" />
+              {badge ? (
+                <View style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800" }}>{badge}</Text>
+                </View>
               ) : null}
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: "#D4AF37", fontSize: 12, fontWeight: "700" }}>YOUR RESULT</Text>
-                <Text style={{ color: "#F5F5DC", fontSize: 20, fontWeight: "800", marginTop: 2 }}>{summary.headline}</Text>
-                <Text style={{ color: "#E5D4B8", marginTop: 2 }}>
-                  {summary.call}
-                  {typeof summary.confidence === "number" && summary.confidence > 0 ? ` · ${summary.confidence}%` : ""}
-                </Text>
-              </View>
             </View>
+          ) : badge ? (
+            <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800", marginBottom: 12 }}>{badge}</Text>
           ) : null}
 
           <Text testID="paywall-headline" style={{ color: "#F5F5DC", fontSize: firstResult ? 26 : 28, fontWeight: "800" }}>{headline}</Text>
@@ -140,27 +144,16 @@ export function PaywallOffer({
             </Text>
           ) : null}
 
-          {proofCopy(proofLine, proofFootnote) ? (
-            <ProofLine line={proofLine} footnote={proofFootnote} tone="shells" />
+          {proof ? (
+            <ProofLine line={proof.line} footnote={proof.footnote} tone="shells" />
           ) : (
-            <Text testID="paywall-group-line" style={{ color: "#E5D4B8", fontSize: 16, lineHeight: 22, marginBottom: 6 }}>
-              {GROUP_LINE}
-            </Text>
-          )}
-          <Text testID="paywall-shells" style={{ color: "#C9B48F", fontSize: 14, lineHeight: 20, marginBottom: 10 }}>
-            {SHELLS_LINE}
-          </Text>
-          <View testID="paywall-review" style={{ marginBottom: 14 }}>
-            <View style={{ flexDirection: "row", marginBottom: 4 }}>
-              {["s1", "s2", "s3", "s4", "s5"].map((star) => (
-                <Ionicons key={star} name="star" size={12} color="#D4AF37" style={{ marginRight: 2 }} />
-              ))}
+            <View testID="paywall-review" style={{ flexDirection: "row", alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
+              <Text style={{ color: "#D4AF37", fontSize: 14, marginRight: 6 }}>★★★★★</Text>
+              <Text style={{ color: "#E5D4B8", fontSize: 14, lineHeight: 20 }}>
+                {`"${STORE_REVIEW_QUOTE.split("!")[0]}!" — The Roachster`}
+              </Text>
             </View>
-            <Text style={{ color: "#E5D4B8", fontSize: 13, lineHeight: 18 }}>
-              {`"${STORE_REVIEW_QUOTE}"`}
-            </Text>
-            <Text style={{ color: "#8B7355", fontSize: 12, marginTop: 2 }}>{STORE_REVIEW_BYLINE}</Text>
-          </View>
+          )}
 
           {loading ? <ActivityIndicator color="#D4AF37" /> : null}
 
@@ -180,15 +173,15 @@ export function PaywallOffer({
                 }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <Text style={{ color: "#F5F5DC", fontSize: 18, fontWeight: "800", flex: 1, paddingRight: 8 }}>{plan.title}</Text>
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ color: "#D4AF37", fontSize: isSelected ? 22 : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>
-                    {plan.eachScan ? (
-                      <Text style={{ color: "#8B7355", fontSize: 12, marginTop: 2 }}>{plan.eachScan}</Text>
-                    ) : null}
+                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 8 }}>
+                    <Ionicons name={planIcon[plan.id]} size={20} color="#D4AF37" style={{ marginRight: 8 }} />
+                    <Text style={{ color: "#F5F5DC", fontSize: 18, fontWeight: "800", flex: 1 }}>{plan.title}</Text>
                   </View>
+                  <Text style={{ color: "#D4AF37", fontSize: isSelected ? 22 : 16, fontWeight: "800" }}>{plan.priceLabel || "Unavailable"}</Text>
                 </View>
-                <Text style={{ color: "#E5D4B8", marginTop: 4 }}>{plan.detail}</Text>
+                <Text style={{ color: "#E5D4B8", marginTop: 6, fontSize: 15, lineHeight: 20 }}>
+                  {plan.eachScan ? `${plan.detail} · ${plan.eachScan}` : plan.detail}
+                </Text>
                 {plan.trialLabel ? <Text style={{ color: "#bbf7d0", marginTop: 6 }}>{plan.trialLabel}</Text> : null}
               </Pressable>
             );

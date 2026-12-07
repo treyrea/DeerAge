@@ -1,8 +1,10 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import type { TimelineStep } from "../lib/first-result-paywall";
 import type { FinaleModel } from "../lib/onboarding-funnel";
 import { ScanTimelineView } from "./ScanTimeline";
+
+const SAMPLE_BUCK = require("../../assets/sample-buck.jpg") as number;
 
 /**
  * Last onboarding step. Compact sample on top, free-scan timeline under it.
@@ -29,19 +31,15 @@ export function OnboardingFinaleView({
       <View style={{ paddingHorizontal: 24, paddingTop: 10 }}>
         <Text style={{ color: "#D4AF37", fontWeight: "700" }}>{model.stepLabel}</Text>
         <Text style={{ color: "#F5F5DC", fontSize: 26, fontWeight: "800", marginTop: 4 }}>{model.title}</Text>
-        <Text style={{ color: "#E5D4B8", fontSize: 15, lineHeight: 20, marginTop: 4 }}>{model.subtitle}</Text>
       </View>
 
       <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: 12 }}>
-        <View
-          testID="onboarding-sample"
-          style={{ backgroundColor: "#1a1f16", borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 }}
-        >
-          <Text style={{ color: "#D4AF37", fontSize: 11, fontWeight: "700" }}>{model.sample.kicker}</Text>
-          <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800", marginTop: 2 }}>{model.sample.age}</Text>
-          <Text style={{ color: "#D4AF37", fontSize: 14, fontWeight: "700", marginTop: 2 }}>{model.sample.minimum}</Text>
-          <Text style={{ color: "#E5D4B8", fontSize: 14, lineHeight: 18, marginTop: 6 }}>{model.sample.cues}</Text>
-          <Text style={{ color: "#C9B48F", fontSize: 12, marginTop: 6 }}>{model.sample.footer}</Text>
+        <View testID="onboarding-sample" style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#121410" }}>
+          <Image source={SAMPLE_BUCK} style={{ width: "100%", height: 200 }} resizeMode="cover" />
+          <View style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: "rgba(18, 20, 16, 0.78)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <Text style={{ color: "#D4AF37", fontSize: 11, fontWeight: "700" }}>{model.sample.kicker}</Text>
+            <Text style={{ color: "#F5F5DC", fontSize: 22, fontWeight: "800" }}>{model.sample.age}</Text>
+          </View>
         </View>
 
         {model.timeline ? (
