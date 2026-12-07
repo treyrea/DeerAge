@@ -36,8 +36,13 @@ export function BuckPageView({
 }) {
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ borderRadius: 16, overflow: "hidden", backgroundColor: "#1C1B17", height: 168 }}>
-        {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityLabel={name} /> : null}
+      <View style={{ height: 220, borderRadius: 16, overflow: "hidden", backgroundColor: "#1C1B17" }}>
+        {photo ? (
+          <>
+            <Image source={{ uri: photo }} blurRadius={18} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 220 }} resizeMode="cover" />
+            <Image source={{ uri: photo }} style={{ width: "100%", height: 220 }} resizeMode="contain" accessibilityLabel={name} />
+          </>
+        ) : null}
       </View>
       <VerdictMark call={callLabel === "No read yet" ? "" : callLabel} age={ageLabel} callColor={callColor(callLabel)} />
       <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>

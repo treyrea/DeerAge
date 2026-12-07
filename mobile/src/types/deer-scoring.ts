@@ -265,8 +265,6 @@ export interface BodyFeatureOverlay {
   ageWeight?: number;
   /** Percent of the photo. Absent means the center of the bounding box. */
   anchor?: { x: number; y: number };
-  /** Which photo in a multi-photo read supplied this cue. The dot shows this instead of the part number. */
-  photoIndex?: number;
 }
 
 export interface ExplainableAgeEstimation {

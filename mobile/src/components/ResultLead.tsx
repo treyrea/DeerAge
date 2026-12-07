@@ -43,7 +43,6 @@ export function ResultLead({
 }: ResultLeadProps & { badge?: string }) {
   const method = overlays.filter((row) => methodPartNumber(row.featureId, row.name) != null);
   const rows = regionRows(method.length > 0 ? method : leadOverlays(overlays));
-  const photoMark = new Map(overlays.flatMap((row) => (row.photoIndex ? [[row.featureId, row.photoIndex] as const] : [])));
   const [photoSize, setPhotoSize] = useState({
     width: photoWidth && photoWidth > 0 ? photoWidth : 0,
     height: photoHeight && photoHeight > 0 ? photoHeight : 0,
@@ -125,7 +124,7 @@ export function ResultLead({
                   justifyContent: "center",
                 }}
               >
-                <Text style={{ color: INK, fontSize: 13, fontWeight: "700" }}>{photoMark.get(row.featureId) ?? row.number}</Text>
+                <Text style={{ color: INK, fontSize: 13, fontWeight: "700" }}>{row.number}</Text>
               </View>
             );
           })}

@@ -3,13 +3,13 @@
  * The result frames use the same lead, chips, and coach as an age result.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { ResultLead } from "../components/ResultLead";
 import { BodyCueMethod } from "../components/BodyCueMethod";
-import { PhotoStrip } from "../components/PhotoStrip";
+import { PhotoStrip, photoLetter } from "../components/PhotoStrip";
 import { PoseWhy } from "../components/PoseWhy";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { MultiPhotoPicker } from "../components/MultiPhotoPicker";
@@ -37,8 +37,8 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function overlaysFor(findings: (NonNullable<PreviewRead["findings"]>[number] & { photo?: number })[]): BodyFeatureOverlay[] {
-  return findings.filter((finding) => finding.visible !== false).map((finding) => {
+function overlaysFor(findings: PreviewRead["findings"]): BodyFeatureOverlay[] {
+  return (findings ?? []).filter((finding) => finding.visible !== false).map((finding) => {
     const id = finding.part.trim().toLowerCase();
     const x = finding.x ?? 50;
     const y = finding.y ?? 50;
@@ -50,7 +50,6 @@ function overlaysFor(findings: (NonNullable<PreviewRead["findings"]>[number] & {
       label: finding.text ? `${name}: ${finding.text}` : name,
       confidence: 0,
       anchor: { x, y },
-      ...(finding.photo ? { photoIndex: finding.photo } : {}),
       ...(finding.text ? { shortCue: finding.text } : {}),
     };
   });
@@ -119,37 +118,46 @@ export function featureFrame(frame: string, photos: readonly string[], read: Pre
   return null;
 }
 
+const PHOTO_MARKS: { part: "neck" | "chest" | "belly"; letter: "A" | "B"; text: string; x: number; y: number }[] = [
+  { part: "chest", letter: "A", text: "deep", x: 40, y: 50 },
+  { part: "belly", letter: "A", text: "lean", x: 56, y: 55 },
+  { part: "neck", letter: "B", text: "thick", x: 28, y: 42 },
+];
+
 function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead | null }) {
   const insets = useSafeAreaInsets();
   const age = "3.5–4.5";
   const call = "BORDERLINE";
+  const [selected, setSelected] = useState("A");
   const rows = [
     { featureId: "neck", cue: "The neck is thick", visible: true },
     { featureId: "chest", cue: "The chest is deep", visible: true },
     { featureId: "belly", cue: "The belly is lean", visible: true },
     { featureId: "legs", cue: "Not visible", visible: false },
   ];
-  const overlays = overlaysFor([
-    { part: "neck", text: "thick", x: 28, y: 43, visible: true, photo: 2 },
-    { part: "chest", text: "deep", x: 40, y: 50, visible: true, photo: 1 },
-    { part: "belly", text: "lean", x: 56, y: 55, visible: true, photo: 1 },
-  ]);
-  const numbers = { neck: 2, chest: 1, belly: 1 };
+  const letters = { neck: "B", chest: "A", belly: "A" } as const;
+  const overlays = overlaysFor(PHOTO_MARKS.filter((mark) => mark.letter === selected));
+  const hero = photos[selected.charCodeAt(0) - 65] ?? photos[0];
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
         <ResultLead
-          imageUri={photos[0]}
+          imageUri={hero}
           call={call}
           ageLabel={age}
           callColor={BLIND.ink}
           overlays={overlays}
-          photoWidth={455}
+          photoWidth={selected === "A" ? 455 : 454}
           photoHeight={353}
           photoCap={280}
         />
-        <PhotoStrip photos={photos.map((uri, index) => ({ uri, n: index + 1 }))} ink={BLIND.ink} />
-        <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} photoNumbers={numbers} onPress={() => undefined} />
+        <PhotoStrip
+          photos={photos.map((uri, index) => ({ uri, letter: photoLetter(index) }))}
+          selected={selected}
+          onSelect={setSelected}
+          ink={BLIND.ink}
+        />
+        <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} photoLetters={letters} onPress={() => undefined} />
         <RangeLeanCoach
           ageLabel={age}
           isRange

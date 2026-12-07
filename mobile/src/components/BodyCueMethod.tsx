@@ -22,14 +22,14 @@ export function BodyCueMethod({
   onPress,
   ink = CREAM,
   findings,
-  photoNumbers,
+  photoLetters,
 }: {
   onPress: () => void;
   ink?: string;
   /** One to three words from the read. Omitted when that part had no finding. */
   findings?: Partial<Record<MethodChipId, string>>;
-  /** Which photo in a 2–3 photo read supplied this cue. */
-  photoNumbers?: Partial<Record<MethodChipId, number>>;
+  /** Which photo supplied this cue. A, B, or C. Cue dots stay 1–4. */
+  photoLetters?: Partial<Record<MethodChipId, string>>;
 }) {
   const spoken = PARTS.map((part) => {
     const finding = findings?.[part.id]?.trim();
@@ -80,9 +80,9 @@ export function BodyCueMethod({
             {finding ? (
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 1, gap: 3 }}>
                 <Text numberOfLines={2} style={{ color: ink, fontSize: 11, fontWeight: "600", textAlign: "center" }}>{finding}</Text>
-                {photoNumbers?.[part.id] ? (
+                {photoLetters?.[part.id] ? (
                   <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: "#2C2A24", alignItems: "center", justifyContent: "center" }}>
-                    <Text style={{ color: ink, fontSize: 9, fontWeight: "800" }}>{photoNumbers[part.id]}</Text>
+                    <Text style={{ color: ink, fontSize: 9, fontWeight: "800" }}>{photoLetters[part.id]}</Text>
                   </View>
                 ) : null}
               </View>

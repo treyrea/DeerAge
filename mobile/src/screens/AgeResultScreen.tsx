@@ -40,7 +40,7 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
 import { RangeLeanCoach } from "../components/RangeLeanCoach";
-import { PhotoStrip } from "../components/PhotoStrip";
+import { PhotoStrip, photoLetter } from "../components/PhotoStrip";
 import { SaveBuckView } from "../components/SaveBuckView";
 import { agedHero, type StoredRead } from "../lib/hit-list";
 import type { MethodChipId } from "../utils/body-cues";
@@ -78,6 +78,7 @@ export const AgeResultScreen = () => {
   const [hasSaved, setHasSaved] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [showSave, setShowSave] = useState(false);
+  const [pickedPhoto, setPickedPhoto] = useState<number | null>(null);
   const bucks = useHitList((s) => s.bucks);
   const createBuck = useHitList((s) => s.createBuck);
   const saveToBuck = useHitList((s) => s.saveToBuck);
@@ -303,18 +304,43 @@ export const AgeResultScreen = () => {
   };
 
   const sources = explainableAge.cueSources ?? [];
-  const photoNumbers = sources.reduce<Partial<Record<MethodChipId, number>>>((acc, source) => {
+  const cueKey = (id: string): MethodChipId | null => {
+    const name = id.toLowerCase();
+    if (name.includes("neck")) return "neck";
+    if (name.includes("chest")) return "chest";
+    if (name.includes("belly") || name.includes("waist") || name.includes("flank")) return "belly";
+    if (name.includes("leg")) return "legs";
+    return null;
+  };
+  const photoLetters = sources.reduce<Partial<Record<MethodChipId, string>>>((acc, source) => {
     const parsed = Number(source.photoId);
-    const n = Number.isFinite(parsed) ? parsed + 1 : undefined;
-    if (n && (source.cue === "neck" || source.cue === "chest" || source.cue === "belly" || source.cue === "legs")) acc[source.cue] = n;
+    const key = source.cue === "neck" || source.cue === "chest" || source.cue === "belly" || source.cue === "legs" ? source.cue : null;
+    if (key && source.visible !== false && Number.isFinite(parsed)) acc[key] = photoLetter(parsed);
     return acc;
   }, {});
-  const markedOverlays = overlays.map((row) => {
-    const id = (row.featureId || row.name || "").toLowerCase();
-    const key = (["neck", "chest", "belly", "legs"] as const).find((part) => id.includes(part));
-    const photoIndex = key ? photoNumbers[key] : undefined;
-    return photoIndex ? { ...row, photoIndex } : row;
-  });
+  const cueCounts = new Map<number, number>();
+  for (const letter of Object.values(photoLetters)) {
+    const index = letter.charCodeAt(0) - 65;
+    if (index >= 0) cueCounts.set(index, (cueCounts.get(index) ?? 0) + 1);
+  }
+  let bestPhoto = 0;
+  let mostCues = -1;
+  for (const [index, count] of cueCounts) {
+    if (count > mostCues) {
+      mostCues = count;
+      bestPhoto = index;
+    }
+  }
+  const selectedPhoto = pickedPhoto ?? bestPhoto;
+  const selectedLetter = photoLetter(selectedPhoto);
+  const heroUri = frames[selectedPhoto]?.imageUri ?? imageUri;
+  const heroOverlays = sources.length === 0
+    ? overlays
+    : overlays.filter((row) => {
+      const key = cueKey(row.featureId || row.name || "");
+      if (!key) return false;
+      return photoLetters[key] === selectedLetter;
+    });
   const chipRows = sources.length > 0
     ? sources.map((source) => {
       const cue = explainableAge.detectedCues.find((item) => (item.featureId || item.name) === source.cue);
@@ -345,14 +371,14 @@ export const AgeResultScreen = () => {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
       >
-        {imageUri ? (
+        {heroUri ? (
           <ResultLead
-            imageUri={imageUri}
+            imageUri={heroUri}
             call={heroCall || undefined}
             ageLabel={ageClassLabel}
             callTestID="age-verdict"
             callColor={verdictColor(kind)}
-            overlays={markedOverlays}
+            overlays={heroOverlays}
             onPressPhoto={() => {
               softPulse();
               setPhotoOpen(true);
@@ -370,7 +396,12 @@ export const AgeResultScreen = () => {
           </Text>
         ) : null}
         {frames.length > 1 ? (
-          <PhotoStrip photos={frames.map((frame, index) => ({ uri: frame.imageUri, n: index + 1 }))} ink={BLIND.ink} />
+          <PhotoStrip
+            photos={frames.map((frame, index) => ({ uri: frame.imageUri, letter: photoLetter(index) }))}
+            selected={selectedLetter}
+            onSelect={(letter) => setPickedPhoto(letter.charCodeAt(0) - 65)}
+            ink={BLIND.ink}
+          />
         ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -391,7 +422,7 @@ export const AgeResultScreen = () => {
             <BodyCueMethod
               ink={BLIND.ink}
               findings={methodChipFindings(chipRows)}
-              photoNumbers={photoNumbers}
+              photoLetters={photoLetters}
               onPress={() => navigation.navigate("OfflineAgeGuide")}
             />
             {hasMinimum ? (
@@ -650,7 +681,7 @@ export const AgeResultScreen = () => {
         onDismiss={() => setShowSuccessModal(false)}
         confirmText="OK"
       />
-      {imageUri ? <PhotoViewer visible={photoOpen} imageUri={imageUri} onClose={() => setPhotoOpen(false)} /> : null}
+      {heroUri ? <PhotoViewer visible={photoOpen} imageUri={heroUri} onClose={() => setPhotoOpen(false)} /> : null}
       <Modal visible={showSave} animationType="slide" onRequestClose={() => setShowSave(false)}>
         <View style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 12, paddingHorizontal: 16 }}>
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, marginBottom: 8 }}>
