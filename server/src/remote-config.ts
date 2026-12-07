@@ -55,7 +55,11 @@ export const FLAG_NAMES = [
   "ratingPrompt",
   "shootOrPass",
   "preShotRecord",
+  "showExactAgeCompare",
 ] as const;
+
+/** Stay off when an older stored config omits them, and until the owner turns them on. */
+const FLAG_OFF_BY_DEFAULT = new Set<FlagName>(["showExactAgeCompare"]);
 
 export type FlagName = (typeof FLAG_NAMES)[number];
 
@@ -134,7 +138,7 @@ function versionOr(value: string | undefined, fallback: string): string {
 
 export function defaultRemoteConfig(): RemoteConfig {
   const flags = {} as Record<FlagName, boolean>;
-  for (const name of FLAG_NAMES) flags[name] = true;
+  for (const name of FLAG_NAMES) flags[name] = !FLAG_OFF_BY_DEFAULT.has(name);
   return {
     minSupportedVersion: versionOr(process.env.MIN_SUPPORTED_VERSION, "1.0.0"),
     recommendedVersion: versionOr(process.env.LATEST_APP_VERSION, "1.0.9"),
