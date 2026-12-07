@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { ResultLead } from "../components/ResultLead";
@@ -96,7 +96,7 @@ export function featureFrame(frame: string, photos: readonly string[], read: Pre
           photos={[
             { id: "early", uri: second || first, dateLabel: "Nov 2", aged: true },
             { id: "now", uri: first, dateLabel: "Dec 7", aged: true },
-            { id: "new", uri: third || second || first, dateLabel: "Dec 7", aged: false },
+            { id: "new", uri: third || second || first, dateLabel: "Dec 6", aged: false },
           ]}
           unaged={1}
           onAddPhoto={() => undefined}
@@ -140,14 +140,14 @@ function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead 
   const numbers = { neck: 2, chest: 1, belly: 1 };
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
-      <View style={{ flex: 1, paddingHorizontal: 20 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
         <ResultLead
           imageUri={photos[0]}
           call={call}
           ageLabel={age}
           callColor={BLIND.ink}
           overlays={overlays}
-          photoCap={150}
+          photoCap={120}
         />
         <PhotoStrip photos={photos.map((uri, index) => ({ uri, n: index + 1 }))} ink={BLIND.ink} />
         <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} photoNumbers={numbers} onPress={() => undefined} />
@@ -164,7 +164,7 @@ function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead 
           muted={BLIND.muted}
           line={BLIND.line}
         />
-      </View>
+      </ScrollView>
       <Footer />
     </View>
   );
@@ -185,7 +185,7 @@ function AddAngle({ photo, read }: { photo: string; read: PreviewRead | null }) 
   }));
   return (
     <View testID="confidence-preview-ready" style={{ flex: 1, backgroundColor: BLIND.bg, paddingTop: insets.top }}>
-      <View style={{ flex: 1, paddingHorizontal: 20 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
         <ResultLead
           imageUri={photo}
           call={call}
@@ -220,7 +220,7 @@ function AddAngle({ photo, read }: { photo: string; read: PreviewRead | null }) 
           ink={BLIND.ink}
           accent={BLIND.walk}
         />
-      </View>
+      </ScrollView>
       <Footer />
     </View>
   );
