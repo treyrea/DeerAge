@@ -49,30 +49,17 @@ export function BuckPageView({
         {photos.map((item) => {
           const newestAged = photos.find((photo) => photo.aged)?.id === item.id;
           return (
-            <View key={item.id} style={{ width: 84, alignItems: "center" }}>
-              {item.aged ? (
-                <>
-                  <View style={{ width: newestAged ? 16 : 12, height: newestAged ? 16 : 12, borderRadius: 8, backgroundColor: newestAged ? GOLD : INK, marginTop: newestAged ? 0 : 2 }} />
-                  <Text style={{ color: newestAged ? INK : MUTED, fontSize: 12, fontWeight: "800", marginTop: 3 }} numberOfLines={1}>{item.ageLabel}</Text>
-                  <Text style={{ color: MUTED, fontSize: 11, fontWeight: "700" }} numberOfLines={1}>{item.dateLabel}</Text>
-                </>
-              ) : (
-                <View style={{ height: 46 }} />
-              )}
-              <Image source={{ uri: item.uri }} style={{ width: 84, height: 56, borderRadius: 8, backgroundColor: "#1C1B17", marginTop: 4 }} resizeMode="contain" />
-              {item.aged ? null : (
-                <>
-                  <Text style={{ color: INK, fontSize: 11, fontWeight: "700", marginTop: 3 }} numberOfLines={1}>{item.dateLabel}</Text>
-                  <Text style={{ color: MUTED, fontSize: 10, fontWeight: "700" }}>Not aged</Text>
-                </>
-              )}
+            <View key={item.id} style={{ width: 104, alignItems: "center" }}>
+              <Image source={{ uri: item.uri }} style={{ width: 104, height: 68, borderRadius: 8, backgroundColor: "#1C1B17" }} resizeMode="contain" />
+              <View style={{ height: 8, alignItems: "center", justifyContent: "center", marginTop: 4 }}>
+                {item.aged ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: newestAged ? GOLD : MUTED }} /> : null}
+              </View>
+              <Text style={{ color: item.aged ? INK : MUTED, fontSize: 12, fontWeight: "800" }} numberOfLines={1}>{item.aged ? item.ageLabel : "Not aged"}</Text>
+              <Text style={{ color: MUTED, fontSize: 11, fontWeight: "700" }} numberOfLines={1}>{item.dateLabel}</Text>
             </View>
           );
         })}
       </View>
-      {unaged > 0 ? (
-        <Text style={{ color: MUTED, fontSize: 13, fontWeight: "700", marginTop: 8 }}>A new photo stays out of the age.</Text>
-      ) : null}
       <View style={{ flex: 1 }} />
       {unaged > 0 && onAgeTogether ? (
         <Pressable
