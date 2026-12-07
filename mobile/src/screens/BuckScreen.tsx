@@ -54,7 +54,6 @@ export function BuckScreen() {
         photo={glance.hero}
         ageLabel={glance.ageLabel}
         callLabel={glance.callLabel}
-        trail={glance.trail}
         photos={glance.photos}
         unaged={glance.unaged}
         onAddPhoto={() => { void add(); }}

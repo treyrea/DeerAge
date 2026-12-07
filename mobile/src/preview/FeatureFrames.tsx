@@ -37,8 +37,8 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function overlaysFor(findings: PreviewRead["findings"]): BodyFeatureOverlay[] {
-  return (findings ?? []).filter((finding) => finding.visible !== false).map((finding) => {
+function overlaysFor(findings: (NonNullable<PreviewRead["findings"]>[number] & { photo?: number })[]): BodyFeatureOverlay[] {
+  return findings.filter((finding) => finding.visible !== false).map((finding) => {
     const id = finding.part.trim().toLowerCase();
     const x = finding.x ?? 50;
     const y = finding.y ?? 50;
@@ -50,6 +50,7 @@ function overlaysFor(findings: PreviewRead["findings"]): BodyFeatureOverlay[] {
       label: finding.text ? `${name}: ${finding.text}` : name,
       confidence: 0,
       anchor: { x, y },
+      ...(finding.photo ? { photoIndex: finding.photo } : {}),
       ...(finding.text ? { shortCue: finding.text } : {}),
     };
   });
@@ -89,14 +90,10 @@ export function featureFrame(frame: string, photos: readonly string[], read: Pre
           photo={first}
           ageLabel="4.5"
           callLabel="SHOOTER"
-          trail={[
-            { id: "a", label: "3.5–4.5", current: false },
-            { id: "b", label: "4.5", current: true },
-          ]}
           photos={[
-            { id: "early", uri: second || first, dateLabel: "Nov 2", aged: true },
-            { id: "now", uri: first, dateLabel: "Dec 7", aged: true },
+            { id: "now", uri: first, dateLabel: "Dec 7", aged: true, ageLabel: "4.5" },
             { id: "new", uri: third || second || first, dateLabel: "Dec 6", aged: false },
+            { id: "early", uri: second || first, dateLabel: "Nov 2", aged: true, ageLabel: "3.5–4.5" },
           ]}
           unaged={1}
           onAddPhoto={() => undefined}
@@ -133,9 +130,9 @@ function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead 
     { featureId: "legs", cue: "Not visible", visible: false },
   ];
   const overlays = overlaysFor([
-    { part: "neck", text: "thick", x: 42, y: 32, visible: true },
-    { part: "chest", text: "deep", x: 55, y: 48, visible: true },
-    { part: "belly", text: "lean", x: 62, y: 58, visible: true },
+    { part: "neck", text: "thick", x: 28, y: 43, visible: true, photo: 2 },
+    { part: "chest", text: "deep", x: 40, y: 50, visible: true, photo: 1 },
+    { part: "belly", text: "lean", x: 56, y: 55, visible: true, photo: 1 },
   ]);
   const numbers = { neck: 2, chest: 1, belly: 1 };
   return (
@@ -147,7 +144,9 @@ function MultiResult({ photos }: { photos: readonly string[]; read: PreviewRead 
           ageLabel={age}
           callColor={BLIND.ink}
           overlays={overlays}
-          photoCap={120}
+          photoWidth={455}
+          photoHeight={353}
+          photoCap={280}
         />
         <PhotoStrip photos={photos.map((uri, index) => ({ uri, n: index + 1 }))} ink={BLIND.ink} />
         <BodyCueMethod ink={BLIND.ink} findings={methodChipFindings(rows)} photoNumbers={numbers} onPress={() => undefined} />
@@ -177,7 +176,7 @@ function AddAngle({ photo, read }: { photo: string; read: PreviewRead | null }) 
   const viewAngle = read?.pose?.viewAngle ?? "QUARTERING_TOWARD";
   const headPosition = read?.pose?.headPosition ?? "UP";
   const range = read?.isRange !== false;
-  const overlays = overlaysFor(read?.findings);
+  const overlays = overlaysFor(read?.findings ?? []);
   const rows = (read?.findings ?? []).map((finding) => ({
     featureId: finding.part,
     cue: finding.text,

@@ -90,6 +90,7 @@ function asRead(sighting: Sighting): PhotoRead | null {
 export type TrailMark = {
   id: string;
   label: string;
+  date: string;
   current: boolean;
 };
 
@@ -98,6 +99,8 @@ export type BuckPhoto = {
   uri: string;
   dateLabel: string;
   aged: boolean;
+  /** Age from this photo's read. Absent when the photo has not been aged. */
+  ageLabel?: string;
 };
 
 export type BuckGlance = {
@@ -119,19 +122,20 @@ export function buckGlance(buck: Buck, minimum: number, now = new Date()): BuckG
   const combined = combinePhotoReads(reads);
   const age = combined.age;
   const call = age ? callForRange(age.low, age.high, minimum) : null;
-  const trail = ordered.filter((sighting) => sighting.read).map((sighting) => ({
+  const newestFirst = [...buck.sightings].sort((a, b) => b.seenAt - a.seenAt);
+  const trail = newestFirst.filter((sighting) => sighting.read).map((sighting) => ({
     id: sighting.id,
     label: sighting.read?.ageLabel || "Read",
+    date: shortDate(sighting.seenAt, now),
     current: false,
   }));
-  if (trail.length > 0) trail[trail.length - 1].current = true;
-  const photos = [...buck.sightings]
-    .sort((a, b) => a.seenAt - b.seenAt)
-    .map((sighting) => ({
+  if (trail.length > 0) trail[0].current = true;
+  const photos = newestFirst.map((sighting) => ({
       id: sighting.id,
       uri: buckPhoto(sighting),
       dateLabel: shortDate(sighting.seenAt, now),
       aged: sighting.read != null,
+      ...(sighting.read?.ageLabel ? { ageLabel: sighting.read.ageLabel } : {}),
     }));
   return {
     hero: agedHero(buck),
@@ -140,7 +144,7 @@ export function buckGlance(buck: Buck, minimum: number, now = new Date()): BuckG
     callLabel: call ?? "No read yet",
     minimumLabel: minimumWord(minimum),
     lastSeen: lastSeenLabel(lastSeenAt(buck), now),
-    trail: trail.slice(-4),
+    trail: trail.slice(0, 4),
     photos,
     unaged: photos.filter((photo) => !photo.aged).length,
   };

@@ -58,10 +58,11 @@ describe("buck hit list", () => {
     expect(glance.minimumLabel).toBe("Min 4.5");
     expect(glance.lastSeen).toBe("Seen Dec 7");
     expect(glance.unaged).toBe(1);
-    expect(glance.photos.map((photo) => photo.dateLabel)).toEqual(["Nov 2", "Dec 1", "Dec 7"]);
+    expect(glance.photos.map((photo) => photo.dateLabel)).toEqual(["Dec 7", "Dec 1", "Nov 2"]);
     expect(glance.photos.find((photo) => photo.id === "photo-only")?.aged).toBe(false);
-    expect(glance.trail.map((mark) => mark.label)).toEqual(["3.5–4.5", "4.5"]);
-    expect(glance.trail[1]?.current).toBe(true);
+    expect(glance.trail.map((mark) => mark.label)).toEqual(["4.5", "3.5–4.5"]);
+    expect(glance.trail.map((mark) => mark.date)).toEqual(["Dec 1", "Nov 2"]);
+    expect(glance.trail[0]?.current).toBe(true);
     expect(JSON.stringify(glance)).not.toContain("%");
   });
 

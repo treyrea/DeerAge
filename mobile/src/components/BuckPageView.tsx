@@ -1,7 +1,6 @@
 import React from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { VerdictMark } from "./VerdictMark";
-import { ReadTrail, type TrailMark } from "./ReadTrail";
 import type { BuckPhoto } from "../lib/hit-list";
 import { BLIND } from "../utils/blind-verdict";
 
@@ -21,7 +20,6 @@ export function BuckPageView({
   photo,
   ageLabel,
   callLabel,
-  trail,
   photos,
   unaged,
   onAddPhoto,
@@ -31,7 +29,6 @@ export function BuckPageView({
   photo: string;
   ageLabel: string;
   callLabel: string;
-  trail: readonly TrailMark[];
   photos: readonly BuckPhoto[];
   unaged: number;
   onAddPhoto: () => void;
@@ -43,17 +40,30 @@ export function BuckPageView({
         {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityLabel={name} /> : null}
       </View>
       <VerdictMark call={callLabel === "No read yet" ? "" : callLabel} age={ageLabel} callColor={callColor(callLabel)} />
-      <ReadTrail marks={trail} ink={INK} muted={MUTED} />
-      <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-        {photos.map((item) => (
-          <View key={item.id} style={{ width: 76 }}>
-            <Image source={{ uri: item.uri }} style={{ width: 76, height: 52, borderRadius: 8, backgroundColor: "#1C1B17" }} resizeMode="cover" />
-            <Text style={{ color: INK, fontSize: 11, fontWeight: "700", marginTop: 3, textAlign: "center" }} numberOfLines={1}>{item.dateLabel}</Text>
-            {item.aged ? null : (
-              <Text style={{ color: MUTED, fontSize: 10, fontWeight: "700", textAlign: "center" }}>Not aged</Text>
-            )}
-          </View>
-        ))}
+      <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+        {photos.map((item) => {
+          const newestAged = photos.find((photo) => photo.aged)?.id === item.id;
+          return (
+            <View key={item.id} style={{ width: 84, alignItems: "center" }}>
+              {item.aged ? (
+                <>
+                  <View style={{ width: newestAged ? 16 : 12, height: newestAged ? 16 : 12, borderRadius: 8, backgroundColor: newestAged ? GOLD : INK, marginTop: newestAged ? 0 : 2 }} />
+                  <Text style={{ color: newestAged ? INK : MUTED, fontSize: 12, fontWeight: "800", marginTop: 3 }} numberOfLines={1}>{item.ageLabel}</Text>
+                  <Text style={{ color: MUTED, fontSize: 11, fontWeight: "700" }} numberOfLines={1}>{item.dateLabel}</Text>
+                </>
+              ) : (
+                <View style={{ height: 46 }} />
+              )}
+              <Image source={{ uri: item.uri }} style={{ width: 84, height: 56, borderRadius: 8, backgroundColor: "#1C1B17", marginTop: 4 }} resizeMode="contain" />
+              {item.aged ? null : (
+                <>
+                  <Text style={{ color: INK, fontSize: 11, fontWeight: "700", marginTop: 3 }} numberOfLines={1}>{item.dateLabel}</Text>
+                  <Text style={{ color: MUTED, fontSize: 10, fontWeight: "700" }}>Not aged</Text>
+                </>
+              )}
+            </View>
+          );
+        })}
       </View>
       {unaged > 0 ? (
         <Text style={{ color: MUTED, fontSize: 13, fontWeight: "700", marginTop: 8 }}>A new photo stays out of the age.</Text>

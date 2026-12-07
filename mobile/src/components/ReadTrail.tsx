@@ -4,6 +4,8 @@ import { Text, View } from "react-native";
 export type TrailMark = {
   id: string;
   label: string;
+  /** Date of that read, so the dot lines up with the photo strip. */
+  date?: string;
   current: boolean;
 };
 
@@ -28,6 +30,9 @@ export function ReadTrail({ marks, ink, muted }: { marks: readonly TrailMark[]; 
             <Text style={{ color: mark.current ? ink : muted, fontSize: mark.current ? 15 : 12, fontWeight: "800", marginTop: 6 }} numberOfLines={1}>
               {mark.label}
             </Text>
+            {mark.date ? (
+              <Text style={{ color: muted, fontSize: 11, fontWeight: "700", marginTop: 1 }} numberOfLines={1}>{mark.date}</Text>
+            ) : null}
           </View>
         ))}
       </View>

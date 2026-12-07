@@ -309,6 +309,12 @@ export const AgeResultScreen = () => {
     if (n && (source.cue === "neck" || source.cue === "chest" || source.cue === "belly" || source.cue === "legs")) acc[source.cue] = n;
     return acc;
   }, {});
+  const markedOverlays = overlays.map((row) => {
+    const id = (row.featureId || row.name || "").toLowerCase();
+    const key = (["neck", "chest", "belly", "legs"] as const).find((part) => id.includes(part));
+    const photoIndex = key ? photoNumbers[key] : undefined;
+    return photoIndex ? { ...row, photoIndex } : row;
+  });
   const chipRows = sources.length > 0
     ? sources.map((source) => {
       const cue = explainableAge.detectedCues.find((item) => (item.featureId || item.name) === source.cue);
@@ -346,7 +352,7 @@ export const AgeResultScreen = () => {
             ageLabel={ageClassLabel}
             callTestID="age-verdict"
             callColor={verdictColor(kind)}
-            overlays={overlays}
+            overlays={markedOverlays}
             onPressPhoto={() => {
               softPulse();
               setPhotoOpen(true);
