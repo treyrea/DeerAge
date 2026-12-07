@@ -5,12 +5,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { PaywallResultSummary } from "../lib/products";
 import { paywallHeroHeight } from "../lib/exact-age-compare";
 import { ageCallBadge, type TimelineStep } from "../lib/first-result-paywall";
-import { proofCopy } from "../lib/challenge-share";
 import { STORE_REVIEW_QUOTE } from "../lib/pack-deal";
 import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
 import { CREAM, GOLD, SECONDARY } from "../theme/contrast";
-import { ExactAgeCompare } from "./ExactAgeCompare";
-import { ProofLine } from "./ProofLine";
+import { AgeTargets } from "./AgeTargets";
 import { ScanTimelineView } from "./ScanTimeline";
 
 /** Visible label. The full sentence stays on the accessibility label. */
@@ -58,9 +56,6 @@ export function PaywallOffer({
   keepScanningLabel,
   onKeepScanning,
   disclosure,
-  proofLine = "",
-  proofFootnote = "",
-  showExactAgeCompare = false,
 }: {
   topInset: number;
   bottomInset: number;
@@ -88,13 +83,13 @@ export function PaywallOffer({
   keepScanningLabel?: string | null;
   onKeepScanning?: () => void;
   disclosure: string | null;
+  /** Accepted so older callers still compile. The targets replaced this chip. */
   proofLine?: string;
   proofFootnote?: string;
-  /** Remote flag. Off leaves the paywall unchanged. */
+  /** Accepted so older callers still compile. The targets replaced the bars. */
   showExactAgeCompare?: boolean;
 }) {
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
-  const proof = proofCopy(proofLine, proofFootnote);
   const badge = summary ? ageCallBadge(summary.headline, summary.call) : "";
   const windowHeight = useWindowDimensions().height;
   const compact = windowHeight > 0 && windowHeight <= 860;
@@ -104,7 +99,7 @@ export function PaywallOffer({
   const heroGap = compact ? 8 : 14;
   const [belowHero, setBelowHero] = useState(0);
   const hasPhoto = Boolean(summary?.imageUri);
-  const heroCap = paywallHeroHeight(showExactAgeCompare, hasPhoto);
+  const heroCap = paywallHeroHeight(false, hasPhoto);
   const budget = windowHeight - topInset - headerHeight - padTop - padBottom;
   const heroRoom = budget - belowHero - (hasPhoto ? heroGap : 0);
   const heroHeight = !hasPhoto || heroCap === 0
@@ -188,16 +183,13 @@ export function PaywallOffer({
             </View>
           ) : null}
 
-          {proof ? (
-            <ProofLine line={proof.line} footnote={proof.footnote} tone="badge" />
-          ) : null}
-          <View testID="paywall-review" style={{ flexDirection: "row", alignItems: "center", marginTop: proof ? (compact ? 4 : 6) : 0, marginBottom: compact ? 6 : 14 }}>
+          <AgeTargets />
+          <View testID="paywall-review" style={{ flexDirection: "row", alignItems: "center", marginBottom: compact ? 6 : 14 }}>
             <Text style={{ color: "#D4AF37", fontSize: 14, marginRight: 6 }}>★★★★★</Text>
             <Text style={{ color: "#E5D4B8", fontSize: compact ? 13 : 14, lineHeight: compact ? 17 : 20, flex: 1 }}>
               {`"${STORE_REVIEW_QUOTE.split("!")[0]}!" — The Roachster`}
             </Text>
           </View>
-          {showExactAgeCompare ? <ExactAgeCompare /> : null}
 
           {loading ? <ActivityIndicator color="#D4AF37" /> : null}
 

@@ -16,10 +16,13 @@ describe("result screens do not render ProofLine", () => {
     expect(source).not.toMatch(/Right on 8 in 10/);
   });
 
-  it("keeps the proof badge, the review, and the exact-age bars on the paywall", () => {
+  it("keeps the targets and the review on the paywall, not the old proof chip", () => {
     const source = fs.readFileSync(path.join(__dirname, "../components/PaywallOffer.tsx"), "utf8");
-    expect(source).toMatch(/<ProofLine/);
+    expect(source).toMatch(/<AgeTargets/);
     expect(source).toMatch(/paywall-review/);
-    expect(source).toMatch(/<ExactAgeCompare/);
+    expect(source).not.toMatch(/<ProofLine/);
+    expect(source).not.toMatch(/<ExactAgeCompare/);
+    expect(source).not.toMatch(/55%/);
+    expect(source).not.toMatch(/Right on 8 in 10/);
   });
 });

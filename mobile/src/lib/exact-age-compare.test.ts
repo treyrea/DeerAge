@@ -1,47 +1,43 @@
 import {
-  DEERAGE_BAR_LABEL,
+  AGE_TARGET_SHEET,
   DEERAGE_EXACT_BUCKS,
   DEERAGE_EXACT_HITS,
-  DEERAGE_EXACT_PERCENT,
+  DEERAGE_RIGHT,
+  DEERAGE_WITHIN_YEAR,
   DIFFERENT_PHOTOS_LABEL,
-  EXACT_AGE_ACCESSIBILITY_LABEL,
-  EXACT_AGE_CITATION,
-  EXACT_AGE_COMPARE_BLOCK,
-  EXACT_AGE_LABEL,
   PAYWALL_HERO_HEIGHT,
-  PROS_BAR_LABEL,
+  PROS_BUCKS,
   PROS_CITATION_URL,
+  PROS_COUNT,
   PROS_EXACT_PERCENT,
-  exactAgeBarWidth,
+  TARGET_DEERAGE_CAPTION,
+  TARGET_LEGEND,
+  TARGET_PROS_CAPTION,
+  TARGET_PROS_TITLE,
   exactAgeCompareOn,
   paywallHeroHeight,
 } from "./exact-age-compare";
 
-const CITATION = "Gee, Webb & Holman, Wildlife Society Bulletin 2014 (https://doi.org/10.1002/wsb.359): 106 wildlife professionals aged photos of 70 known-age bucks and named the right year class 36% of the time on average. DeerAge: exact age class on 28 of 51 known-age live bucks.";
-
-describe("exact age comparison facts", () => {
-  it("keeps the published rates and the citation word for word", () => {
-    expect(EXACT_AGE_LABEL).toBe("Exact age");
-    expect(DEERAGE_BAR_LABEL).toBe("DeerAge 55%");
-    expect(PROS_BAR_LABEL).toBe("Wildlife pros 36%");
-    expect(DIFFERENT_PHOTOS_LABEL).toBe("Different photos");
-    expect(DEERAGE_EXACT_PERCENT).toBe(55);
-    expect(PROS_EXACT_PERCENT).toBe(36);
+describe("age target facts", () => {
+  it("keeps the published counts and does not print a 55 percent", () => {
     expect(DEERAGE_EXACT_HITS).toBe(28);
+    expect(DEERAGE_WITHIN_YEAR).toBe(13);
+    expect(DEERAGE_RIGHT).toBe(41);
     expect(DEERAGE_EXACT_BUCKS).toBe(51);
-    expect(EXACT_AGE_CITATION).toBe(CITATION);
-    expect(EXACT_AGE_CITATION).toContain(PROS_CITATION_URL);
-    expect(EXACT_AGE_CITATION).toContain("28 of 51 known-age live bucks");
-    expect(EXACT_AGE_CITATION).toContain("36% of the time on average");
-    expect(EXACT_AGE_CITATION).not.toContain("54");
-    expect(EXACT_AGE_CITATION).not.toContain("55%");
-    expect(EXACT_AGE_ACCESSIBILITY_LABEL).toBe("Exact age. DeerAge 55%. Wildlife pros 36%.");
-  });
-
-  it("draws the bars to scale on a 0 to 100 track", () => {
-    expect(exactAgeBarWidth(DEERAGE_EXACT_PERCENT)).toBe("55%");
-    expect(exactAgeBarWidth(PROS_EXACT_PERCENT)).toBe("36%");
-    expect(DEERAGE_EXACT_PERCENT).toBeGreaterThan(PROS_EXACT_PERCENT);
+    expect(PROS_COUNT).toBe(106);
+    expect(PROS_BUCKS).toBe(70);
+    expect(PROS_EXACT_PERCENT).toBe(36);
+    expect(TARGET_DEERAGE_CAPTION).toBe("8 of 10 right");
+    expect(TARGET_PROS_TITLE).toBe("Deer biologists");
+    expect(TARGET_PROS_CAPTION).toBe("About 4 of 10 right");
+    expect(TARGET_LEGEND).toBe("Red = exact age · Dark ring = within 1 year · Cream = wrong");
+    expect(DIFFERENT_PHOTOS_LABEL).toBe("Different photos");
+    expect(AGE_TARGET_SHEET).toContain("41 of 51");
+    expect(AGE_TARGET_SHEET).toContain("28 exact, 13 more within a one-year range");
+    expect(AGE_TARGET_SHEET).toContain("36%");
+    expect(AGE_TARGET_SHEET).toContain("Gee, Webb and Holman");
+    expect(AGE_TARGET_SHEET).not.toContain("55%");
+    expect(AGE_TARGET_SHEET).not.toContain(PROS_CITATION_URL);
   });
 
   it("stays off unless the flag is exactly true", () => {
@@ -51,10 +47,10 @@ describe("exact age comparison facts", () => {
     expect(exactAgeCompareOn(null)).toBe(false);
   });
 
-  it("shortens the photo by the comparison block so the paywall does not grow", () => {
+  it("keeps the photo short enough for the targets on one screen", () => {
     expect(paywallHeroHeight(false, true)).toBe(PAYWALL_HERO_HEIGHT);
-    expect(paywallHeroHeight(true, true)).toBe(PAYWALL_HERO_HEIGHT - EXACT_AGE_COMPARE_BLOCK);
-    expect(PAYWALL_HERO_HEIGHT - paywallHeroHeight(true, true)).toBe(EXACT_AGE_COMPARE_BLOCK);
+    expect(paywallHeroHeight(true, true)).toBe(PAYWALL_HERO_HEIGHT);
     expect(paywallHeroHeight(true, false)).toBe(0);
+    expect(PAYWALL_HERO_HEIGHT).toBeLessThanOrEqual(120);
   });
 });
