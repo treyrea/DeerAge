@@ -312,6 +312,9 @@ export const QuickCheckResultScreen = () => {
               note={result.fieldCallNote}
               bodyOnlyAge={result.bodyOnlyAge}
               betterAngle={result.betterAngle}
+              viewAngle={result.viewAngle}
+              headPosition={result.headPosition}
+              onRetake={handleNewCheck}
               hideCall
             />
           ) : (
@@ -319,6 +322,9 @@ export const QuickCheckResultScreen = () => {
               ageYears={ageYears}
               confidence={result.confidence}
               minimum={leaseMinimum}
+              viewAngle={result.viewAngle}
+              headPosition={result.headPosition}
+              onRetake={handleNewCheck}
               hideCall
             />
           )}

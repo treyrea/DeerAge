@@ -1,0 +1,80 @@
+import { labelWords, poseRead } from "./pose-why";
+
+function expectFragment(label: string) {
+  const words = labelWords(label);
+  expect(words.length).toBeGreaterThanOrEqual(2);
+  expect(words.length).toBeLessThanOrEqual(5);
+  expect(label).not.toMatch(/[.!?]/);
+}
+
+function expectRead(read: ReturnType<typeof poseRead>) {
+  expect(read).not.toBeNull();
+  if (!read) return;
+  for (const mark of [...read.marks, read.confidence, read.retake]) {
+    if (mark) expectFragment(mark.label);
+  }
+  expect(read.retake.label).toBe("Broadside, head up");
+}
+
+describe("pose why", () => {
+  it("names a plain quartering angle without inventing away or toward", () => {
+    const read = poseRead({ viewAngle: "QUARTERING", headPosition: "UP", confidence: 58 });
+    expectRead(read);
+    expect(read?.marks.map((mark) => mark.label)).toEqual(["Quartering, side hidden"]);
+    expect(read?.marks[0].hidden).toEqual(["side"]);
+    expect(read?.marks[0].label).not.toMatch(/away|toward|chest/i);
+    expect(read?.confidence?.label).toBe("58% from angle");
+  });
+
+  it("says away or toward only when the model reported that direction", () => {
+    const away = poseRead({ viewAngle: "quartering away", confidence: 0 });
+    const toward = poseRead({ viewAngle: "QUARTERING-TOWARD" });
+    expect(away?.marks[0].label).toBe("Away, chest hidden");
+    expect(away?.marks[0].hidden).toEqual(["chest", "neck"]);
+    expect(away?.confidence).toBeNull();
+    expect(toward?.marks[0].label).toBe("Toward, rump hidden");
+    expect(toward?.marks[0].hidden).toEqual(["rump"]);
+    expect(poseRead({ viewAngle: "QUARTERING_AWAY" })?.marks[0].glyph).toBe("quartering-away");
+    expect(poseRead({ viewAngle: "toward" })?.marks[0].glyph).toBe("quartering-toward");
+  });
+
+  it("names a head-down feed and leaves a slight dip alone", () => {
+    const down = poseRead({ viewAngle: "BROADSIDE", headPosition: "DOWN_FEEDING", confidence: 58 });
+    expectRead(down);
+    expect(down?.marks.map((mark) => mark.label)).toEqual(["Head down, neck hidden"]);
+    expect(down?.marks[0].hidden).toEqual(["neck", "face"]);
+    expect(down?.confidence?.label).toBe("58% from head");
+    expect(poseRead({ viewAngle: "BROADSIDE", headPosition: "SLIGHT_DIP", confidence: 80 })).toBeNull();
+    expect(poseRead({ headPosition: "UP", confidence: 70 })).toBeNull();
+  });
+
+  it("shows both reported problems and ties the percent to the pose", () => {
+    const both = poseRead({ viewAngle: "QUARTERING", headPosition: "HEAD_DOWN", confidence: 58 });
+    expect(both?.marks.map((mark) => mark.id)).toEqual(["angle", "head"]);
+    expect(both?.confidence?.label).toBe("58% weak pose");
+    expectRead(both);
+  });
+
+  it("explains a low percent with no pose, and stays quiet for a firm broadside", () => {
+    const low = poseRead({ viewAngle: "BROADSIDE", headPosition: "UP", confidence: 42 });
+    expectRead(low);
+    expect(low?.marks).toEqual([]);
+    expect(low?.confidence?.label).toBe("42% low read");
+    expect(low?.confidence?.label).not.toMatch(/angle|head/i);
+    expect(poseRead({ viewAngle: "BROADSIDE", confidence: 80 })).toBeNull();
+    expect(poseRead({ viewAngle: "BROADSIDE", confidence: 51 })).toBeNull();
+    expect(poseRead({ confidence: 0 })).toBeNull();
+    expect(poseRead({ confidence: null, viewAngle: null, headPosition: null })).toBeNull();
+  });
+
+  it("does not invent a pose for an unknown angle or an unreported percent", () => {
+    expect(poseRead({ viewAngle: "SIDEWAYS", confidence: 80 })).toBeNull();
+    expect(poseRead({ viewAngle: "CANT_TELL", headPosition: "CANT_TELL" })).toBeNull();
+    const quarter = poseRead({ viewAngle: "QUARTERING", confidence: 0 });
+    expect(quarter?.confidence).toBeNull();
+    expect(quarter?.marks).toHaveLength(1);
+    expect(poseRead({ viewAngle: "HEAD_ON" })?.marks[0].label).toBe("Head-on, side hidden");
+    expect(poseRead({ viewAngle: "FRONT" })?.marks[0].glyph).toBe("head-on");
+    expect(poseRead({ viewAngle: "REAR" })?.marks[0].label).toBe("Rear, chest hidden");
+  });
+});

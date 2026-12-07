@@ -273,12 +273,22 @@ async function run(input: {
 
 test("the scan uses the plain age for a quality retake and for a rules retake", async () => {
   const quality = await run({
-    walk: { kind: "retake", message: "Try again when the deer's head is up, so the neck and back line are easy to see.", fails: ["head_position"] },
+    walk: {
+      kind: "retake",
+      message: "Try again when the deer's head is up, so the neck and back line are easy to see.",
+      fails: ["head_position"],
+      viewAngle: "QUARTERING",
+      headPosition: "DOWN_FEEDING",
+    },
     plain: "Best placed in the **2.5-year-old** age class.",
     cross: "{\"spread_vs_ears\":\"INSIDE\"}",
   });
   assert.equal(quality.result.kind, "age");
-  if (quality.result.kind === "age") assert.equal(quality.result.label, "2.5");
+  if (quality.result.kind === "age") {
+    assert.equal(quality.result.label, "2.5");
+    assert.equal(quality.result.viewAngle, "QUARTERING");
+    assert.equal(quality.result.headPosition, "DOWN_FEEDING");
+  }
   assert.equal(quality.log.branch, "R1_ours_retake_use_plain");
   assert.match(quality.log.retakeReason ?? "", /head is up/);
   assert.equal(quality.log.plainOk, true);
@@ -310,13 +320,15 @@ test("a broadside photo does not get the side-on tip, and a flagged pose does", 
   }
 
   const quartering = await run({
-    walk: age(4.5, 4.5, { viewAngle: "QUARTERING" }),
+    walk: age(4.5, 4.5, { viewAngle: "QUARTERING", headPosition: "SLIGHT_DIP" }),
     plain: "the **2.5-year-old** class",
     cross: JSON.stringify({ spread_vs_ears: "INSIDE", beam_mass: "THIN" }),
   });
   if (quartering.result.kind === "age") {
     assert.equal(quartering.result.label, "2.5");
     assert.equal(quartering.result.reason, `${RETAKE_CONFLICT_OLD} ${SIDE_ON_TIP}`);
+    assert.equal(quartering.result.viewAngle, "QUARTERING");
+    assert.equal(quartering.result.headPosition, "SLIGHT_DIP");
   }
 });
 

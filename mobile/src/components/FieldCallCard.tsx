@@ -1,6 +1,7 @@
 import React from "react";
 import { Image, Text, View } from "react-native";
-import { broadsideRetakeTip } from "../lib/low-confidence-retake";
+import { PoseWhy } from "./PoseWhy";
+import { poseRead } from "../lib/pose-why";
 import { guidePicture, type IllustratedTraitId } from "../lib/offline-age-guide-art";
 import { bulletsFrom, fieldRead, type CueBullet, type FieldCall } from "../utils/field-call";
 import { shortCue } from "../utils/body-cues";
@@ -28,6 +29,10 @@ interface FieldCallCardProps {
   bodyOnlyAge?: number | null;
   betterAngle?: string;
   viewAngle?: string | null;
+  headPosition?: string | null;
+  /** Percent the pipeline reported. Falls back to confidence when omitted. */
+  readConfidence?: number | null;
+  onRetake?: () => void;
   ageLabel?: string;
   hunterCue?: string;
   /** The photo already shows the call. */
@@ -52,6 +57,9 @@ export const FieldCallCard = ({
   bodyOnlyAge,
   betterAngle,
   viewAngle,
+  headPosition,
+  readConfidence,
+  onRetake,
   ageLabel,
   hunterCue,
   hideCall = false,
@@ -61,7 +69,8 @@ export const FieldCallCard = ({
   const shownAge = ageLabel?.trim() || read.ageClass;
   const isRange = Boolean(ageLabel && /[–-]/.test(ageLabel));
   const lines: CueBullet[] = bulletsFrom(cueBullets, fallbackCues);
-  const retakeTip = broadsideRetakeTip({ confidence, viewAngle });
+  const reported = readConfidence === undefined ? confidence : readConfidence;
+  const why = poseRead({ viewAngle, headPosition, confidence: reported });
   return (
     <View style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: "#8B7355" }}>
       <Text style={{ color: SECONDARY, fontSize: 13, fontWeight: "700" }}>
@@ -103,8 +112,16 @@ export const FieldCallCard = ({
       {bodyOnlyAge != null ? (
         <Text style={{ color: "#E5D4B8", marginTop: 8 }}>Body-only read: {bodyOnlyAge}</Text>
       ) : null}
-      {retakeTip ? (
-        <Text testID="age-low-confidence" style={{ color: "#E0A45A", marginTop: 8, lineHeight: 20 }}>{retakeTip}</Text>
+      {why ? (
+        <PoseWhy
+          viewAngle={viewAngle}
+          headPosition={headPosition}
+          confidence={reported}
+          onRetake={onRetake}
+          ink="#F5F5DC"
+          muted="#8E877C"
+          accent="#E0A45A"
+        />
       ) : null}
       {betterAngle ? (
         <Text style={{ color: "#D4AF37", marginTop: 8, lineHeight: 20 }}>{betterAngle}</Text>
@@ -112,8 +129,8 @@ export const FieldCallCard = ({
       {scoreLabel ? (
         <Text style={{ color: SECONDARY, marginTop: 10, fontSize: 13 }}>{scoreLabel}</Text>
       ) : null}
-      {confidence > 0 ? (
-        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 13 }}>{confidence}% read from the photo</Text>
+      {!why && typeof reported === "number" && reported > 0 ? (
+        <Text style={{ color: SECONDARY, marginTop: 4, fontSize: 17, fontWeight: "700" }}>{reported}% read from the photo</Text>
       ) : null}
     </View>
   );
