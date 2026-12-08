@@ -5,7 +5,8 @@
 
 import { callModel, GatewayError, parseFinal, type ModelCall } from "./gateway.js";
 import { deerPresentValue, readingIsNoDeer } from "./hydrogen/no-deer.js";
-import { angleGateFrom, inchBand } from "./score-range.js";
+import { gatewayAngleCaller, readRackAngle, type RackAngleCaller } from "./rack-angle.js";
+import { inchBand } from "./score-range.js";
 import { scorePromptForRequest } from "./score-angles.js";
 
 export interface ScoreOutcome {
@@ -28,7 +29,6 @@ export function scoreFrom(text: string, backup: boolean): Record<string, unknown
   const tines = asRecord(parsed.tines);
   const mass = asRecord(parsed.mass);
   const gross = Number(parsed.gross);
-  const gate = angleGateFrom(parsed);
   return {
     grossScore: gross,
     insideSpread: Number(parsed.spread) || 0,
@@ -37,9 +37,7 @@ export function scoreFrom(text: string, backup: boolean): Record<string, unknown
     mass: { left: asRecord(mass.left), right: asRecord(mass.right) },
     isValidDeer: true,
     backupEstimate: backup,
-    scoreRange: inchBand(gross, gate.quality),
-    angleQuality: gate.quality,
-    ...(gate.reason ? { angleReason: gate.reason } : {}),
+    scoreRange: inchBand(gross, "good"),
   };
 }
 
@@ -63,7 +61,14 @@ async function once(role: "score" | "scoreFallback", images: string[], angles: u
   });
 }
 
-export async function runScoreCall(images: string[], angles?: unknown): Promise<ScoreOutcome> {
+let angleCaller: RackAngleCaller = gatewayAngleCaller;
+
+/** Tests script the angle reply. Production keeps the fast gateway call. */
+export function setRackAngleCallerForTests(next: RackAngleCaller | null): void {
+  angleCaller = next ?? gatewayAngleCaller;
+}
+
+async function scoreAttempt(images: string[], angles: unknown): Promise<ScoreOutcome> {
   const costs: ModelCall[] = [];
   try {
     const primary = await once("score", images, angles, "medium", 120_000);
@@ -82,4 +87,22 @@ export async function runScoreCall(images: string[], angles?: unknown): Promise<
     throw new GatewayError("The score did not come back in a usable form.", 502, false);
   }
   return { noDeer: false, result: parsed, costs, backup: true };
+}
+
+export async function runScoreCall(images: string[], angles?: unknown): Promise<ScoreOutcome> {
+  const anglePromise = readRackAngle(images[0] ?? "", angleCaller);
+  const outcomePromise = scoreAttempt(images, angles);
+  const [angle, outcome] = await Promise.all([anglePromise, outcomePromise]);
+  if (angle.cost) outcome.costs.push(angle.cost);
+  if (!outcome.result) return outcome;
+  const gross = Number(outcome.result.grossScore);
+  return {
+    ...outcome,
+    result: {
+      ...outcome.result,
+      scoreRange: inchBand(gross, angle.quality === "poor" ? "poor" : "good"),
+      angleQuality: angle.quality,
+      ...(angle.reason ? { angleReason: angle.reason } : {}),
+    },
+  };
 }

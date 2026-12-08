@@ -10,7 +10,7 @@ import type { ModelCall } from "./gateway.js";
 import { resolveHydrogenAge } from "./hydrogen/failover.js";
 import { groupIsNoDeer, NO_DEER_TIP, NO_DEER_TITLE, noDeerCopy, noDeerJobForMode } from "./hydrogen/no-deer.js";
 import { bodyFirstAgePrompt, fastAgePrompt, maskedAgePrompt, scorePromptPlain } from "./prompts.js";
-import { runScoreCall, scoreFrom, setScoreCallerForTests } from "./score-pipeline.js";
+import { runScoreCall, scoreFrom, setRackAngleCallerForTests, setScoreCallerForTests } from "./score-pipeline.js";
 
 const AGE_KEYS = ["ageYears", "estimatedAgeYears", "ageClass", "ageLabel", "fieldCall", "confidence", "overallConfidence", "verdict", "decision", "grossScore", "gross"];
 
@@ -25,6 +25,7 @@ function deer(age: number, present = "YES", stop: string | null = null): string 
 afterEach(() => {
   setAgeCallerForTests(null);
   setScoreCallerForTests(null);
+  setRackAngleCallerForTests(null);
 });
 
 test("the quick and score prompts name a person, a room, and a car as no deer, and keep a hard deer", () => {
@@ -111,6 +112,7 @@ test("a person, a room, or a car in quick or gateway age returns no age, and a d
 
 test("a score call that says NO returns no score, even with a gross, and a deer still scores", async () => {
   let fallbacks = 0;
+  setRackAngleCallerForTests(async () => null);
   setScoreCallerForTests(async (options) => {
     if (options.role === "scoreFallback") fallbacks += 1;
     return call(`FINAL {"deer_present":"NO","gross":150,"spread":16}`);

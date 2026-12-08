@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { angleNamesFor, cleanAngleName, distinctAngleCount, EXTRA_ANGLES, FIRST_ANGLE, MAX_SCORE_IMAGES, nextExtraAngle, offerRackScore, scoreSetFromFrames, withExtraAngle } from "./score-angles-shared.js";
 import { scorePromptPlain } from "./prompts.js";
-import { runScoreCall, setScoreCallerForTests } from "./score-pipeline.js";
+import { runScoreCall, setRackAngleCallerForTests, setScoreCallerForTests } from "./score-pipeline.js";
 import { scorePromptForAngles, scorePromptForRequest } from "./score-angles.js";
 
 const FINAL = `FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4},"right":{"g1":4}},"mass":{"left":{"h1":4},"right":{"h1":4}}}`;
@@ -80,11 +80,13 @@ test("the score call uses the multi prompt only when angles were named", async (
       completionTokens: 1,
     };
   });
+  setRackAngleCallerForTests(async () => null);
   try {
     await runScoreCall(["a", "b", "c"]);
     await runScoreCall(["a", "b"], ["First angle", "Other side"]);
   } finally {
     setScoreCallerForTests(null);
+    setRackAngleCallerForTests(null);
   }
   assert.equal(seen[0], scorePromptPlain());
   assert.match(seen[1] ?? "", /different angles of the same rack/);

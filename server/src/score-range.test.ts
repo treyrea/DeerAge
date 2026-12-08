@@ -34,25 +34,17 @@ test("overhead and side-lying are poor, and the rough band stays ±20%", () => {
   assert.equal(195 - rough.low, rough.high - 195);
 });
 
-test("scoreFrom keeps the gross and widens only a poor angle", () => {
-  const good = scoreFrom(`FINAL {"deer_present":"YES","gross":195,"spread":18,"beams":{"left":24,"right":26},"tines":{"left":{"g1":6},"right":{"g1":6}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"eye-level"}}`, false);
-  assert.ok(good && typeof good === "object");
-  assert.equal(good.grossScore, 195);
-  assert.deepEqual(good.scoreRange, { low: 183, high: 222 });
-  assert.equal(good.angleQuality, "good");
-  assert.equal("angleReason" in good, false);
-  assert.equal("pointCount" in good, false);
-
-  const poor = scoreFrom(`FINAL {"deer_present":"YES","gross":195,"spread":18,"beams":{"left":24,"right":0},"tines":{"left":{"g1":6},"right":{}},"mass":{"left":{"h1":4},"right":{}},"view":{"angle":"overhead"}}`, false);
-  assert.ok(poor && typeof poor === "object");
-  assert.equal(poor.grossScore, 195);
-  assert.deepEqual(poor.scoreRange, { low: 156, high: 234 });
-  assert.equal(poor.angleQuality, "poor");
-  assert.equal(typeof poor.angleReason, "string");
+test("scoreFrom keeps the gross on the normal band and does not read an angle", () => {
+  const overhead = scoreFrom(`FINAL {"deer_present":"YES","gross":195,"spread":18,"beams":{"left":24,"right":0},"tines":{"left":{"g1":6},"right":{}},"mass":{"left":{"h1":4},"right":{}},"view":{"angle":"overhead"}}`, false);
+  assert.ok(overhead && typeof overhead === "object");
+  assert.equal(overhead.grossScore, 195);
+  assert.deepEqual(overhead.scoreRange, { low: 183, high: 222 });
+  assert.equal("angleQuality" in overhead, false);
+  assert.equal("pointCount" in overhead, false);
 
   const old = scoreFrom(`FINAL {"deer_present":"YES","gross":195,"spread":16,"beams":{"left":24,"right":26},"tines":{"left":{"g1":6},"right":{"g1":6}},"mass":{"left":{"h1":4},"right":{"h1":4}}}`, false);
   assert.ok(old && typeof old === "object");
-  assert.equal(old.angleQuality, "good");
+  assert.equal(old.grossScore, 195);
   assert.deepEqual(old.scoreRange, { low: 183, high: 222 });
-  assert.equal("pointCount" in old, false);
+  assert.equal("angleQuality" in old, false);
 });

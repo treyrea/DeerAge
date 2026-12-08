@@ -58,10 +58,10 @@ NO only when no whitetail and no mule deer is visible at all. A person, a child,
 YES when any whitetail or mule deer is visible, including a doe, a fawn, or a buck, even if it is partly hidden, cropped, distant, dark, blurry, bedded, or on a night trail camera. If you are unsure, answer YES. Use CANT_TELL only when the frame is blank.
 When deer_present is NO, do not estimate inches. End with this line and nothing after it:
 FINAL {"deer_present":"NO"}
-When deer_present is YES or CANT_TELL, what would this buck score, gross Boone and Crockett inches? Give the inside spread, both main beam lengths, the tine lengths you can see, and four circumferences on each side. Say what you are unsure about in a few sentences. Also set view.angle to eye-level, quartering, overhead, or side-lying. The example is for a deer. Do not copy it for a person, a room, or a car.
+When deer_present is YES or CANT_TELL, what would this buck score, gross Boone and Crockett inches? Give the inside spread, both main beam lengths, the tine lengths you can see, and four circumferences on each side. Say what you are unsure about in a few sentences. The example is for a deer. Do not copy it for a person, a room, or a car.
 
 End with one line and nothing after it:
-FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4,"g2":8},"right":{"g1":4,"g2":8}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"eye-level"}}`;
+FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4,"g2":8},"right":{"g1":4,"g2":8}},"mass":{"left":{"h1":4},"right":{"h1":4}}}`;
 }
 
 export function fastAgePrompt(minimum: number): string {
