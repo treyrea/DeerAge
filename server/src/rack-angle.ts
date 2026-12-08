@@ -12,7 +12,6 @@ export const RACK_ANGLE_PROMPT =
   + 'side-lying: the deer is on its side with one antler hidden or blocked. '
   + 'A bedded or lying deer with both antlers visible at eye level is not side-lying; '
   + 'answer eye-level or quartering for it. '
-  + 'overhead: the photo is taken from above the deer. '
   + 'Reply with JSON only: {"angle":"eye-level"|"quartering"|"overhead"|"side-lying"}';
 
 /** The fast role. openai/gpt-5.6-sol unless FAST_MODEL overrides it. */
