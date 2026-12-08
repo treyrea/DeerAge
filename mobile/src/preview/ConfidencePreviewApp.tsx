@@ -20,7 +20,7 @@ import { RackSoftRow } from "../components/RackSoftRow";
 import { ageCallBadge, keepScanningLabel, scanTimeline } from "../lib/first-result-paywall";
 import { exactAgeCompareOn } from "../lib/exact-age-compare";
 import { SEASON_PASS_DETAIL, paywallDisclosure } from "../lib/paywall-offer";
-import { rackSoftRead } from "../lib/score-estimate";
+import { rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { liveConfig } from "./live-config";
@@ -183,7 +183,10 @@ function RackFrame({ read, photo }: { read: PreviewRead | null; photo: string })
   const rack = read?.rack;
   const min = rack?.min;
   const max = rack?.max;
-  const score = rack?.score ?? (typeof min === "number" && typeof max === "number" ? (min + max) / 2 : 142.5);
+  const headline = rackScoreHeadline({
+    scoreRange: typeof min === "number" && typeof max === "number" ? { low: min, high: max } : null,
+    fallbackInches: rack?.score ?? (typeof min === "number" && typeof max === "number" ? (min + max) / 2 : 142.5),
+  });
   const soft = rack?.quality === "fair" || rack?.quality === "poor" || !read
     ? rackSoftRead({
       measurementQuality: rack?.quality === "poor" ? "poor" : "fair",
@@ -201,7 +204,14 @@ function RackFrame({ read, photo }: { read: PreviewRead | null; photo: string })
         </View>
         <Text style={{ color: "#E5D4B8", fontSize: 14 }}>Rack Score (Boone & Crockett)</Text>
         <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 4 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800" }}>{score.toFixed(1)}</Text>
+          <Text
+            style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800", flexShrink: 1 }}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {headline.text}
+          </Text>
           <Text style={{ color: "#E5D4B8", fontSize: 18, marginLeft: 8, marginBottom: 2 }}>inches</Text>
         </View>
         <ScoreEstimateNote viewpoints={1} color="#F5F5DC" />

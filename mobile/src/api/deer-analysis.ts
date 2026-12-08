@@ -13,7 +13,7 @@ import {
 import { AnalysisError } from "./errors";
 import { analyzeImages } from "./proxy";
 import { serverGrossForMissingTines } from "./score-gross";
-import { withoutScoreRange } from "../lib/score-estimate";
+import { readScoreRange, type RackScoreRange } from "../lib/score-estimate";
 import { useHunterProfile } from "../state/hunterProfile";
 
 export { generateExplainableRackScoring } from "./explainable-rack";
@@ -22,6 +22,8 @@ export let lastProxyScale: ScaleEstimation | null = null;
 export let lastProxyAgeYears: number | null = null;
 /** Gross from the server when it scored the rack but did not return tine lengths. */
 export let lastProxyGrossScore: number | null = null;
+/** Photo band from the server. Null when the payload has no usable range. */
+export let lastProxyScoreRange: RackScoreRange | null = null;
 export let lastScoreJobId: string | null = null;
 export { lastShotReceipt } from "./proxy";
 
@@ -76,7 +78,8 @@ function toScale(raw: unknown): ScaleEstimation {
 }
 
 function toMeasurements(result: Record<string, unknown>): AntlerMeasurements {
-  const source = withoutScoreRange(result);
+  lastProxyScoreRange = readScoreRange(result.scoreRange);
+  const source = result;
   const beams = (source.beams ?? {}) as Record<string, unknown>;
   const tines = (source.tines ?? {}) as Record<string, unknown>;
   const massRaw = (source.mass ?? {}) as Record<string, unknown>;
@@ -134,6 +137,7 @@ export async function fuseMultiFrameMeasurements(
   angles?: { labels?: string[]; rescoreOf?: string | null },
 ): Promise<AntlerMeasurements> {
   lastProxyGrossScore = null;
+  lastProxyScoreRange = null;
   lastScoreJobId = null;
   if (frames.length === 0) {
     throw new AnalysisError("zero_frames");

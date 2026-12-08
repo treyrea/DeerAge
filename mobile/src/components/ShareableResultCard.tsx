@@ -24,7 +24,7 @@ import * as Haptics from "expo-haptics";
 import { softPulse } from "../lib/haptics";
 import ViewShot from "react-native-view-shot";
 import * as MediaLibrary from "expo-media-library";
-import { SHARE_ESTIMATE_LINE, shareMinimumLabel } from "../lib/score-estimate";
+import { rackScoreHeadline, SHARE_ESTIMATE_LINE, shareMinimumLabel } from "../lib/score-estimate";
 import { formatAgeClass } from "../utils/age-class";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
 import { fittedPhotoHeight } from "../lib/photo-fit";
@@ -51,6 +51,8 @@ export interface ScoreResultData {
   imageUri: string;
   grossScore: number;
   netScore: number;
+  /** Photo band. Absent on older shares, which keep the single net. */
+  scoreRange?: { low: number; high: number } | null;
   pointCount: number;
   category: "Typical" | "Non-Typical";
   confidence: number;
@@ -237,6 +239,7 @@ const ScoreResultCardContent: React.FC<ScoreResultCardContentProps> = ({
   const aspect = usePhotoAspect(data.imageUri);
   const [frameWidth, setFrameWidth] = useState(0);
   const photoHeight = fittedPhotoHeight(frameWidth, aspect, compact ? 360 : 440, compact ? 200 : 280);
+  const headline = rackScoreHeadline({ scoreRange: data.scoreRange, fallbackInches: data.netScore });
   return (
     <View className="overflow-hidden rounded-2xl" style={{ backgroundColor: "#1a1f16" }}>
       {/* Image with overlay */}
@@ -276,11 +279,17 @@ const ScoreResultCardContent: React.FC<ScoreResultCardContentProps> = ({
         {/* Score display */}
         <View className="flex-row items-center justify-between mb-3">
           <View>
-            <Text className="text-3xl font-bold" style={{ color: "#D4AF37" }}>
-              {data.netScore.toFixed(1)}&quot;
+            <Text
+              className="text-3xl font-bold"
+              style={{ color: "#D4AF37" }}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
+            >
+              {headline.ranged ? `${headline.text}"` : `${data.netScore.toFixed(1)}"`}
             </Text>
             <Text className="text-sm" style={{ color: "#C9B48F" }}>
-              B&C Net {data.category}
+              {headline.ranged ? "Rack Score" : `B&C Net ${data.category}`}
             </Text>
           </View>
           <View className="items-end">

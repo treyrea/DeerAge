@@ -52,7 +52,7 @@ import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHis
 import { keptFromResult } from "../lib/own-reads";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
-import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackSoftRead } from "../lib/score-estimate";
+import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
@@ -286,6 +286,22 @@ export const ResultsScreen = () => {
   const categoryInches = getValue(score.recommendedCategory === "Typical" ? score.netTypical : score.netNonTypical);
   const showNet = adjustedScore !== null || (rackScored && netInches > 0);
   const showCategoryNet = adjustedScore !== null || (rackScored && categoryInches > 0);
+  const rackHeadline = rackScoreHeadline({
+    scoreRange: currentResult.scoreRange,
+    fallbackInches: showNet ? (adjustedScore !== null ? adjustedScore : netInches) : null,
+  });
+  const categoryHeadline = rackScoreHeadline({
+    scoreRange: currentResult.scoreRange,
+    fallbackInches: showCategoryNet ? (adjustedScore !== null ? adjustedScore : categoryInches) : null,
+  });
+  const showRackNumber = rackHeadline.ranged || showNet;
+  const showCategoryNumber = categoryHeadline.ranged || showCategoryNet;
+  const rackText = rackHeadline.ranged
+    ? rackHeadline.text
+    : (adjustedScore !== null ? adjustedScore.toFixed(1) : netInches.toFixed(1));
+  const categoryText = categoryHeadline.ranged
+    ? categoryHeadline.text
+    : (adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1));
   const labeledNet = rackScored && typeof score.netTypical === "number" && score.netTypical > 0 ? score.netTypical : null;
   const pointLabel = !rackScored ? NOT_SCORED : pointsKnown ? String(displayedPointCount) : "\u2014";
 
@@ -378,6 +394,7 @@ export const ResultsScreen = () => {
                 imageUri: currentResult.capturedFrames[0].imageUri,
                 grossScore: typeof score.grossTypical === "number" ? score.grossTypical : score.grossTypical.average,
                 netScore: typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average,
+                scoreRange: currentResult.scoreRange,
                 pointCount: score.measurements.totalPoints + score.measurements.totalAbnormalPoints,
                 category: score.category,
                 confidence: reportedAgeConfidence(typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : null) ?? 0,
@@ -549,20 +566,26 @@ export const ResultsScreen = () => {
             {/* Rack Score */}
             <View className="mb-4">
               <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-sm" style={{ color: "#E5D4B8" }}>Rack Score (Boone &amp; Crockett)</Text>
-                {adjustedScore !== null && (
+                <Text className="text-sm" style={{ color: "#E5D4B8", flexShrink: 1 }}>Rack Score (Boone &amp; Crockett)</Text>
+                {adjustedScore !== null && !rackHeadline.ranged && (
                   <View className="px-2 py-0.5 rounded" style={{ backgroundColor: "#D4AF37" }}>
                     <Text className="text-xs font-bold" style={{ color: "#1f2937" }}>Adjusted</Text>
                   </View>
                 )}
               </View>
               <View className="flex-row items-baseline">
-                <Text className="text-3xl font-bold text-white">
-                  {showNet ? (adjustedScore !== null ? adjustedScore.toFixed(1) : netInches.toFixed(1)) : NOT_SCORED}
+                <Text
+                  className="text-3xl font-bold text-white"
+                  style={{ flexShrink: 1 }}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {showRackNumber ? rackText : NOT_SCORED}
                 </Text>
-                {showNet ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
+                {showRackNumber ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
               </View>
-              {showNet && !showCategoryNet ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
+              {showRackNumber && !showCategoryNumber ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
               <RackSoftRow
                 read={rackSoftRead({
                   measurementQuality: currentResult.explainableRackScore?.measurementQuality,
@@ -571,7 +594,7 @@ export const ResultsScreen = () => {
                   net: score.netNonTypical,
                 })}
               />
-              {adjustedScore !== null && showNet && (
+              {adjustedScore !== null && showNet && !rackHeadline.ranged && (
                 <Text className="text-xs mt-1" style={{ color: "#D4AF37" }}>
                   Original AI: {netInches.toFixed(1)}&quot; • Adjusted for {manualCount} points
                 </Text>
@@ -613,12 +636,12 @@ export const ResultsScreen = () => {
 
           {/* Overall Score Card */}
           <View className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-6 mb-6">
-            {showCategoryNet ? (
+            {showCategoryNumber ? (
             <>
             <View className="flex-row items-center justify-between mb-4">
               <Text className="text-white/80 text-sm font-medium">RECOMMENDED CATEGORY</Text>
               <View className="flex-row items-center">
-                {adjustedScore !== null && (
+                {adjustedScore !== null && !categoryHeadline.ranged && (
                   <View className="px-2 py-0.5 rounded mr-2" style={{ backgroundColor: "#D4AF37" }}>
                     <Text className="text-xs font-bold" style={{ color: "#1f2937" }}>Adjusted</Text>
                   </View>
@@ -628,8 +651,14 @@ export const ResultsScreen = () => {
             </View>
             <Text className="text-white text-3xl font-bold mb-2">{score.recommendedCategory}</Text>
             <View className="flex-row items-baseline">
-              <Text className="text-white text-5xl font-bold">
-                {adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1)}
+              <Text
+                className="text-white text-5xl font-bold"
+                style={{ flexShrink: 1 }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.55}
+              >
+                {categoryText}
               </Text>
               <Text className="text-white/80 text-xl ml-2">inches</Text>
             </View>
@@ -651,7 +680,9 @@ export const ResultsScreen = () => {
               </Pressable>
             ) : null}
             <Text className="text-white/70 text-sm mt-3">
-              {adjustedScore !== null ? "Adjusted " : ""}Net {score.recommendedCategory} Score
+              {categoryHeadline.ranged
+                ? "Rack Score (Boone & Crockett)"
+                : `${adjustedScore !== null ? "Adjusted " : ""}Net ${score.recommendedCategory} Score`}
             </Text>
             </>
             ) : (

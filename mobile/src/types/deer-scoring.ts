@@ -498,6 +498,12 @@ export interface DeerScoringResult {
   // Scoring. Age scans leave this off. An all-zero score is not a score.
   score?: BooneAndCrockettScore;
 
+  /**
+   * Photo band from the scoring API (low/high inches).
+   * Absent on scans saved before the range was kept, and when the API sent none.
+   */
+  scoreRange?: { low: number; high: number };
+
   // Scale estimation
   scale: ScaleEstimation;
 
