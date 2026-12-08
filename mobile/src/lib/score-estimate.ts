@@ -62,9 +62,13 @@ export function rackHistoryLine(input: {
   scoreRange?: unknown;
   fallbackInches?: number | null;
   points?: number | null;
+  /** Replaces the single point count, for example "10–12 pt". */
+  pointsLabel?: string | null;
 }): string {
   const headline = rackScoreHeadline(input);
   if (!headline.text) return "Rack score";
+  const label = input.pointsLabel?.trim();
+  if (label) return `${headline.text} in · ${label}`;
   const points = typeof input.points === "number" && Number.isFinite(input.points) && input.points > 0
     ? Math.round(input.points)
     : 0;

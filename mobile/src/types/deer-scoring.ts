@@ -504,6 +504,21 @@ export interface DeerScoringResult {
    */
   scoreRange?: { low: number; high: number };
 
+  /**
+   * What the photo could show of the rack. Absent on scans saved before this,
+   * which keep the single tine count.
+   */
+  pointCount?: {
+    angle?: string;
+    left?: string;
+    right?: string;
+    seen?: number;
+    leftSeen?: number;
+    rightSeen?: number;
+    range?: { min?: number; max?: number } | null;
+    note?: string;
+  };
+
   // Scale estimation
   scale: ScaleEstimation;
 

@@ -53,6 +53,7 @@ import { keptFromResult } from "../lib/own-reads";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
 import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
+import { pointHeadline, pointNote } from "../lib/tine-count";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
@@ -294,6 +295,9 @@ export const ResultsScreen = () => {
     : (adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1));
   const labeledNet = rackScored && typeof score.netTypical === "number" && score.netTypical > 0 ? score.netTypical : null;
   const pointLabel = !rackScored ? NOT_SCORED : pointsKnown ? String(displayedPointCount) : "\u2014";
+  const showHonestPoints = Boolean(currentResult.pointCount) && !manualOverride;
+  const honestPoints = showHonestPoints ? pointHeadline(currentResult.pointCount, displayedPointCount) : null;
+  const honestNote = pointNote(currentResult.pointCount, manualOverride);
 
   const handleNewScore = () => {
     softPulse();
@@ -553,8 +557,8 @@ export const ResultsScreen = () => {
               <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
             </View>
 
-            {/* Tine Count */}
-            <View className="mb-4">
+            {/* Tine Count. A new read puts the count on the score card instead. */}
+            {showHonestPoints ? null : <View className="mb-4">
               <View className="flex-row items-center justify-between mb-1">
                 <Text className="text-sm" style={{ color: "#E5D4B8" }}>Tine Count</Text>
                 {manualOverride && pointsKnown && (
@@ -564,7 +568,7 @@ export const ResultsScreen = () => {
                 )}
               </View>
               <Text className="text-3xl font-bold text-white">{pointLabel}</Text>
-            </View>
+            </View>}
 
             {rackScored ? (
             <View className="mb-4">
@@ -614,7 +618,23 @@ export const ResultsScreen = () => {
               </Text>
               <Text className="text-white/80 text-xl ml-2">inches</Text>
             </View>
-            <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
+            {honestPoints ? (
+              <Text
+                style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "700", marginTop: 10 }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {honestPoints}
+              </Text>
+            ) : null}
+            {honestNote ? (
+              <Text style={{ color: "rgba(255,255,255,0.92)", fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 8 }}>
+                {honestNote}
+              </Text>
+            ) : (
+              <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
+            )}
             <RackSoftRow
               read={rackSoftRead({
                 measurementQuality: currentResult.explainableRackScore?.measurementQuality,

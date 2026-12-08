@@ -5,6 +5,7 @@
 
 import { callModel, GatewayError, parseFinal, type ModelCall } from "./gateway.js";
 import { deerPresentValue, readingIsNoDeer } from "./hydrogen/no-deer.js";
+import { pointCountFrom } from "./point-count.js";
 import { scorePromptForRequest } from "./score-angles.js";
 
 export interface ScoreOutcome {
@@ -27,6 +28,8 @@ export function scoreFrom(text: string, backup: boolean): Record<string, unknown
   const tines = asRecord(parsed.tines);
   const mass = asRecord(parsed.mass);
   const gross = Number(parsed.gross);
+  // The inch band stays a fixed ±6% of the gross. The photo angle does not widen it.
+  const pointCount = pointCountFrom(parsed);
   return {
     grossScore: gross,
     insideSpread: Number(parsed.spread) || 0,
@@ -39,6 +42,7 @@ export function scoreFrom(text: string, backup: boolean): Record<string, unknown
       low: Math.round(gross * 0.94),
       high: Math.round(gross * 1.06),
     },
+    ...(pointCount ? { pointCount } : {}),
   };
 }
 

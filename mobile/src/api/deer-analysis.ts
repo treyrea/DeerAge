@@ -14,6 +14,7 @@ import { AnalysisError } from "./errors";
 import { analyzeImages } from "./proxy";
 import { serverGrossForMissingTines } from "./score-gross";
 import { readScoreRange, type RackScoreRange } from "../lib/score-estimate";
+import type { StoredPointCount } from "../lib/tine-count";
 import { useHunterProfile } from "../state/hunterProfile";
 
 export { generateExplainableRackScoring } from "./explainable-rack";
@@ -24,6 +25,8 @@ export let lastProxyAgeYears: number | null = null;
 export let lastProxyGrossScore: number | null = null;
 /** Photo band from the server. Null when the payload has no usable range. */
 export let lastProxyScoreRange: RackScoreRange | null = null;
+/** Point read from the server. Null when the payload has no angle. */
+export let lastProxyPointCount: StoredPointCount | null = null;
 export let lastScoreJobId: string | null = null;
 export { lastShotReceipt } from "./proxy";
 
@@ -77,8 +80,16 @@ function toScale(raw: unknown): ScaleEstimation {
   };
 }
 
+function storedPointCount(raw: unknown): StoredPointCount | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw as StoredPointCount;
+  if (!row.angle && !row.note && !row.range) return null;
+  return row;
+}
+
 function toMeasurements(result: Record<string, unknown>): AntlerMeasurements {
   lastProxyScoreRange = readScoreRange(result.scoreRange);
+  lastProxyPointCount = storedPointCount(result.pointCount);
   const source = result;
   const beams = (source.beams ?? {}) as Record<string, unknown>;
   const tines = (source.tines ?? {}) as Record<string, unknown>;
@@ -138,6 +149,7 @@ export async function fuseMultiFrameMeasurements(
 ): Promise<AntlerMeasurements> {
   lastProxyGrossScore = null;
   lastProxyScoreRange = null;
+  lastProxyPointCount = null;
   lastScoreJobId = null;
   if (frames.length === 0) {
     throw new AnalysisError("zero_frames");

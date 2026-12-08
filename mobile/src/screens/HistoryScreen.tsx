@@ -19,6 +19,7 @@ import { format } from "date-fns";
 import { formatAgeClass, shownAge } from "../utils/age-class";
 import { hasRealScore } from "../utils/boone-crockett-calculator";
 import { rackHistoryLine } from "../lib/score-estimate";
+import { pointHistoryLabel } from "../lib/tine-count";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { reportedAgeConfidence } from "../lib/low-confidence-retake";
 import { ErrorModal } from "../components/ErrorModal";
@@ -238,6 +239,7 @@ function rowHeadline(row: HistoryRow): string {
       scoreRange: result.scoreRange,
       fallbackInches: typeof scoreValue === "number" ? scoreValue : null,
       points,
+      pointsLabel: pointHistoryLabel(result.pointCount, points),
     });
   }
   const age = shownAge(result.explainableAge?.ageLabel, result.explainableAge?.estimatedAge || result.age?.estimatedAge);
