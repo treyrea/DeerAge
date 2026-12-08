@@ -47,6 +47,7 @@ import { AnnotatedImage } from "../components/AnnotatedImage";
 import { ManualPointCounter } from "../components/ManualPointCounter";
 import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
+import { RackTrapWarning } from "../components/RackTrapWarning";
 import { PoseWhy } from "../components/PoseWhy";
 import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { keptFromResult } from "../lib/own-reads";
@@ -637,6 +638,7 @@ export const ResultsScreen = () => {
                   {honestPoints ? (
                     <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginTop: 6 }}>{honestPoints}</Text>
                   ) : null}
+                  <RackTrapWarning color="#F5F5DC" />
                 </View>
               ) : (
                 <Pressable
@@ -694,6 +696,7 @@ export const ResultsScreen = () => {
             ) : (
               <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
             )}
+            <RackTrapWarning />
             <RackSoftRow
               read={rackSoftRead({
                 measurementQuality: currentResult.explainableRackScore?.measurementQuality,
