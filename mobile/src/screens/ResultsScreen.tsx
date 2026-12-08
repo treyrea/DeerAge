@@ -282,23 +282,13 @@ export const ResultsScreen = () => {
   const rackScored = hasRealScore(score);
   const pointsKnown = hasCountedPoints(score);
   const itemized = hasAntlerMeasurements(score.measurements);
-  const netInches = getValue(score.netNonTypical);
   const categoryInches = getValue(score.recommendedCategory === "Typical" ? score.netTypical : score.netNonTypical);
-  const showNet = adjustedScore !== null || (rackScored && netInches > 0);
   const showCategoryNet = adjustedScore !== null || (rackScored && categoryInches > 0);
-  const rackHeadline = rackScoreHeadline({
-    scoreRange: currentResult.scoreRange,
-    fallbackInches: showNet ? (adjustedScore !== null ? adjustedScore : netInches) : null,
-  });
   const categoryHeadline = rackScoreHeadline({
     scoreRange: currentResult.scoreRange,
     fallbackInches: showCategoryNet ? (adjustedScore !== null ? adjustedScore : categoryInches) : null,
   });
-  const showRackNumber = rackHeadline.ranged || showNet;
   const showCategoryNumber = categoryHeadline.ranged || showCategoryNet;
-  const rackText = rackHeadline.ranged
-    ? rackHeadline.text
-    : (adjustedScore !== null ? adjustedScore.toFixed(1) : netInches.toFixed(1));
   const categoryText = categoryHeadline.ranged
     ? categoryHeadline.text
     : (adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1));
@@ -563,44 +553,6 @@ export const ResultsScreen = () => {
               <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
             </View>
 
-            {/* Rack Score */}
-            <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-sm" style={{ color: "#E5D4B8", flexShrink: 1 }}>Rack Score (Boone &amp; Crockett)</Text>
-                {adjustedScore !== null && !rackHeadline.ranged && (
-                  <View className="px-2 py-0.5 rounded" style={{ backgroundColor: "#D4AF37" }}>
-                    <Text className="text-xs font-bold" style={{ color: "#1f2937" }}>Adjusted</Text>
-                  </View>
-                )}
-              </View>
-              <View className="flex-row items-baseline">
-                <Text
-                  className="text-3xl font-bold text-white"
-                  style={{ flexShrink: 1 }}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
-                  {showRackNumber ? rackText : NOT_SCORED}
-                </Text>
-                {showRackNumber ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
-              </View>
-              {showRackNumber && !showCategoryNumber ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
-              <RackSoftRow
-                read={rackSoftRead({
-                  measurementQuality: currentResult.explainableRackScore?.measurementQuality,
-                  angleQuality: currentResult.explainableRackScore?.angleQuality,
-                  headPosition: currentResult.explainableAge?.headPosition,
-                  net: score.netNonTypical,
-                })}
-              />
-              {adjustedScore !== null && showNet && !rackHeadline.ranged && (
-                <Text className="text-xs mt-1" style={{ color: "#D4AF37" }}>
-                  Original AI: {netInches.toFixed(1)}&quot; • Adjusted for {manualCount} points
-                </Text>
-              )}
-            </View>
-
             {/* Tine Count */}
             <View className="mb-4">
               <View className="flex-row items-center justify-between mb-1">
@@ -663,6 +615,14 @@ export const ResultsScreen = () => {
               <Text className="text-white/80 text-xl ml-2">inches</Text>
             </View>
             <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
+            <RackSoftRow
+              read={rackSoftRead({
+                measurementQuality: currentResult.explainableRackScore?.measurementQuality,
+                angleQuality: currentResult.explainableRackScore?.angleQuality,
+                headPosition: currentResult.explainableAge?.headPosition,
+                net: score.netNonTypical,
+              })}
+            />
             {canAddMoreAngles({ angleCount: currentResult.angleCount, imageUri: currentResult.capturedFrames?.[0]?.imageUri }) ? (
               <Pressable
                 testID="add-angles"
