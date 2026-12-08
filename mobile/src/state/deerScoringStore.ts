@@ -15,7 +15,7 @@ import {
   ExplainableAgeEstimation,
   PropertyRules,
 } from "../types/deer-scoring";
-import { fuseMultiFrameMeasurements, generateExplainableRackScoring, lastProxyAgeYears, lastProxyGrossScore, lastProxyPointCount, lastProxyScale, lastProxyScoreRange, lastScoreJobId, lastShotReceipt } from "../api/deer-analysis";
+import { fuseMultiFrameMeasurements, generateExplainableRackScoring, lastProxyAgeYears, lastProxyAngleQuality, lastProxyAngleReason, lastProxyGrossScore, lastProxyPointCount, lastProxyScale, lastProxyScoreRange, lastScoreJobId, lastShotReceipt } from "../api/deer-analysis";
 import { consumeScanFollowUp, peekScanFollowUp } from "../lib/scan-follow-up";
 import { angleScoreMatches, consumeAngleScore, distinctAngleCount, peekAngleScore } from "../lib/score-angles";
 import { createAgeResult } from "../lib/age-result";
@@ -491,6 +491,8 @@ export const useDeerScoringStore = create<DeerScoringState>()(
         score,
         scoreRange: lastProxyScoreRange ?? undefined,
         pointCount: lastProxyPointCount ?? undefined,
+        angleQuality: lastProxyAngleQuality ?? undefined,
+        angleReason: lastProxyAngleReason ?? undefined,
         scale,
         age,
         explainableRackScore, // New: explainable rack scoring data

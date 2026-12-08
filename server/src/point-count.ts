@@ -53,7 +53,7 @@ export function readRackAngle(value: unknown): RackAngle | null {
   if (text === "head_on" || text === "headon" || text === "front") return "head_on";
   if (text === "quartering_toward" || text === "quartering_to" || text === "quartering") return "quartering_toward";
   if (text === "quartering_away" || text === "quartering_from") return "quartering_away";
-  if (text === "overhead" || text === "elevated" || text === "tree_stand" || text === "treestand") return "overhead";
+  if (text === "overhead" || text === "elevated" || text === "tree_stand" || text === "treestand" || text === "top_down" || text === "topdown") return "overhead";
   if (text === "rear" || text === "behind" || text === "from_behind") return "rear";
   return null;
 }

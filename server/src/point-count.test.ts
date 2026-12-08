@@ -90,13 +90,13 @@ test("a score without an angle stays a plain score, and the gross band does not 
   const old = scoreFrom(`FINAL {"deer_present":"YES","gross":195,"spread":16,"beams":{"left":24,"right":26},"tines":{"left":{"g1":6},"right":{"g1":6}},"mass":{"left":{"h1":4},"right":{"h1":4}}}`, false);
   assert.ok(old && typeof old === "object");
   assert.equal(old.grossScore, 195);
-  assert.deepEqual(old.scoreRange, { low: 183, high: 207 });
+  assert.deepEqual(old.scoreRange, { low: 172, high: 218 });
   assert.equal("pointCount" in old, false);
 
   const next = scoreFrom(`FINAL {"deer_present":"YES","gross":195,"spread":16,"beams":{"left":24,"right":26},"tines":{"left":{"g1":6},"right":{"g1":6}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"broadside_left","near":"left"},"seen":{"left":6,"right":6}}`, false);
   assert.ok(next && typeof next === "object");
   assert.equal(next.grossScore, 195);
-  assert.deepEqual(next.scoreRange, { low: 183, high: 207 });
+  assert.deepEqual(next.scoreRange, { low: 172, high: 218 });
   const count = next.pointCount as { range: { min: number; max: number }; note: string; angle: string };
   assert.equal(count.angle, "broadside_left");
   assert.deepEqual(count.range, { min: 10, max: 12 });

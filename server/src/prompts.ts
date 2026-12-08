@@ -67,6 +67,8 @@ velvet: true if the rack is in velvet.
 cropped: true if the frame cuts off part of the rack.
 brush: true if brush, a branch, or the body hides tines.
 seen: points you can actually see on each side. A main beam tip counts as one, and so does each tine you can see. A hidden side is 0. Do not count a tine you only estimated.
+lying: true if the buck is on its side and an antler is hidden.
+beams: both, one, or end. both means both main beams show. one means a beam is hidden behind the other. end means a beam points at or away from the camera.
 Broadside: the near side is reliable, the far side is hidden, and inside spread is a guess.
 Head-on: spread and the point count on both sides are good. Tine and beam lengths are foreshortened, and G2 and G3 overlap.
 Quartering toward or away: one side is foreshortened and the other is partly hidden.
@@ -74,7 +76,7 @@ Overhead, such as from a tree stand: spread and beam curve are good, and tine he
 Rear: like head-on, but the brow tines are usually hidden.
 
 End with one line and nothing after it:
-FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4,"g2":8},"right":{"g1":4,"g2":8}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"broadside_left","near":"left","velvet":false,"cropped":false,"brush":false},"seen":{"left":3,"right":0}}`;
+FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4,"g2":8},"right":{"g1":4,"g2":8}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"broadside_left","near":"left","velvet":false,"cropped":false,"brush":false,"lying":false,"beams":"both"},"seen":{"left":3,"right":0}}`;
 }
 
 export function fastAgePrompt(minimum: number): string {

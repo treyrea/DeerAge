@@ -504,6 +504,11 @@ export interface DeerScoringResult {
    */
   scoreRange?: { low: number; high: number };
 
+  /** Missing on older saves. Those stay a normal range. */
+  angleQuality?: "good" | "poor";
+  /** Why a poor angle cannot support a confident score. */
+  angleReason?: string;
+
   /**
    * What the photo could show of the rack. Absent on scans saved before this,
    * which keep the single tine count.

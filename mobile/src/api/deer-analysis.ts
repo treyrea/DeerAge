@@ -25,6 +25,9 @@ export let lastProxyAgeYears: number | null = null;
 export let lastProxyGrossScore: number | null = null;
 /** Photo band from the server. Null when the payload has no usable range. */
 export let lastProxyScoreRange: RackScoreRange | null = null;
+/** Poor when the angle gate says the photo cannot support a confident score. */
+export let lastProxyAngleQuality: "good" | "poor" | null = null;
+export let lastProxyAngleReason: string | null = null;
 /** Point read from the server. Null when the payload has no angle. */
 export let lastProxyPointCount: StoredPointCount | null = null;
 export let lastScoreJobId: string | null = null;
@@ -90,6 +93,8 @@ function storedPointCount(raw: unknown): StoredPointCount | null {
 function toMeasurements(result: Record<string, unknown>): AntlerMeasurements {
   lastProxyScoreRange = readScoreRange(result.scoreRange);
   lastProxyPointCount = storedPointCount(result.pointCount);
+  lastProxyAngleQuality = result.angleQuality === "poor" ? "poor" : result.angleQuality === "good" ? "good" : null;
+  lastProxyAngleReason = typeof result.angleReason === "string" && result.angleReason.trim() ? result.angleReason.trim() : null;
   const source = result;
   const beams = (source.beams ?? {}) as Record<string, unknown>;
   const tines = (source.tines ?? {}) as Record<string, unknown>;
@@ -150,6 +155,8 @@ export async function fuseMultiFrameMeasurements(
   lastProxyGrossScore = null;
   lastProxyScoreRange = null;
   lastProxyPointCount = null;
+  lastProxyAngleQuality = null;
+  lastProxyAngleReason = null;
   lastScoreJobId = null;
   if (frames.length === 0) {
     throw new AnalysisError("zero_frames");

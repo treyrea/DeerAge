@@ -439,7 +439,11 @@ export const HistoryDetailScreen = () => {
                   showScoreNumber ? <ScoreEstimateNote viewpoints={result.angleCount} color="#FFFFFF" /> : null
                 )}
                 <Text className="text-white/70 text-sm mt-3">
-                  {scoreHeadline.ranged ? "Rack Score (Boone & Crockett)" : `Net ${score.recommendedCategory} Score`}
+                  {result.angleQuality === "poor"
+                    ? "Rough estimate"
+                    : scoreHeadline.ranged
+                      ? "Rack Score (Boone & Crockett)"
+                      : `Net ${score.recommendedCategory} Score`}
                 </Text>
               </View>
 

@@ -54,6 +54,7 @@ import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
 import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
 import { pointHeadline, pointNote, showsPointRange } from "../lib/tine-count";
+import { BETTER_PHOTO_TITLE, RETAKE_SENTENCE, ROUGH_LABEL, SEE_ROUGH_LABEL } from "../lib/angle-quality";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
@@ -90,6 +91,7 @@ export const ResultsScreen = () => {
   const [adjustedScore, setAdjustedScore] = useState<number | null>(null);
   const [adjustedScoreExplanation, setAdjustedScoreExplanation] = useState<string | null>(null);
   const [avgMissedTineLength, setAvgMissedTineLength] = useState<number | null>(null);
+  const [showRough, setShowRough] = useState(false);
 
   // Collapsible section states - default collapsed for cleaner UI
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
@@ -158,6 +160,7 @@ export const ResultsScreen = () => {
 
   useEffect(() => {
     if (!currentResult?.analysisId) return;
+    setShowRough(false);
     softPulse();
   }, [currentResult?.analysisId]);
 
@@ -194,6 +197,15 @@ export const ResultsScreen = () => {
     setAnalysisMode("age");
     if (huntConfirmedToday(useHunterProfile.getState())) navigation.navigate("Camera");
     else navigation.navigate("ModeSelect", { mode: "age" });
+    clearCurrentResult();
+  };
+
+  const retakeRack = () => {
+    softPulse();
+    setHasSaved(false);
+    setAnalysisMode("score");
+    if (huntConfirmedToday(useHunterProfile.getState())) navigation.navigate("Camera");
+    else navigation.navigate("ModeSelect", { mode: "score" });
     clearCurrentResult();
   };
 
@@ -299,6 +311,7 @@ export const ResultsScreen = () => {
   const honestPoints = showHonestPoints ? pointHeadline(currentResult.pointCount, displayedPointCount) : null;
   const honestNote = pointNote(currentResult.pointCount, manualOverride);
   const pointRangeShown = showsPointRange(currentResult.pointCount);
+  const poorPhoto = currentResult.angleQuality === "poor";
   const asideScore = labeledNet != null && !currentResult.scoreRange && !pointRangeShown
     ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call`
     : undefined;
@@ -594,7 +607,49 @@ export const ResultsScreen = () => {
 
           </View>
 
-          {/* Overall Score Card */}
+          {/* A poor angle asks for a retake instead of a confident score. */}
+          {poorPhoto ? (
+            <View testID="better-photo" style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 24, marginBottom: 24 }}>
+              <Text style={{ color: "#F5F5DC", fontSize: 28, lineHeight: 34, fontWeight: "800" }}>{BETTER_PHOTO_TITLE}</Text>
+              <Text style={{ color: "#F5F5DC", fontSize: 17, lineHeight: 24, marginTop: 10 }}>{RETAKE_SENTENCE}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Retake"
+                onPress={retakeRack}
+                style={{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: "#D4AF37", alignItems: "center", justifyContent: "center" }}
+              >
+                <Text style={{ color: "#1f2937", fontSize: 17, fontWeight: "800" }}>Retake</Text>
+              </Pressable>
+              {showRough ? (
+                <View style={{ marginTop: 18 }}>
+                  <Text style={{ color: "#E5D4B8", fontSize: 14, fontWeight: "700" }}>{ROUGH_LABEL}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 6 }}>
+                    <Text
+                      style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800", flexShrink: 1 }}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
+                      {categoryText || "\u2014"}
+                    </Text>
+                    <Text style={{ color: "#E5D4B8", fontSize: 18, marginLeft: 8 }}>inches</Text>
+                  </View>
+                  {honestPoints ? (
+                    <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginTop: 6 }}>{honestPoints}</Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={SEE_ROUGH_LABEL}
+                  onPress={() => setShowRough(true)}
+                  style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}
+                >
+                  <Text style={{ color: "#E5D4B8", fontSize: 16, fontWeight: "700" }}>{SEE_ROUGH_LABEL}</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
           <View testID="rack-score-hero" className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-6 mb-6">
             {showCategoryNumber ? (
             <>
@@ -676,6 +731,7 @@ export const ResultsScreen = () => {
               </>
             )}
           </View>
+          )}
 
           {rackScored ? (
           <>

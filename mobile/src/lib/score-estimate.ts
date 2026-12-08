@@ -1,8 +1,8 @@
 /**
  * Copy and headline for a photo B&C score. A burst is one viewpoint.
  *
- * The server scoreRange is round(gross * 0.94) through round(gross * 1.06):
- * a fixed ±6% of the gross, about 12% wide (24 inches on a 195 gross).
+ * A good photo's scoreRange is round(gross * 0.88) through round(gross * 1.12):
+ * a symmetric ±12% of the gross. A poor angle uses the rough width and is labelled rough.
  * It is not a measured error bar, and extra photos do not narrow it.
  * The headline shows that band because one photo cannot support a single net.
  * A missing or unusable band falls back to the single number older scans show.
@@ -11,7 +11,7 @@
 export const ONE_ANGLE_LINE = "One photo gives a range. A tape gives the exact score.";
 export const MULTI_PHOTO_LINE = "These photos give a range. A tape gives the exact score.";
 
-/** Wider than this, relative to the midpoint, is not the ±6% formula. */
+/** Wider than this, relative to the midpoint, is not a photo band we will show. */
 const MAX_RANGE_WIDTH_RATIO = 0.5;
 
 export interface RackScoreRange {

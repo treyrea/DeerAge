@@ -79,6 +79,8 @@ export function withSessionCompanion(result: DeerScoringResult, peer: DeerScorin
       score: peer.score,
       scoreRange: peer.scoreRange,
       pointCount: peer.pointCount,
+      angleQuality: peer.angleQuality,
+      angleReason: peer.angleReason,
       explainableRackScore: peer.explainableRackScore,
       scoreJobId: peer.scoreJobId,
       angleCount: peer.angleCount,
@@ -100,6 +102,8 @@ export function companionHistoryPatch(peer: DeerScoringResult): Partial<DeerScor
   if (peer.score && hasRealScore(peer.score)) patch.score = peer.score;
   if (peer.scoreRange) patch.scoreRange = peer.scoreRange;
   if (peer.pointCount) patch.pointCount = peer.pointCount;
+  if (peer.angleQuality) patch.angleQuality = peer.angleQuality;
+  if (peer.angleReason) patch.angleReason = peer.angleReason;
   if (peer.explainableAge) patch.explainableAge = peer.explainableAge;
   if (peer.explainableRackScore) patch.explainableRackScore = peer.explainableRackScore;
   if (peer.scoreJobId) patch.scoreJobId = peer.scoreJobId;
