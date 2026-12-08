@@ -64,13 +64,13 @@ describe("Meta config plugin", () => {
     });
   });
 
-  it("ships 1.0.12 and lets the first JS launch apply an update, not native startup", () => {
+  it("ships 1.0.13 and lets the first JS launch apply an update, not native startup", () => {
     delete process.env.FACEBOOK_APP_ID;
     delete process.env.FACEBOOK_CLIENT_TOKEN;
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const config = loadConfig();
     warn.mockRestore();
-    expect(config.expo.version).toBe("1.0.12");
+    expect(config.expo.version).toBe("1.0.13");
     expect(config.expo.runtimeVersion).toEqual({ policy: "appVersion" });
     expect(config.expo.updates).toMatchObject({
       enabled: true,
