@@ -30,6 +30,11 @@ export function cappedPointRange(range: { min?: number; max?: number } | null | 
   return { min: max - 2, max };
 }
 
+export function showsPointRange(count: StoredPointCount | null | undefined): boolean {
+  const range = cappedPointRange(count?.range);
+  return Boolean(range && range.max > range.min);
+}
+
 export function pointHeadline(count: StoredPointCount | null | undefined, fallback: number | null): string | null {
   const range = cappedPointRange(count?.range);
   if (range && range.max > range.min) return `${range.min}–${range.max} points`;

@@ -12,6 +12,16 @@
   <body>
     <div id="root"></div>
     <script src="/confidence-preview-data.js"></script>
+    <script>
+      if (new URLSearchParams(location.search).get("frame") === "results") {
+        const started = Date.now();
+        const timer = setInterval(function () {
+          const hero = document.querySelector("[data-testid='rack-score-hero']");
+          if (hero && location.search.indexOf("scroll=hero") !== -1) hero.scrollIntoView({ block: "start" });
+          if (hero || Date.now() - started > 8000) clearInterval(timer);
+        }, 200);
+      }
+    </script>
     <script src="/preview-index.ts.bundle?platform=web&dev=true&hot=false&lazy=true&transform.engine=hermes&transform.routerRoot=app&unstable_transformProfile=hermes-stable"></script>
   </body>
 </html>

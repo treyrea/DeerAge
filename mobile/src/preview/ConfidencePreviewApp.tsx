@@ -26,6 +26,7 @@ import { useRemoteConfig } from "../state/remoteConfig";
 import { liveConfig } from "./live-config";
 import { BLIND } from "../utils/blind-verdict";
 import { featureFrame } from "./FeatureFrames";
+import { ResultsScorePreview } from "./ResultsScorePreview";
 import type { BodyFeatureOverlay } from "../types/deer-scoring";
 
 const BUCK = require("../../assets/sample-buck.jpg") as number;
@@ -318,7 +319,9 @@ export function ConfidencePreviewApp() {
   if (!ready || (readUrl && !read)) return <View testID="confidence-preview-loading" style={{ flex: 1, backgroundColor: "#121410" }} />;
 
   const featured = featureFrame(frame, previewAlbum(photo), read);
-  const body = featured
+  const body = frame === "results"
+    ? <ResultsScorePreview photo={photo} />
+    : featured
     ?? (frame === "paywall"
       ? <PaywallFrame read={read} photo={photo} />
       : frame === "rack"

@@ -53,7 +53,7 @@ import { keptFromResult } from "../lib/own-reads";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
 import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
-import { pointHeadline, pointNote } from "../lib/tine-count";
+import { pointHeadline, pointNote, showsPointRange } from "../lib/tine-count";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
@@ -298,6 +298,10 @@ export const ResultsScreen = () => {
   const showHonestPoints = Boolean(currentResult.pointCount) && !manualOverride;
   const honestPoints = showHonestPoints ? pointHeadline(currentResult.pointCount, displayedPointCount) : null;
   const honestNote = pointNote(currentResult.pointCount, manualOverride);
+  const pointRangeShown = showsPointRange(currentResult.pointCount);
+  const asideScore = labeledNet != null && !currentResult.scoreRange && !pointRangeShown
+    ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call`
+    : undefined;
 
   const handleNewScore = () => {
     softPulse();
@@ -380,7 +384,7 @@ export const ResultsScreen = () => {
 
       <ScrollView ref={scrollViewRef} className="flex-1" contentContainerStyle={{ paddingBottom: 100 }}>
         <View className="px-6 py-6">
-          {rackScored && pointsKnown && currentResult.capturedFrames?.[0]?.imageUri ? (
+          {rackScored && pointsKnown && !showCategoryNumber && currentResult.capturedFrames?.[0]?.imageUri ? (
             <ShareableResultCard
               compact
               data={{
@@ -418,7 +422,7 @@ export const ResultsScreen = () => {
           )}
 
           {/* Manual Count Suggestion Banner - Show when AI count is symmetrical (AI tends to impose symmetry) */}
-          {rackScored && pointsKnown && !showManualCounter && !manualOverride && score.measurements.leftSidePoints === score.measurements.rightSidePoints && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
+          {rackScored && pointsKnown && !pointRangeShown && !showManualCounter && !manualOverride && score.measurements.leftSidePoints === score.measurements.rightSidePoints && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
             <Pressable
               onPress={() => {
                 softPulse();
@@ -459,7 +463,7 @@ export const ResultsScreen = () => {
               freeRetake={freeRetake}
               hideCall
               hideAge
-              scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
+              scoreLabel={asideScore}
               ageLabel={currentResult.explainableAge?.ageLabel}
               isRange={currentResult.explainableAge?.isRange}
               reportedCues={cuesForLean(currentResult.explainableAge)}
@@ -473,7 +477,7 @@ export const ResultsScreen = () => {
             snapshot={{
               fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall,
               ageYears: currentResult.explainableAge?.estimatedAgeYears,
-              grossScore: labeledNet ?? undefined,
+              grossScore: asideScore ? labeledNet ?? undefined : undefined,
               leaseMinimum,
             }}
           />
@@ -492,7 +496,7 @@ export const ResultsScreen = () => {
               fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
               fieldCallNote: currentResult.explainableAge?.fieldCallNote || currentResult.shotReceipt?.summary.fieldCallNote || "",
               cues: currentResult.shotReceipt?.summary.cues ?? [],
-              scoreLabel: labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : null,
+              scoreLabel: asideScore ?? null,
               huntLabel: activeHunt(useHunterProfile.getState()).label,
             }}
             onNeedPlan={() => navigation.navigate("TierPaywall", { reason: "records" })}
@@ -591,7 +595,7 @@ export const ResultsScreen = () => {
           </View>
 
           {/* Overall Score Card */}
-          <View className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-6 mb-6">
+          <View testID="rack-score-hero" className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-6 mb-6">
             {showCategoryNumber ? (
             <>
             <View className="flex-row items-center justify-between mb-4">
@@ -787,9 +791,11 @@ export const ResultsScreen = () => {
             iconColor="#D4AF37"
             isExpanded={expandedSections.scoreBreakdown}
             onToggle={() => toggleSection("scoreBreakdown")}
-            summary={adjustedScore !== null
-              ? `Adjusted Net: ${adjustedScore.toFixed(1)}″ (AI: ${formatScore(score.netNonTypical)}″)`
-              : `Net: ${formatScore(score.netTypical)}″ typical • ${formatScore(score.netNonTypical)}″ non-typical`}
+            summary={pointRangeShown || currentResult.scoreRange
+              ? "Beams, tines, and spread"
+              : adjustedScore !== null
+                ? `Adjusted Net: ${adjustedScore.toFixed(1)}″ (AI: ${formatScore(score.netNonTypical)}″)`
+                : `Net: ${formatScore(score.netTypical)}″ typical • ${formatScore(score.netNonTypical)}″ non-typical`}
           >
             <View className="-mt-2">
               {adjustedScore !== null && (

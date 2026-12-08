@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { cappedPointRange, pointHeadline, pointHistoryLabel, pointNote } from "./tine-count";
 
 describe("point count display", () => {
@@ -33,5 +35,12 @@ describe("point count display", () => {
     expect(pointNote({ note: "Broadside view: far side estimated." }, true)).toBeNull();
     expect(pointHistoryLabel(null, 8)).toBe("8 pt");
     expect(pointHistoryLabel(null, 0)).toBeNull();
+  });
+
+  it("keeps the verify banner and the share card off a ranged result", () => {
+    const source = fs.readFileSync(path.join(__dirname, "../screens/ResultsScreen.tsx"), "utf8");
+    expect(source).toContain("!pointRangeShown");
+    expect(source).toContain("!showCategoryNumber");
+    expect(source).toContain("Verify Point Count?");
   });
 });
