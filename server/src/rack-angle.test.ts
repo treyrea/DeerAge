@@ -30,8 +30,10 @@ test("the angle check uses the fast model, low reasoning, a 12s cap, and a small
   assert.equal(RACK_ANGLE_ROLE, "fast");
   assert.equal(RACK_ANGLE_EFFORT, "low");
   assert.equal(RACK_ANGLE_TIMEOUT_MS, 12_000);
-  assert.equal(RACK_ANGLE_MAX_TOKENS, 64);
-  assert.equal(RACK_ANGLE_PROMPT, 'Reply with JSON only: {"angle":"eye-level"|"quartering"|"overhead"|"side-lying"}');
+  assert.equal(RACK_ANGLE_MAX_TOKENS, 512);
+  assert.equal(RACK_ANGLE_PROMPT.endsWith('Reply with JSON only: {"angle":"eye-level"|"quartering"|"overhead"|"side-lying"}'), true);
+  assert.match(RACK_ANGLE_PROMPT, /side-lying: the deer is on its side with one antler hidden or blocked\./);
+  assert.match(RACK_ANGLE_PROMPT, /both antlers visible at eye level is not side-lying/);
   const saved = process.env.FAST_MODEL;
   delete process.env.FAST_MODEL;
   try {

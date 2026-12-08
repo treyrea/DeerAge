@@ -7,7 +7,13 @@
 import { callModel, modelFor, parseFinal, type ModelCall } from "./gateway.js";
 import { angleGateFrom } from "./score-range.js";
 
-export const RACK_ANGLE_PROMPT = 'Reply with JSON only: {"angle":"eye-level"|"quartering"|"overhead"|"side-lying"}';
+export const RACK_ANGLE_PROMPT =
+  'What angle is this deer photo taken from? '
+  + 'side-lying: the deer is on its side with one antler hidden or blocked. '
+  + 'A bedded or lying deer with both antlers visible at eye level is not side-lying; '
+  + 'answer eye-level or quartering for it. '
+  + 'overhead: the photo is taken from above the deer. '
+  + 'Reply with JSON only: {"angle":"eye-level"|"quartering"|"overhead"|"side-lying"}';
 
 /** The fast role. openai/gpt-5.6-sol unless FAST_MODEL overrides it. */
 export const RACK_ANGLE_ROLE = "fast" as const;
@@ -17,8 +23,8 @@ export const RACK_ANGLE_EFFORT = "low" as const;
 
 export const RACK_ANGLE_TIMEOUT_MS = 12_000;
 
-/** Small on purpose. The reply is one JSON object. */
-export const RACK_ANGLE_MAX_TOKENS = 64;
+/** Room for reasoning plus the one JSON object. At 64, reasoning used the cap and cut the reply off (unknown). */
+export const RACK_ANGLE_MAX_TOKENS = 512;
 
 export interface RackAngleRead {
   quality: "good" | "poor" | "unknown";
