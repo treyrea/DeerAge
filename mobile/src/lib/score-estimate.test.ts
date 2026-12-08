@@ -134,18 +134,18 @@ describe("softer rack read", () => {
   });
 });
 
-/** Good-photo band the scoring API writes: round(gross * 0.88) to round(gross * 1.12). */
+/** Good-photo band the scoring API writes: round(gross * 0.94) to round(gross * 1.14). */
 function formulaRange(gross: number): { low: number; high: number } {
-  return { low: Math.round(gross * 0.88), high: Math.round(gross * 1.12) };
+  return { low: Math.round(gross * 0.94), high: Math.round(gross * 1.14) };
 }
 
 describe("server score range", () => {
-  it("shows the ±12% band for a 195 gross as 172–218 and drops the single net", () => {
+  it("shows the -6% / +14% band for a 195 gross as 183–222 and drops the single net", () => {
     const range = formulaRange(195);
-    expect(range).toEqual({ low: 172, high: 218 });
-    expect(195 - range.low).toBe(range.high - 195);
+    expect(range).toEqual({ low: 183, high: 222 });
+    expect(195 - range.low).toBeLessThan(range.high - 195);
     const shown = rackScoreHeadline({ scoreRange: range, fallbackInches: 193 });
-    expect(shown).toEqual({ text: "172–218", ranged: true });
+    expect(shown).toEqual({ text: "183–222", ranged: true });
     expect(shown.text).not.toBe("193.0");
   });
 
@@ -191,7 +191,7 @@ describe("server score range", () => {
       scoreRange: formulaRange(195),
       fallbackInches: 193,
       points: 8,
-    })).toBe("172–218 in · 8 pt");
+    })).toBe("183–222 in · 8 pt");
     expect(rackHistoryLine({ scoreRange: { low: 183.4, high: 206.6 }, points: 0 })).toBe("183–207 in");
   });
 });

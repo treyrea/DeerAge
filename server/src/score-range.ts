@@ -1,17 +1,23 @@
 /**
  * Inch band for a photo score.
- * Good and unknown angles use RANGE_PCT_GOOD, even on both sides of the gross.
- * Poor angles use RANGE_PCT_ROUGH and are labelled rough by the app.
+ * A good or unknown angle uses RANGE_LOW_PCT below the gross and RANGE_HIGH_PCT above it.
+ * A poor angle uses RANGE_PCT_ROUGH on both sides and is labelled rough by the app.
  * This does not adjust the gross itself.
  */
 
-/** Even half-width of a good photo's score range. ±12% of the gross. */
-export const RANGE_PCT_GOOD = 0.12;
+/**
+ * How far a good score sits under the gross.
+ * Chosen Dec 8 from 42 eye-level scans of 14 taped bucks, covering 34/42
+ * (same as +/-12% but 4 points narrower; bigger racks read low).
+ */
+export const RANGE_LOW_PCT = 0.06;
+
+/** How far a good score sits over the gross. */
+export const RANGE_HIGH_PCT = 0.14;
 
 /** Even half-width of a poor photo's rough estimate. ±20% of the gross. */
 export const RANGE_PCT_ROUGH = 0.2;
 
-import { readRackAngle, type RackAngle } from "./point-count.js";
 
 export type AngleQuality = "good" | "poor";
 
@@ -29,16 +35,17 @@ function word(value: unknown): string {
   return String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
 
-function flag(value: unknown): boolean {
-  return value === true || value === "true" || value === "yes" || value === "YES";
-}
-
-/** Symmetric percent band, rounded to the nearest inch. */
+/** Percent band, rounded to the nearest inch. Good photos are -6% / +14%. */
 export function inchBand(gross: number, quality: AngleQuality): { low: number; high: number } {
-  const span = quality === "poor" ? RANGE_PCT_ROUGH : RANGE_PCT_GOOD;
+  if (quality === "poor") {
+    return {
+      low: Math.round(gross * (1 - RANGE_PCT_ROUGH)),
+      high: Math.round(gross * (1 + RANGE_PCT_ROUGH)),
+    };
+  }
   return {
-    low: Math.round(gross * (1 - span)),
-    high: Math.round(gross * (1 + span)),
+    low: Math.round(gross * (1 - RANGE_LOW_PCT)),
+    high: Math.round(gross * (1 + RANGE_HIGH_PCT)),
   };
 }
 
@@ -52,26 +59,13 @@ function poor(reason: string): AngleGate {
  */
 export function angleGateFrom(parsed: Record<string, unknown> | null | undefined): AngleGate {
   const view = asRecord(parsed?.view);
-  if (!parsed || (!view && parsed.angle == null && parsed.lying == null && parsed.beamsSeen == null)) {
-    return { quality: "good", reason: null };
+  const raw = word(view?.angle ?? parsed?.angle);
+  if (!raw) return { quality: "good", reason: null };
+  if (raw === "overhead" || raw === "top_down" || raw === "topdown" || raw === "elevated") {
+    return poor("This photo is from above.");
   }
-  const rawAngle = word(view?.angle ?? parsed.angle);
-  const angle = readRackAngle(rawAngle);
-  const beams = word(view?.beams ?? parsed.beamsSeen);
-  const lying = flag(view?.lying ?? parsed.lying);
-  if (lying || rawAngle === "side_lying" || rawAngle === "sidelying") return poor("The deer is lying on its side and an antler is hidden.");
-  if (angle === "overhead") return poor("This photo is from above.");
-  if (angle === "rear") return poor("The beams point away from the camera.");
-  if (beams === "end" || beams === "at" || beams === "away") return poor("A beam points at the camera.");
-  if (beams === "one" || beams === "hidden") return poor("One beam is hidden.");
-  if (!angle && !beams && !lying) return { quality: "good", reason: null };
+  if (raw === "side_lying" || raw === "sidelying") {
+    return poor("The deer is lying on its side and an antler is hidden.");
+  }
   return { quality: "good", reason: null };
-}
-
-export function isEyeLevel(angle: RackAngle | null): boolean {
-  return angle === "broadside_left"
-    || angle === "broadside_right"
-    || angle === "head_on"
-    || angle === "quartering_toward"
-    || angle === "quartering_away";
 }

@@ -58,25 +58,10 @@ NO only when no whitetail and no mule deer is visible at all. A person, a child,
 YES when any whitetail or mule deer is visible, including a doe, a fawn, or a buck, even if it is partly hidden, cropped, distant, dark, blurry, bedded, or on a night trail camera. If you are unsure, answer YES. Use CANT_TELL only when the frame is blank.
 When deer_present is NO, do not estimate inches. End with this line and nothing after it:
 FINAL {"deer_present":"NO"}
-When deer_present is YES or CANT_TELL, what would this buck score, gross Boone and Crockett inches? Give the inside spread, both main beam lengths, the tine lengths you can see, and four circumferences on each side. Lengths on a side you cannot see are estimates so the gross can be finished. Say what you are unsure about in a few sentences. The example is for a deer. Do not copy it for a person, a room, or a car.
-
-Then answer these checks. Do not guess one overall view.
-angle: broadside_left, broadside_right, head_on, quartering_toward, quartering_away, overhead, or rear.
-near: left or right, the side closer to the camera.
-velvet: true if the rack is in velvet.
-cropped: true if the frame cuts off part of the rack.
-brush: true if brush, a branch, or the body hides tines.
-seen: points you can actually see on each side. A main beam tip counts as one, and so does each tine you can see. A hidden side is 0. Do not count a tine you only estimated.
-lying: true if the buck is on its side and an antler is hidden.
-beams: both, one, or end. both means both main beams show. one means a beam is hidden behind the other. end means a beam points at or away from the camera.
-Broadside: the near side is reliable, the far side is hidden, and inside spread is a guess.
-Head-on: spread and the point count on both sides are good. Tine and beam lengths are foreshortened, and G2 and G3 overlap.
-Quartering toward or away: one side is foreshortened and the other is partly hidden.
-Overhead, such as from a tree stand: spread and beam curve are good, and tine height is compressed.
-Rear: like head-on, but the brow tines are usually hidden.
+When deer_present is YES or CANT_TELL, what would this buck score, gross Boone and Crockett inches? Give the inside spread, both main beam lengths, the tine lengths you can see, and four circumferences on each side. Say what you are unsure about in a few sentences. Also set view.angle to eye-level, quartering, overhead, or side-lying. The example is for a deer. Do not copy it for a person, a room, or a car.
 
 End with one line and nothing after it:
-FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4,"g2":8},"right":{"g1":4,"g2":8}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"broadside_left","near":"left","velvet":false,"cropped":false,"brush":false,"lying":false,"beams":"both"},"seen":{"left":3,"right":0}}`;
+FINAL {"deer_present":"YES","gross":150,"spread":16,"beams":{"left":22,"right":21},"tines":{"left":{"g1":4,"g2":8},"right":{"g1":4,"g2":8}},"mass":{"left":{"h1":4},"right":{"h1":4}},"view":{"angle":"eye-level"}}`;
 }
 
 export function fastAgePrompt(minimum: number): string {

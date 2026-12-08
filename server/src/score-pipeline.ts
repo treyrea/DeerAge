@@ -5,7 +5,6 @@
 
 import { callModel, GatewayError, parseFinal, type ModelCall } from "./gateway.js";
 import { deerPresentValue, readingIsNoDeer } from "./hydrogen/no-deer.js";
-import { pointCountFrom } from "./point-count.js";
 import { angleGateFrom, inchBand } from "./score-range.js";
 import { scorePromptForRequest } from "./score-angles.js";
 
@@ -29,7 +28,6 @@ export function scoreFrom(text: string, backup: boolean): Record<string, unknown
   const tines = asRecord(parsed.tines);
   const mass = asRecord(parsed.mass);
   const gross = Number(parsed.gross);
-  const pointCount = pointCountFrom(parsed);
   const gate = angleGateFrom(parsed);
   return {
     grossScore: gross,
@@ -42,7 +40,6 @@ export function scoreFrom(text: string, backup: boolean): Record<string, unknown
     scoreRange: inchBand(gross, gate.quality),
     angleQuality: gate.quality,
     ...(gate.reason ? { angleReason: gate.reason } : {}),
-    ...(pointCount ? { pointCount } : {}),
   };
 }
 

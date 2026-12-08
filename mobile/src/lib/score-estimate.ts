@@ -1,8 +1,8 @@
 /**
  * Copy and headline for a photo B&C score. A burst is one viewpoint.
  *
- * A good photo's scoreRange is round(gross * 0.88) through round(gross * 1.12):
- * a symmetric ±12% of the gross. A poor angle uses the rough width and is labelled rough.
+ * A good photo's scoreRange is round(gross * 0.94) through round(gross * 1.14):
+ * 6% under the gross and 14% over it. A poor angle uses the rough width and is labelled rough.
  * It is not a measured error bar, and extra photos do not narrow it.
  * The headline shows that band because one photo cannot support a single net.
  * A missing or unusable band falls back to the single number older scans show.
