@@ -37,10 +37,10 @@ describe("point count display", () => {
     expect(pointHistoryLabel(null, 0)).toBeNull();
   });
 
-  it("keeps the verify banner and the share card off a ranged result", () => {
+  it("keeps the inline verify banner and the share card off the rack result (v2: recount is the footer button)", () => {
     const source = fs.readFileSync(path.join(__dirname, "../screens/ResultsScreen.tsx"), "utf8");
-    expect(source).toContain("!pointRangeShown");
-    expect(source).toContain("!showCategoryNumber");
-    expect(source).toContain("Verify Point Count?");
+    expect(source).not.toContain("Verify Point Count?");
+    expect(source).not.toContain("<ShareableResultCard");
+    expect(source).toContain("Recount points");
   });
 });

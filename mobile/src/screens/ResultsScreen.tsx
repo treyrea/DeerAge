@@ -12,49 +12,33 @@ import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import { useHeardAboutResultLeave } from "../hooks/useHeardAboutResultLeave";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { useSubscriptionStore } from "../state/subscriptionStore";
-import { FieldCallCard } from "../components/FieldCallCard";
-import { cuesForLean } from "../lib/range-lean-cues";
-import { BEST_POSE_LABEL, hasPoseProblem, poseRead, showFreeRetake } from "../lib/pose-why";
+import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
 import { reportedAgeConfidence, sureLabel } from "../lib/low-confidence-retake";
-import { PreShotBar } from "../components/PreShotBar";
-import { WrongCallCard } from "../components/WrongCallCard";
 import { FreeScansLeft } from "../components/FreeScansLeft";
 import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
-import { LeaseManagerButton, shareRead } from "../components/LeaseManagerButton";
+import { shareRead } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
-import { GoldLink, GoldOutlineButton, RetakeButton, TextLink } from "../components/ResultActions";
-import { BodyCueMethod } from "../components/BodyCueMethod";
 import { activeHunt, huntConfirmedToday, useHunterProfile } from "../state/hunterProfile";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
-import { PointsRuleNote } from "../components/PointsRuleNote";
-import { ShareableResultCard } from "../components/ShareableResultCard";
 import { VerdictMark } from "../components/VerdictMark";
-import { ageCallFromClass, formatAgeClass } from "../utils/age-class";
+import { formatAgeClass } from "../utils/age-class";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { formatScore, hasAntlerMeasurements, hasCountedPoints, hasRealScore, meetsBooneAndCrockettMinimum, NOT_SCORED } from "../utils/boone-crockett-calculator";
 import { ConfidenceLevel, MeasurementRange } from "../types/deer-scoring";
 import { GestureDetector, Gesture } from "react-native-gesture-handler";
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
-import { AnnotatedImage } from "../components/AnnotatedImage";
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { ManualPointCounter } from "../components/ManualPointCounter";
 import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
-import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
-import { RackTrapWarning, RACK_TRAP_QUOTE } from "../components/RackTrapWarning";
-import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
-import { keptFromResult } from "../lib/own-reads";
-import { canAddMoreAngles } from "../lib/score-angles";
+import { ageCta, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { softPulse } from "../lib/haptics";
-import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
+import { SHARE_ESTIMATE_LINE, bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline } from "../lib/score-estimate";
 import { pointHeadline, pointNote, showsPointRange } from "../lib/tine-count";
-import { BETTER_PHOTO_TITLE, RETAKE_SENTENCE, ROUGH_LABEL, SEE_ROUGH_LABEL } from "../lib/angle-quality";
-import { RackSoftRow } from "../components/RackSoftRow";
-import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
 import { MIN_TAP, tapSquare } from "../theme/tap";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
@@ -365,13 +349,6 @@ export const ResultsScreen = () => {
     viewAngle: currentResult.explainableAge?.viewAngle,
     headPosition: currentResult.explainableAge?.headPosition,
   });
-  const agePose = poseRead({
-    viewAngle: currentResult.explainableAge?.viewAngle,
-    headPosition: currentResult.explainableAge?.headPosition,
-    confidence: currentResult.explainableAge?.overallConfidence,
-    ageLabel: currentResult.explainableAge?.ageLabel,
-    isRange: currentResult.explainableAge?.isRange,
-  });
   const openAgeRead = () => {
     const peer = peerInSession("score", currentResult.capturedFrames.map((frame) => frame.imageUri));
     if (!peer?.explainableAge) return;
@@ -417,30 +394,13 @@ export const ResultsScreen = () => {
 
       <ScrollView ref={scrollViewRef} className="flex-1" contentContainerStyle={{ paddingBottom: 100 }}>
         <View className="px-6 pt-3 pb-6">
-          {rackScored && pointsKnown && !showCategoryNumber && currentResult.capturedFrames?.[0]?.imageUri ? (
-            <ShareableResultCard
-              compact
-              data={{
-                type: "score",
-                imageUri: currentResult.capturedFrames[0].imageUri,
-                grossScore: typeof score.grossTypical === "number" ? score.grossTypical : score.grossTypical.average,
-                netScore: typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average,
-                scoreRange: currentResult.scoreRange,
-                pointCount: score.measurements.totalPoints + score.measurements.totalAbnormalPoints,
-                category: score.category,
-                confidence: reportedAgeConfidence(typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : null) ?? 0,
-                meetsMinimum: (typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average) >= 160,
-              }}
-            />
-          ) : null}
           {/* Deer Image with Pinch-to-Zoom */}
           {currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && currentResult.capturedFrames[0].imageUri && (
             <View className="mb-6">
               {!showManualCounter ? (
                 <ZoomableImage
                   imageUri={currentResult.capturedFrames[0].imageUri}
-                  call={shootOrPass ? (storedCall ?? cardRead.fieldCall) : undefined}
-                  ageLabel={displayedAge}
+                  pointBadge={pointsKnown ? `${displayedPointCount} POINTS` : undefined}
                 />
               ) : (
                 <ManualPointCounter
@@ -454,109 +414,49 @@ export const ResultsScreen = () => {
             </View>
           )}
           {/* A poor angle asks for a retake instead of a confident score. */}
-          {poorPhoto ? (
-            <View testID="better-photo" style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 24, marginBottom: 24 }}>
-              <Text style={{ color: "#F5F5DC", fontSize: 28, lineHeight: 34, fontWeight: "800" }}>{BETTER_PHOTO_TITLE}</Text>
-              <Text style={{ color: "#F5F5DC", fontSize: 17, lineHeight: 24, marginTop: 10 }}>{RETAKE_SENTENCE}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Retake"
-                onPress={retakeRack}
-                style={{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: "#D4AF37", alignItems: "center", justifyContent: "center" }}
-              >
-                <Text style={{ color: "#1f2937", fontSize: 17, fontWeight: "800" }}>Retake</Text>
-              </Pressable>
-              {showRough ? (
-                <View style={{ marginTop: 18 }}>
-                  <Text style={{ color: "#E5D4B8", fontSize: 14, fontWeight: "700" }}>{ROUGH_LABEL}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 6 }}>
-                    <Text
-                      style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800", flexShrink: 1 }}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.6}
-                    >
-                      {categoryText || "\u2014"}
-                    </Text>
-                    <Text style={{ color: "#E5D4B8", fontSize: 18, marginLeft: 8 }}>inches</Text>
+            <View testID="rack-score-hero" style={{ backgroundColor: "#16a34a", borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 10 }}>
+              {showCategoryNumber ? (
+                <>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "600", letterSpacing: 0.4 }}>{`B&C NET ${String(score.recommendedCategory ?? "").toUpperCase()}`.trim()}</Text>
+                    <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "700" }}>{score.overallConfidence} confidence</Text>
                   </View>
-                  {honestPoints ? (
-                    <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginTop: 6 }}>{honestPoints}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 2 }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 40, fontWeight: "800", flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{categoryText}</Text>
+                    <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 18, marginLeft: 6 }}>inches</Text>
+                                      </View>
+                  {pointsKnown ? (
+                    <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginTop: 2 }}>{honestPoints ?? `${displayedPointCount} points`}</Text>
                   ) : null}
-                  <RackTrapWarning color="#F5F5DC" />
-                </View>
+                  <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, lineHeight: 19, marginTop: 4 }}>{SHARE_ESTIMATE_LINE}</Text>
+                </>
               ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={SEE_ROUGH_LABEL}
-                  onPress={() => setShowRough(true)}
-                  style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}
-                >
-                  <Text style={{ color: "#E5D4B8", fontSize: 16, fontWeight: "700" }}>{SEE_ROUGH_LABEL}</Text>
-                </Pressable>
+                <>
+                  <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "600", letterSpacing: 0.4 }}>RACK SCORE</Text>
+                  <Text style={{ color: "#FFFFFF", fontSize: 40, fontWeight: "800" }}>{NOT_SCORED}</Text>
+                </>
               )}
             </View>
-          ) : (
-          <View testID="rack-score-hero" className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-4 mb-3">
-            {showCategoryNumber ? (
-            <>
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-white/80 text-sm font-medium">RECOMMENDED CATEGORY</Text>
-              <View className="flex-row items-center">
-                {adjustedScore !== null && !categoryHeadline.ranged && (
-                  <View className="px-2 py-0.5 rounded mr-2" style={{ backgroundColor: "#D4AF37" }}>
-                    <Text className="text-xs font-bold" style={{ color: "#1f2937" }}>Adjusted</Text>
-                  </View>
-                )}
-                <ConfidenceBadge confidence={score.overallConfidence} />
-              </View>
-            </View>
-            <Text className="text-white text-2xl font-bold mb-1">{score.recommendedCategory}</Text>
-            <View className="flex-row items-baseline">
-              <Text
-                className="text-white text-4xl font-bold"
-                style={{ flexShrink: 1 }}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.55}
-              >
-                {categoryText}
-              </Text>
-              <Text className="text-white/80 text-xl ml-2">inches</Text>
-            </View>
-            {honestPoints ? (
-              <Text
-                style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "700", marginTop: 4 }}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-              >
-                {honestPoints}
-              </Text>
-            ) : null}
-            <RackTrapWarning showQuote={false} />
-            <RackSoftRow
-              read={rackSoftRead({
-                measurementQuality: currentResult.explainableRackScore?.measurementQuality,
-                angleQuality: currentResult.explainableRackScore?.angleQuality,
-                headPosition: currentResult.explainableAge?.headPosition,
-                net: score.netNonTypical,
-              })}
-            />
-            <Text className="text-white/70 text-sm mt-2">
-              {categoryHeadline.ranged
-                ? "Rack Score (Boone & Crockett)"
-                : `${adjustedScore !== null ? "Adjusted " : ""}Net ${score.recommendedCategory} Score`}
+          {rackScored ? (
+            <Text testID="v2-trap" style={{ color: "#E5D4B8", fontSize: 14, lineHeight: 20, marginBottom: 10 }}>
+              <Text style={{ fontWeight: "800" }}>Rack trap: </Text>judge shooters on body age, not antlers.
             </Text>
-            </>
-            ) : (
-              <>
-                <Text className="text-white/80 text-sm font-medium mb-2">RACK SCORE</Text>
-                <Text className="text-white text-5xl font-bold">{NOT_SCORED}</Text>
-              </>
-            )}
-          </View>
-          )}
+          ) : null}
+          {currentResult.explainableAge ? (
+            <Pressable testID="v2-age-line" accessibilityRole="button" onPress={openAgeRead} style={{ minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: "#D4AF37", flexDirection: "row", alignItems: "center", paddingHorizontal: 16, marginBottom: 6 }}>
+              <Text numberOfLines={1} style={{ color: "#F5F5DC", fontSize: 15, fontWeight: "700", flexShrink: 1 }}>
+                {`Body age: ${normalizeFieldCall(currentResult.explainableAge.fieldCall) ?? ""} ${currentResult.explainableAge.ageLabel ?? ""}`}
+              </Text>
+              <Text numberOfLines={1} style={{ color: "#C4A15A", fontSize: 14, fontWeight: "700", marginLeft: 8 }}>{`· Min ${leaseMinimum}`}
+              </Text>
+              
+            </Pressable>
+          ) : null}
+          {(poorPhoto || agePoor) ? (
+            <Pressable testID="rack-retake-link" accessibilityRole="button" onPress={poorPhoto ? retakeRack : retakeAge} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start", marginBottom: 2 }}>
+              <Text style={{ color: "#D4AF37", fontSize: 15, fontWeight: "700", textDecorationLine: "underline" }}>Retake broadside for a surer call</Text>
+            </Pressable>
+          ) : null}
           <FreeScansLeft />
           <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
           <Pressable
@@ -569,205 +469,11 @@ export const ResultsScreen = () => {
             }}
             style={{ minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#3D4A2F", borderBottomWidth: showWhy ? 0 : 1, borderBottomColor: "#3D4A2F" }}
           >
-            <Text style={{ color: "#F5F5DC", fontSize: 17, fontWeight: "700" }}>Why this score</Text>
+            <Text style={{ color: "#F5F5DC", fontSize: 17, fontWeight: "700" }}>Details</Text>
             <Ionicons name={showWhy ? "chevron-up" : "chevron-down"} size={22} color="#E5D4B8" />
           </Pressable>
           {showWhy ? (
             <View testID="score-why-body" style={{ paddingTop: 12 }}>
-            {honestNote ? (
-              <Text style={{ color: "rgba(255,255,255,0.92)", fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 8 }}>
-                {honestNote}
-              </Text>
-            ) : (
-              <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
-            )}
-            {canAddMoreAngles({ angleCount: currentResult.angleCount, imageUri: currentResult.capturedFrames?.[0]?.imageUri }) ? (
-              <Pressable
-                testID="add-angles"
-                accessibilityRole="button"
-                accessibilityLabel="Add more angles for a better estimate"
-                onPress={() => {
-                  softPulse();
-                  navigation.navigate("AddAngles");
-                }}
-                style={{ marginTop: 4, minHeight: 44, justifyContent: "center" }}
-              >
-                <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 15, fontWeight: "600" }}>
-                  Add more angles for a better estimate
-                </Text>
-              </Pressable>
-            ) : null}
-          {/* Manual Count Suggestion Banner - Show when AI count is symmetrical (AI tends to impose symmetry) */}
-          {rackScored && pointsKnown && !pointRangeShown && !showManualCounter && !manualOverride && score.measurements.leftSidePoints === score.measurements.rightSidePoints && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
-            <Pressable
-              onPress={() => {
-                softPulse();
-                setShowManualCounter(true);
-                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-              }}
-              className="mb-6 rounded-xl p-4 flex-row items-center"
-              style={{ backgroundColor: "#D4AF37" }}
-            >
-              <View className="w-10 h-10 rounded-full items-center justify-center mr-3" style={{ backgroundColor: "#1f2937" }}>
-                <Ionicons name="finger-print" size={22} color="#D4AF37" />
-              </View>
-              <View className="flex-1">
-                <Text className="font-bold text-base" style={{ color: "#1f2937" }}>
-                  Verify Point Count?
-                </Text>
-                <Text className="text-sm mt-0.5" style={{ color: "#1f2937" }}>
-                  AI counted {score.measurements.leftSidePoints}x{score.measurements.rightSidePoints} - tap to verify on the photo
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#1f2937" />
-            </Pressable>
-          )}
-          {shootOrPass && currentResult ? (
-            <FieldCallCard
-              ageYears={Number(currentResult.explainableAge?.estimatedAgeYears) || Number(currentResult.shotReceipt?.summary.ageClass) || Number(String(age.estimatedAge).match(/[\d.]+/)?.[0]) || leaseMinimum}
-              confidence={cardConfidence}
-              minimum={currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum}
-              cueBullets={currentResult.explainableAge?.cueBullets ?? currentResult.explainableAge?.detectedCues}
-              fallbackCues={currentResult.shotReceipt?.summary.cues}
-              fieldCall={normalizeFieldCall(currentResult.explainableAge?.fieldCall ?? currentResult.shotReceipt?.summary.fieldCall)}
-              note={currentResult.explainableAge?.fieldCallNote ?? currentResult.shotReceipt?.summary.fieldCallNote}
-              viewAngle={currentResult.explainableAge?.viewAngle}
-              headPosition={currentResult.explainableAge?.headPosition}
-              readConfidence={currentResult.explainableAge ? currentResult.explainableAge.overallConfidence : currentResult.shotReceipt?.summary.confidence}
-              onRetake={retakeAge}
-              freeRetake={freeRetake}
-              hideCall
-              hideAge
-              scoreLabel={asideScore}
-              ageLabel={currentResult.explainableAge?.ageLabel}
-              isRange={currentResult.explainableAge?.isRange}
-              reportedCues={cuesForLean(currentResult.explainableAge)}
-            />
-          ) : null}
-          <PointsRuleNote line={pointsLine} />
-          {/* Unified Metrics Card - Shows ALL key metrics */}
-          <View className="rounded-2xl p-6 mb-6" style={{ backgroundColor: "#3D4A2F" }}>
-            <Text className="text-sm font-medium mb-4" style={{ color: "#D4AF37" }}>
-              ANALYSIS RESULTS
-            </Text>
-
-            {/* Age */}
-            <View className="mb-4">
-              <Text className="text-sm mb-1" style={{ color: "#E5D4B8" }}>Age</Text>
-              <Text className="text-2xl font-bold text-white">{displayedAge}</Text>
-              <BodyCueMethod
-                findings={methodChipFindings(regionRows(currentResult.explainableAge?.bodyFeatureOverlays ?? []))}
-                onPress={() => navigation.navigate("OfflineAgeGuide")}
-              />
-            </View>
-
-            {/* Tine Count. A new read puts the count on the score card instead. */}
-            {showHonestPoints ? null : <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-sm" style={{ color: "#E5D4B8" }}>Tine Count</Text>
-                {manualOverride && pointsKnown && (
-                  <View className="px-2 py-0.5 rounded" style={{ backgroundColor: "#5A6447" }}>
-                    <Text className="text-white text-xs font-bold">Manual</Text>
-                  </View>
-                )}
-              </View>
-              <Text className="text-3xl font-bold text-white">{pointLabel}</Text>
-            </View>}
-
-            {rackScored ? (
-            <View className="mb-4">
-              <Text className="text-sm mb-2" style={{ color: "#E5D4B8" }}>Confidence</Text>
-              <View className="flex-row items-center">
-                <View className="flex-1 h-2 rounded-full mr-3" style={{ backgroundColor: "#5A6447" }}>
-                  <View
-                    className="h-2 rounded-full"
-                    style={{
-                      width: score.overallConfidence === "High" ? "100%" : score.overallConfidence === "Med" ? "66%" : "33%",
-                      backgroundColor: "#D4AF37",
-                    }}
-                  />
-                </View>
-                <Text className="text-white font-semibold">{score.overallConfidence}</Text>
-              </View>
-            </View>
-            ) : null}
-
-          </View>
-          {!poorPhoto ? (
-            <Text style={{ color: "#E5D4B8", fontSize: 13, lineHeight: 18, fontStyle: "italic", marginBottom: 16 }}>{RACK_TRAP_QUOTE}</Text>
-          ) : null}
-          {agePose ? (
-            <View testID="rack-age-pose" style={{ marginBottom: 16 }}>
-              <Text style={{ color: "#E5D4B8", fontSize: 13, fontWeight: "700", marginBottom: 6 }}>Photo angle</Text>
-              {[...agePose.marks, ...(agePose.confidence ? [agePose.confidence] : [])].map((mark) => (
-                <View key={mark.id} style={{ flexDirection: "row", marginTop: 4 }}>
-                  <Text style={{ color: "#E5D4B8", fontSize: 15, lineHeight: 21, fontWeight: "700", width: 96 }}>
-                    {mark.id === "confidence" ? "Confidence" : mark.id === "range" ? "Range" : "This photo"}
-                  </Text>
-                  <Text style={{ color: "#F5F5DC", fontSize: 16, lineHeight: 21, flex: 1 }}>{mark.label}</Text>
-                </View>
-              ))}
-              <View style={{ flexDirection: "row", marginTop: 4 }}>
-                <Text style={{ color: "#E5D4B8", fontSize: 15, lineHeight: 21, fontWeight: "700", width: 96 }}>Best angle</Text>
-                <Text style={{ color: "#F5F5DC", fontSize: 16, lineHeight: 21, flex: 1 }}>{BEST_POSE_LABEL.replace(/^Best:\s*/i, "").replace(/^./, (c) => c.toUpperCase())}</Text>
-              </View>
-              {ageCta(currentResult.explainableAge) === "show-age" ? (
-                <TextLink
-                  testID="pose-add-angle"
-                  label="Add another angle"
-                  onPress={() => navigation.navigate("MultiPhoto", {
-                    uris: currentResult.capturedFrames.map((frame) => frame.imageUri).filter(Boolean).slice(0, 3),
-                    known: keptFromResult(currentResult),
-                  })}
-                />
-              ) : null}
-            </View>
-          ) : null}
-          <WrongCallCard
-            scanId={currentResult.analysisId}
-            fieldCall={currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || ""}
-            photos={currentResult.capturedFrames.map((frame) => frame.imageUri)}
-            snapshot={{
-              fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall,
-              ageYears: currentResult.explainableAge?.estimatedAgeYears,
-              grossScore: asideScore ? labeledNet ?? undefined : undefined,
-              leaseMinimum,
-            }}
-          />
-          {recordsOn ? (
-          <PreShotBar
-            compact
-            draft={{
-              localId: currentResult.analysisId,
-              mode: currentResult.analysisMode === "age" ? "age" : "score",
-              photoUris: currentResult.capturedFrames.map((frame) => frame.imageUri),
-              receipt: currentResult.shotReceipt ?? null,
-              ageClass: currentResult.shotReceipt?.summary.ageClass || formatAgeClass(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge),
-              ageRange: currentResult.shotReceipt?.summary.ageRange || String(currentResult.explainableAge?.estimatedAge ?? age.estimatedAge ?? ""),
-              confidence: cardConfidence,
-              leaseMinimum: currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum,
-              fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
-              fieldCallNote: currentResult.explainableAge?.fieldCallNote || currentResult.shotReceipt?.summary.fieldCallNote || "",
-              cues: currentResult.shotReceipt?.summary.cues ?? [],
-              scoreLabel: asideScore ?? null,
-              huntLabel: activeHunt(useHunterProfile.getState()).label,
-            }}
-            onNeedPlan={() => navigation.navigate("TierPaywall", { reason: "records" })}
-            onKept={() => followUp.noteSavedOrShared("save")}
-          />
-          ) : null}
-          {leaseRules ? (
-          <LeaseManagerButton
-            ageClass={displayedAge}
-            call={currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || ""}
-            minimum={currentResult.shotReceipt?.summary.leaseMinimum ?? leaseMinimum}
-            region={activeHunt(useHunterProfile.getState()).label}
-            time={new Date(currentResult.timestamp).toLocaleString()}
-            receiptId={currentResult.shotReceipt?.id}
-            photoUri={currentResult.capturedFrames?.[0]?.imageUri}
-            onShared={() => followUp.noteSavedOrShared("share")}
-          />
-          ) : null}
           {rackScored ? (
           <>
           {/* Manual Point Override Section - Only show when manual override is active or user might need it */}
@@ -1430,18 +1136,7 @@ export const ResultsScreen = () => {
           </CollapsibleSection>
             </View>
           ) : null}
-          {ageCta(currentResult.explainableAge) === "show-age" ? (
-            <>
-              {agePoor ? (
-                <>
-                  <RetakeButton free={freeRetake} onPress={retakeAge} />
-                  <GoldLink testID="score-view-age" label={bodyAgeSummary(currentResult.explainableAge) ?? "Body age"} onPress={openAgeRead} />
-                </>
-              ) : (
-                <GoldOutlineButton testID="score-view-age" label={bodyAgeSummary(currentResult.explainableAge) ?? "Body age"} onPress={openAgeRead} />
-              )}
-            </>
-          ) : (
+          {ageCta(currentResult.explainableAge) === "show-age" ? null : (
           <Pressable
             onPress={async () => {
               if (!currentResult) return;
@@ -1571,7 +1266,7 @@ export const ResultsScreen = () => {
               style={{ backgroundColor: BUTTON_BROWN, minHeight: MIN_TAP }}
             >
               <Ionicons name="finger-print" size={20} color={CREAM} />
-              <Text className="font-semibold ml-2 text-sm" style={{ color: CREAM }}>Recount</Text>
+              <Text className="font-semibold ml-2 text-sm" style={{ color: CREAM }}>Recount points</Text>
             </Pressable>
           )}
           <Pressable
@@ -1602,7 +1297,7 @@ export const ResultsScreen = () => {
 };
 
 // Helper Components
-const ZoomableImage: React.FC<{ imageUri: string; call?: string; ageLabel?: string }> = ({ imageUri, call, ageLabel }) => {
+const ZoomableImage: React.FC<{ imageUri: string; call?: string; ageLabel?: string; pointBadge?: string }> = ({ imageUri, call, ageLabel, pointBadge }) => {
   // Fit the whole photo (no cover crop) so the full rack is visible.
   const aspect = usePhotoAspect(imageUri);
   const [frameWidth, setFrameWidth] = useState(0);
@@ -1688,6 +1383,11 @@ const ZoomableImage: React.FC<{ imageUri: string; call?: string; ageLabel?: stri
       <View pointerEvents="none" style={{ position: "absolute", left: 8, bottom: 8 }}>
         <VerdictMark compact placement="overlay" call={call} age={ageLabel} callColor={call === "SHOOTER" ? "#D4AF37" : "#F5F5DC"} />
       </View>
+      {pointBadge ? (
+        <View pointerEvents="none" className="absolute bottom-3 left-3 px-4 py-2 rounded-full" style={{ backgroundColor: "#D4AF37" }}>
+          <Text className="font-black text-lg" style={{ color: "#1a1f16" }}>{pointBadge}</Text>
+        </View>
+      ) : null}
       <View className="absolute top-2 right-2 bg-black/70 px-2 py-1 rounded">
         <Text className="text-white text-xs">Pinch to zoom</Text>
       </View>

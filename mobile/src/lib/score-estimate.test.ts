@@ -205,7 +205,7 @@ describe("score screens keep the range", () => {
     const analysis = read("../api/deer-analysis.ts");
     expect(results).toContain("rackScoreHeadline");
     expect(results).toContain("currentResult.scoreRange");
-    expect(results.match(/Rack Score \(Boone & Crockett\)/g)).toEqual(["Rack Score (Boone & Crockett)"]);
+    expect(results).toContain("categoryHeadline.ranged");
     expect(results).not.toContain("rackHeadline");
     expect(history).toContain("rackHistoryLine");
     expect(history).toContain("result.scoreRange");

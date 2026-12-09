@@ -490,7 +490,7 @@ export const AgeResultScreen = () => {
               photoLetters={photoLetters}
               onPress={() => navigation.navigate("OfflineAgeGuide")}
             />}
-            {surface ? (
+            {surface && !/^lean(?:s|ing)?\s+(?:toward|towards|to)\s+\d/i.test(surface) ? (
               <Text testID="age-look-for" style={{ color: BLIND.ink, fontSize: 16, lineHeight: 23, marginTop: 12 }}>
                 {surface}
               </Text>
@@ -509,7 +509,7 @@ export const AgeResultScreen = () => {
               </Text>
             ) : null}
 
-            {hasMinimum ? (
+            {hasMinimum && !explainableAge.fieldCallNote?.trim() ? (
               <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", marginTop: 14, gap: 10 }}>
                 <View style={{ borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: "#2A2418" }}>
                   <Text style={{ color: BLIND.walk, fontSize: 15, fontWeight: "800" }}>
@@ -517,11 +517,11 @@ export const AgeResultScreen = () => {
                   </Text>
                 </View>
               </View>
-            ) : (
+            ) : !hasMinimum ? (
               <Pressable testID="age-set-minimum" onPress={openSettings} style={{ marginTop: 10, minHeight: 44, justifyContent: "center" }}>
                 <Text style={{ color: BLIND.walk, fontSize: 16, lineHeight: 22 }}>{minimumPrompt}</Text>
               </Pressable>
-            )}
+            ) : null}
             {hasMinimum && explainableAge.fieldCallNote?.trim() ? (
               <Text style={{ color: BLIND.ink, fontSize: 16, lineHeight: 23, marginTop: 8 }}>{explainableAge.fieldCallNote.trim()}</Text>
             ) : null}
