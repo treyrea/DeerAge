@@ -31,6 +31,7 @@ import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
 import { BEST_POSE_LABEL, hasPoseProblem, poseRead, showFreeRetake } from "../lib/pose-why";
+import { hidesRackInches } from "../lib/angle-quality";
 import { BodyCueMethod } from "../components/BodyCueMethod";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
@@ -177,7 +178,9 @@ export const AgeResultScreen = () => {
     stop: explainableAge.stop,
     score: currentResult.score,
   });
-  const scoreSummary = rackScoreSummary(currentResult.score, currentResult.scoreRange);
+  const scoreSummary = hidesRackInches(currentResult.angleQuality)
+    ? (currentResult.score ? "View rack result" : null)
+    : rackScoreSummary(currentResult.score, currentResult.scoreRange);
   const read = bodyRead({
     lookFor: explainableAge.lookFor,
     hunterCue: explainableAge.hunterCue,

@@ -36,6 +36,7 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { rackCta } from "../lib/photo-session";
 import { bcMinimumStatus, rackScoreHeadline } from "../lib/score-estimate";
 import { pointHeadline, pointNote } from "../lib/tine-count";
+import { hidesRackInches, POOR_ANGLE_RETAKE_LINE } from "../lib/angle-quality";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { keptFromResult } from "../lib/own-reads";
@@ -136,7 +137,8 @@ export const HistoryDetailScreen = () => {
     scoreRange: result.scoreRange,
     fallbackInches: netInches > 0 ? netInches : null,
   });
-  const showScoreNumber = scoreHeadline.ranged || netInches > 0;
+  const poorAngle = hidesRackInches(result.angleQuality);
+  const showScoreNumber = !poorAngle && (scoreHeadline.ranged || netInches > 0);
   const detailPoints = pointHeadline(manualOverride ? null : result.pointCount, displayedPointCount);
   const detailNote = pointNote(result.pointCount, Boolean(manualOverride));
   const ageCardMinimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
@@ -366,13 +368,15 @@ export const HistoryDetailScreen = () => {
                         <Text className="text-white text-2xl font-bold">~{displayedPointCount}pt</Text>
                       </View>
                     ) : null}
+                    {poorAngle ? null : (
                     <View className="flex-row items-center justify-between mt-3">
                       <Text className="text-gray-400 text-sm">Estimated B&C Score</Text>
                       <Text className="text-white text-lg font-semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                         {scoreHeadline.ranged ? `${scoreHeadline.text}"` : `~${netInches.toFixed(0)}"`}
                       </Text>
                     </View>
-                    <ScoreEstimateNote viewpoints={result.angleCount} color="#F5F5DC" />
+                    )}
+                    {poorAngle ? null : <ScoreEstimateNote viewpoints={result.angleCount} color="#F5F5DC" />}
                   </>
                 ) : (
                   <>
@@ -419,7 +423,7 @@ export const HistoryDetailScreen = () => {
                       </Text>
                       <Text className="text-white/80 text-xl ml-2">inches</Text>
                     </>
-                  ) : (
+                  ) : poorAngle ? null : (
                     <Text className="text-white text-5xl font-bold">{NOT_SCORED}</Text>
                   )}
                 </View>
@@ -439,8 +443,8 @@ export const HistoryDetailScreen = () => {
                   showScoreNumber ? <ScoreEstimateNote viewpoints={result.angleCount} color="#FFFFFF" /> : null
                 )}
                 <Text className="text-white/70 text-sm mt-3">
-                  {result.angleQuality === "poor"
-                    ? "Rough estimate"
+                  {poorAngle
+                    ? POOR_ANGLE_RETAKE_LINE
                     : scoreHeadline.ranged
                       ? "Rack Score (Boone & Crockett)"
                       : `Net ${score.recommendedCategory} Score`}
@@ -493,7 +497,7 @@ export const HistoryDetailScreen = () => {
               </View>
 
               {/* Explainable Rack Scoring */}
-              {explainableRackScore && explainableRackScore.detectedCues && explainableRackScore.detectedCues.length > 0 && (
+              {!poorAngle && explainableRackScore && explainableRackScore.detectedCues && explainableRackScore.detectedCues.length > 0 && (
                 <View className="bg-neutral-800 rounded-xl p-5 mb-6">
                   <View className="flex-row items-center mb-4">
                     <Ionicons name="bulb" size={20} color="#a855f7" />
@@ -517,6 +521,7 @@ export const HistoryDetailScreen = () => {
               )}
 
               {/* Score Breakdown */}
+              {poorAngle ? null : (
               <View className="bg-neutral-800 rounded-xl p-5 mb-6">
                 <Text className="text-white text-lg font-bold mb-4">Score Breakdown</Text>
                 <ScoreRow label="Gross Typical" value={formatScore(score.grossTypical)} />
@@ -528,8 +533,8 @@ export const HistoryDetailScreen = () => {
                 <ScoreRow label="Symmetry Deductions" value={formatScore(score.symmetryDeductions)} deduction />
                 <ScoreRow label="Abnormal Points Total" value={formatScore(score.abnormalPointsTotal)} />
               </View>
-
-              {itemized ? (
+              )}
+              {itemized && !poorAngle ? (
               <View className="bg-neutral-800 rounded-xl p-5 mb-6">
                 <Text className="text-white text-lg font-bold mb-4">Component Totals</Text>
                 <ScoreRow label="Total Main Beam Length" value={formatScore(score.totalMainBeamLength)} />
