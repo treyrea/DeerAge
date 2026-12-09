@@ -39,16 +39,64 @@ function OutlineButton({
   );
 }
 
-/** Full-width actions under the age. Sharing stays in ChallengeShare. */
+function IconButton({
+  testID,
+  label,
+  icon,
+  onPress,
+}: {
+  testID: string;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        width: 52,
+        height: 52,
+        borderRadius: 14,
+        borderWidth: 1.5,
+        borderColor: "#D4AF37",
+        backgroundColor: "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Ionicons name={icon} size={24} color="#F5F5DC" />
+    </Pressable>
+  );
+}
+
+/**
+ * Full-width actions under the age. Sharing stays in ChallengeShare.
+ * Compact is the small share icon that sits beside Save on a result.
+ */
 export function ChallengeButtons({
   sent,
   onChallenge,
   onAnswer,
+  compact = false,
 }: {
   sent: boolean;
   onChallenge: () => void;
   onAnswer: () => void;
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <IconButton testID="challenge-buddies" label="Challenge your buddies" icon="people-outline" onPress={onChallenge} />
+        {sent ? (
+          <IconButton testID="send-the-answer" label="Send them the answer" icon="chatbubbles-outline" onPress={onAnswer} />
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={{ alignSelf: "stretch" }}>
       <OutlineButton

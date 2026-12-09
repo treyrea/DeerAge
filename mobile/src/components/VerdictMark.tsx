@@ -13,6 +13,7 @@ export function VerdictMark({
   callColor = CREAM,
   callTestID,
   placement = "band",
+  compact = false,
 }: {
   call?: string;
   age?: string;
@@ -20,6 +21,8 @@ export function VerdictMark({
   callTestID?: string;
   /** Band is in normal flow. Overlay is absolute, so the parent positions it. */
   placement?: "overlay" | "band";
+  /** Smaller type, for a mark that sits on a photo. */
+  compact?: boolean;
 }) {
   const word = call?.trim() ?? "";
   const rawAge = age?.trim() ?? "";
@@ -33,7 +36,7 @@ export function VerdictMark({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={{ color: callColor, fontSize: 40, fontWeight: "800", letterSpacing: 0.3 }}
+          style={{ color: callColor, fontSize: compact ? 24 : 40, fontWeight: "800", letterSpacing: 0.3 }}
         >
           {word}
         </Text>
@@ -43,7 +46,7 @@ export function VerdictMark({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
-          style={{ color: CREAM, fontSize: 36, fontWeight: "800", marginTop: word ? 0 : 0, letterSpacing: 0.2 }}
+          style={{ color: CREAM, fontSize: compact ? 22 : 36, fontWeight: "800", marginTop: word ? 0 : 0, letterSpacing: 0.2 }}
         >
           {years}
         </Text>
