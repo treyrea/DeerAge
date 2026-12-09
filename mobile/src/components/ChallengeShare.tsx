@@ -11,10 +11,12 @@ export function ChallengeShare({
   photoUri,
   answer,
   onShared,
+  compact = false,
 }: {
   photoUri?: string | null;
   answer: LeaseNote;
   onShared: (kind: "challenge" | "share") => void;
+  compact?: boolean;
 }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,7 @@ export function ChallengeShare({
   return (
     <ChallengeButtons
       sent={sent}
+      compact={compact}
       onChallenge={() => { void challenge(); }}
       onAnswer={() => { void reveal(); }}
     />

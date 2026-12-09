@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -14,7 +14,8 @@ import { softPulse } from "../lib/haptics";
 import { ResultLead } from "../components/ResultLead";
 import { extraBodyNotes, methodChipFindings, regionRows, withDescribeCues } from "../utils/body-cues";
 import { tapSquare } from "../theme/tap";
-import { PoseWhy } from "../components/PoseWhy";
+import { GoldLink, GoldOutlineButton, RetakeButton, TextLink } from "../components/ResultActions";
+import { leanLine } from "../lib/lean-line";
 import { peerInSession, rackCta, rackScoreSummary, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
@@ -22,16 +23,14 @@ import { useDeerScoringStore } from "../state/deerScoringStore";
 import type { ExplainableAgeEstimation } from "../types/deer-scoring";
 import { useResultFollowUp } from "../hooks/useResultFollowUp";
 import { useHeardAboutResultLeave } from "../hooks/useHeardAboutResultLeave";
-import { HeardAboutCard } from "../components/HeardAboutCard";
 import type { ReviewSubject } from "../lib/reviewPrompt";
 import { PreShotBar } from "../components/PreShotBar";
 import { WrongCallCard } from "../components/WrongCallCard";
-import { RegionHeadsUp, RegionOptionalPrompt } from "../components/HuntRegionSheet";
 import { FreeScansLeft } from "../components/FreeScansLeft";
 import { LowPackPrompt } from "../components/LowPackPrompt";
 import { useMomentPaywall } from "../hooks/useMomentPaywall";
 import { paywallMoment } from "../lib/paywall-moment";
-import { hasPoseProblem, showFreeRetake } from "../lib/pose-why";
+import { BEST_POSE_LABEL, hasPoseProblem, poseRead, showFreeRetake } from "../lib/pose-why";
 import { BodyCueMethod } from "../components/BodyCueMethod";
 import { LeaseManagerButton, type LeaseNote } from "../components/LeaseManagerButton";
 import { ChallengeShare } from "../components/ChallengeShare";
@@ -42,14 +41,12 @@ import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shownAge } from "../utils/age-class";
-import { RangeLeanCoach } from "../components/RangeLeanCoach";
 import { OwnReadsList } from "../components/OwnReadsList";
 import { PhotoStrip, photoLetter } from "../components/PhotoStrip";
 import { SaveBuckView } from "../components/SaveBuckView";
 import { agedHero, type StoredRead } from "../lib/hit-list";
 import type { MethodChipId } from "../utils/body-cues";
 import { useHitList } from "../state/hitListStore";
-import { cuesForLean } from "../lib/range-lean-cues";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorModal } from "../components/ErrorModal";
 import {
@@ -72,6 +69,7 @@ type NavigationProp = NativeStackNavigationProp<any>;
 export const AgeResultScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
 
   const currentResult = useDeerScoringStore((s) => s.currentResult);
   const clearCurrentResult = useDeerScoringStore((s) => s.clearCurrentResult);
@@ -87,7 +85,6 @@ export const AgeResultScreen = () => {
   const createBuck = useHitList((s) => s.createBuck);
   const saveToBuck = useHitList((s) => s.saveToBuck);
   const [showWhy, setShowWhy] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const [showModelCard, setShowModelCard] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -216,6 +213,17 @@ export const AgeResultScreen = () => {
   const bodyNotes = extraBodyNotes(clues, overlays);
   const moreRows = regionRows(overlays).slice(3);
   const hasMinimum = minimumIsSet(explainableAge.minimumAgeThreshold);
+  const leanText = leanLine(surface);
+  const poorAngle = hasPoseProblem({ viewAngle: explainableAge.viewAngle, headPosition: explainableAge.headPosition });
+  const pose = poseRead({
+    viewAngle: explainableAge.viewAngle,
+    headPosition: explainableAge.headPosition,
+    confidence: explainableAge.overallConfidence,
+    ageLabel: explainableAge.ageLabel,
+    isRange: explainableAge.isRange,
+  });
+  // Keeps the verdict, the lean line, the Why row and the slot above the pinned buttons.
+  const photoCap = Math.max(220, Math.min(320, windowHeight - 560));
   const note = copy?.verdictNote?.trim() || FIELD_READ_NOTE;
   const minimumPrompt = copy?.setMinimumPrompt?.trim() || SET_MINIMUM_PROMPT;
   const pointsLine = pointsAdvisory({
@@ -420,6 +428,7 @@ export const AgeResultScreen = () => {
             callTestID="age-verdict"
             callColor={verdictColor(kind)}
             overlays={heroOverlays}
+            photoCap={photoCap}
             onPressPhoto={() => {
               softPulse();
               setPhotoOpen(true);
@@ -445,124 +454,47 @@ export const AgeResultScreen = () => {
           />
         )}
 
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <View style={{ flex: 1 }}>
-            {imageUri ? null : (
-              <View>
-                <Text style={{ color: BLIND.ink, fontSize: 28, fontWeight: "800" }}>{ageClassLabel}</Text>
-                <Text style={{ color: BLIND.muted, fontSize: 13 }}>Age</Text>
-              </View>
-            )}
-            <ChallengeShare
-              photoUri={imageUri}
-              answer={readNote}
-              onShared={(kind) => followUp.noteSavedOrShared(kind)}
-            />
-            <FreeScansLeft />
-            <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+        {imageUri ? null : (
+          <View>
+            <Text style={{ color: BLIND.ink, fontSize: 28, fontWeight: "800" }}>{ageClassLabel}</Text>
+            <Text style={{ color: BLIND.muted, fontSize: 13 }}>Age</Text>
+          </View>
+        )}
+        {leanText ? (
+          <Text
+            testID="age-lean-line"
+            numberOfLines={2}
+            style={{ color: BLIND.ink, fontSize: 17, lineHeight: 23, marginTop: 4, paddingHorizontal: 16 }}
+          >
+            {leanText}
+          </Text>
+        ) : null}
+        <FreeScansLeft />
+        <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+
+        <Pressable
+          testID="age-why"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showWhy }}
+          onPress={() => setShowWhy((open) => !open)}
+          style={{ minHeight: 52, marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: BLIND.line, borderBottomWidth: showWhy ? 0 : 1, borderBottomColor: BLIND.line }}
+        >
+          <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>Why this age</Text>
+          <Ionicons name={showWhy ? "chevron-up" : "chevron-down"} size={22} color={BLIND.muted} />
+        </Pressable>
+        {showWhy ? (
+          <View testID="age-why-body" style={{ paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: BLIND.line }}>
             {listed ? null : <BodyCueMethod
               ink={BLIND.ink}
               findings={methodChipFindings(chipRows)}
               photoLetters={photoLetters}
               onPress={() => navigation.navigate("OfflineAgeGuide")}
             />}
-            {hasMinimum ? (
-              <Text style={{ color: BLIND.muted, fontSize: 17, marginTop: 4 }}>
-                {`your minimum is ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
+            {surface ? (
+              <Text testID="age-look-for" style={{ color: BLIND.ink, fontSize: 16, lineHeight: 23, marginTop: 12 }}>
+                {surface}
               </Text>
-            ) : (
-              <Pressable testID="age-set-minimum" onPress={openSettings} style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}>
-                <Text style={{ color: BLIND.walk, fontSize: 16, lineHeight: 22 }}>{minimumPrompt}</Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
-
-        {listed ? null : <RangeLeanCoach
-          ageLabel={explainableAge.ageLabel}
-          isRange={explainableAge.isRange}
-          cues={cuesForLean(explainableAge)}
-          viewAngle={explainableAge.viewAngle}
-          headPosition={explainableAge.headPosition}
-          ink={BLIND.ink}
-          muted={BLIND.muted}
-          line={BLIND.line}
-          tight={hasPoseProblem({
-            viewAngle: explainableAge.viewAngle,
-            headPosition: explainableAge.headPosition,
-          })}
-        />}
-
-        <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 10 }}>{note}</Text>
-        <PoseWhy
-          viewAngle={explainableAge.viewAngle}
-          headPosition={explainableAge.headPosition}
-          confidence={explainableAge.overallConfidence}
-          ageLabel={explainableAge.ageLabel}
-          isRange={explainableAge.isRange}
-          freeRetake={freeRetake}
-          onRetake={() => leave("scan")}
-          onAddAngle={frames.length < 3 && imageUri ? () => navigation.navigate("MultiPhoto", {
-            uris: [...new Set([...ownReads.map((item) => item.imageUri), ...frames.map((frame) => frame.imageUri)].filter(Boolean))].slice(0, 3),
-            known: keptFromResult(currentResult),
-          }) : undefined}
-          ink={BLIND.ink}
-          muted="#8E877C"
-          accent={BLIND.walk}
-        />
-        <PointsRuleNote line={pointsLine} color={BLIND.ink} />
-
-        {surface ? (
-          <Text testID="age-look-for" style={{ color: BLIND.ink, fontSize: 17, lineHeight: 24, marginTop: 14 }}>
-            {surface}
-          </Text>
-        ) : null}
-
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap" }}>
-          {recordsOn ? (
-        <PreShotBar
-          compact
-          draft={{
-            localId: currentResult.analysisId,
-            mode: "age",
-            photoUris: frames.map((frame) => frame.imageUri),
-            receipt: currentResult.shotReceipt ?? null,
-            ageClass: currentResult.shotReceipt?.summary.ageClass || ageClassLabel,
-            ageRange: currentResult.shotReceipt?.summary.ageRange || explainableAge.estimatedAge,
-            confidence: explainableAge.overallConfidence,
-            leaseMinimum: explainableAge.minimumAgeThreshold,
-            fieldCall: explainableAge.fieldCall || "",
-            fieldCallNote: explainableAge.fieldCallNote || "",
-            cues: clues,
-            huntLabel: hunt.label,
-            fastAge: explainableAge.fastAge,
-            mainAge: explainableAge.mainAge,
-            bodyOnlyAge: explainableAge.bodyOnlyAge,
-          }}
-          onNeedPlan={() => navigation.navigate("TierPaywall", { reason: "records" })}
-          onKept={() => followUp.noteSavedOrShared("save")}
-        />
-          ) : null}
-          {pendingPaywall ? (
-            <Pressable
-              onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", placement: "quota", resultSummary: moment ?? undefined })}
-              style={{ minHeight: 44, justifyContent: "center", marginTop: 14, marginLeft: recordsOn ? 16 : 0 }}
-            >
-              <Text style={{ color: BLIND.muted, fontSize: 15 }}>See plans</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <Pressable
-          testID="age-why"
-          onPress={() => setShowWhy((open) => !open)}
-          style={{ minHeight: 52, marginTop: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: BLIND.line }}
-        >
-          <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>Why this age</Text>
-          <Ionicons name={showWhy ? "chevron-up" : "chevron-down"} size={22} color={BLIND.muted} />
-        </Pressable>
-        {showWhy ? (
-          <View style={{ paddingBottom: 8 }}>
+            ) : null}
             {moreRows.map((row) => (
               <Text key={row.featureId} style={{ color: BLIND.ink, fontSize: 16, lineHeight: 23, marginTop: 12 }}>
                 {`${row.number}. ${row.name}${row.cue && row.cue.toLowerCase() !== row.name.toLowerCase() ? ` · ${row.cue}` : ""}`}
@@ -571,33 +503,94 @@ export const AgeResultScreen = () => {
             {bodyNotes.map((line) => (
               <Text key={line} style={{ color: BLIND.ink, fontSize: 16, lineHeight: 23, marginTop: 12 }}>{line}</Text>
             ))}
-            {bodyNotes.length === 0 && moreRows.length === 0 ? (
+            {!surface && bodyNotes.length === 0 && moreRows.length === 0 ? (
               <Text style={{ color: BLIND.muted, fontSize: 16, lineHeight: 23, marginTop: 12 }}>
                 No other body note on this photo.
               </Text>
             ) : null}
-          </View>
-        ) : null}
 
-        <Pressable
-          testID="age-more"
-          onPress={() => setShowMore((open) => !open)}
-          style={{ minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: BLIND.line }}
-        >
-          <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>More</Text>
-          <Ionicons name={showMore ? "chevron-up" : "chevron-down"} size={22} color={BLIND.muted} />
-        </Pressable>
-        {showMore ? (
-          <View style={{ paddingBottom: 12 }}>
-            <MoreRow label={manualNotes ? "Notes" : "Add notes"} onPress={() => setShowNotesModal(true)} />
-            {leaseRules ? (
-            <View style={{ marginTop: 8 }}>
-              <LeaseManagerButton {...readNote} onShared={() => followUp.noteSavedOrShared("share")} />
-            </View>
+            {hasMinimum ? (
+              <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", marginTop: 14, gap: 10 }}>
+                <View style={{ borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: "#2A2418" }}>
+                  <Text style={{ color: BLIND.walk, fontSize: 15, fontWeight: "800" }}>
+                    {`Minimum ${formatMinimum(explainableAge.minimumAgeThreshold)}`}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Pressable testID="age-set-minimum" onPress={openSettings} style={{ marginTop: 10, minHeight: 44, justifyContent: "center" }}>
+                <Text style={{ color: BLIND.walk, fontSize: 16, lineHeight: 22 }}>{minimumPrompt}</Text>
+              </Pressable>
+            )}
+            {hasMinimum && explainableAge.fieldCallNote?.trim() ? (
+              <Text style={{ color: BLIND.ink, fontSize: 16, lineHeight: 23, marginTop: 8 }}>{explainableAge.fieldCallNote.trim()}</Text>
             ) : null}
-            <MoreRow label="How this works" onPress={() => setShowModelCard(true)} />
+            <PointsRuleNote line={pointsLine} color={BLIND.ink} />
+
+            {pose ? (
+              <View testID="age-low-confidence" style={{ marginTop: 14 }}>
+                <Text style={{ color: BLIND.muted, fontSize: 13, fontWeight: "700", marginBottom: 6 }}>Photo angle</Text>
+                {[...pose.marks, ...(pose.confidence ? [pose.confidence] : [])].map((mark) => (
+                  <View key={mark.id} style={{ flexDirection: "row", marginTop: 4 }}>
+                    <Text style={{ color: BLIND.muted, fontSize: 15, lineHeight: 21, fontWeight: "700", width: 96 }}>
+                      {mark.id === "confidence" ? "Confidence" : mark.id === "range" ? "Range" : "This photo"}
+                    </Text>
+                    <Text style={{ color: BLIND.ink, fontSize: 16, lineHeight: 21, flex: 1 }}>{mark.label}</Text>
+                  </View>
+                ))}
+                <View style={{ flexDirection: "row", marginTop: 4 }}>
+                  <Text style={{ color: BLIND.muted, fontSize: 15, lineHeight: 21, fontWeight: "700", width: 96 }}>Best angle</Text>
+                  <Text style={{ color: BLIND.ink, fontSize: 16, lineHeight: 21, flex: 1 }}>{BEST_POSE_LABEL.replace(/^Best:\s*/i, "").replace(/^./, (c) => c.toUpperCase())}</Text>
+                </View>
+              </View>
+            ) : null}
+
+            {recordsOn ? (
+              <PreShotBar
+                compact
+                draft={{
+                  localId: currentResult.analysisId,
+                  mode: "age",
+                  photoUris: frames.map((frame) => frame.imageUri),
+                  receipt: currentResult.shotReceipt ?? null,
+                  ageClass: currentResult.shotReceipt?.summary.ageClass || ageClassLabel,
+                  ageRange: currentResult.shotReceipt?.summary.ageRange || explainableAge.estimatedAge,
+                  confidence: explainableAge.overallConfidence,
+                  leaseMinimum: explainableAge.minimumAgeThreshold,
+                  fieldCall: explainableAge.fieldCall || "",
+                  fieldCallNote: explainableAge.fieldCallNote || "",
+                  cues: clues,
+                  huntLabel: hunt.label,
+                  fastAge: explainableAge.fastAge,
+                  mainAge: explainableAge.mainAge,
+                  bodyOnlyAge: explainableAge.bodyOnlyAge,
+                }}
+                onNeedPlan={() => navigation.navigate("TierPaywall", { reason: "records" })}
+                onKept={() => followUp.noteSavedOrShared("save")}
+              />
+            ) : null}
+
+            <View style={{ marginTop: 14, flexDirection: "row", flexWrap: "wrap", columnGap: 20 }}>
+              <TextLink testID="age-add-notes" label={manualNotes ? "Notes" : "Add notes"} onPress={() => setShowNotesModal(true)} />
+              <TextLink testID="age-how-this-works" label="How this works" onPress={() => setShowModelCard(true)} />
+              {pose && frames.length < 3 && imageUri ? (
+                <TextLink
+                  testID="pose-add-angle"
+                  label="Add another angle"
+                  onPress={() => navigation.navigate("MultiPhoto", {
+                    uris: [...new Set([...ownReads.map((item) => item.imageUri), ...frames.map((frame) => frame.imageUri)].filter(Boolean))].slice(0, 3),
+                    known: keptFromResult(currentResult),
+                  })}
+                />
+              ) : null}
+            </View>
+            {leaseRules ? (
+              <View style={{ marginTop: 4 }}>
+                <LeaseManagerButton {...readNote} onShared={() => followUp.noteSavedOrShared("share")} />
+              </View>
+            ) : null}
             <RealAgeRow jobId={explainableAge.scanJobId} color={BLIND.ink} />
-            <View style={{ marginTop: 8 }}>
+            <View style={{ marginTop: 4 }}>
               <WrongCallCard
                 scanId={currentResult.analysisId}
                 fieldCall={explainableAge.fieldCall || ""}
@@ -613,66 +606,73 @@ export const AgeResultScreen = () => {
                 }}
               />
             </View>
-            <RegionOptionalPrompt />
-            <RegionHeadsUp />
+            <Text style={{ color: BLIND.muted, fontSize: 13, lineHeight: 18, marginTop: 12 }}>{note}</Text>
           </View>
         ) : null}
-        <HeardAboutCard
-          placement="result"
-          paywallUp={paywallUp}
-          ratingRequestedHere={followUp.ratingRequested}
-          ratingSettled={followUp.ratingSettled}
-          resetKey={currentResult.analysisId}
-        />
+
+        {poorAngle ? (
+          <>
+            <RetakeButton free={freeRetake} onPress={() => leave("scan")} />
+            {rackAction === "offer-score" ? (
+              <GoldLink testID="age-score-rack" label="Score this rack" onPress={() => { void runRack(); }} />
+            ) : null}
+            {rackAction === "show-score" && scoreSummary ? (
+              <GoldLink testID="age-view-score" label={scoreSummary} onPress={openScore} />
+            ) : null}
+          </>
+        ) : (
+          <>
+            {rackAction === "offer-score" ? (
+              <GoldOutlineButton testID="age-score-rack" label="Score this rack" onPress={() => { void runRack(); }} />
+            ) : null}
+            {rackAction === "show-score" && scoreSummary ? (
+              <GoldOutlineButton testID="age-view-score" label={scoreSummary} onPress={openScore} />
+            ) : null}
+          </>
+        )}
+        {pendingPaywall ? (
+          <Pressable
+            onPress={() => navigation.navigate("TierPaywall", { reason: "free_limit", placement: "quota", resultSummary: moment ?? undefined })}
+            style={{ minHeight: 44, justifyContent: "center", marginTop: 8 }}
+          >
+            <Text style={{ color: BLIND.muted, fontSize: 15 }}>See plans</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 12, backgroundColor: BLIND.bg }}>
-        {rackAction === "offer-score" ? (
+        <View style={{ flexDirection: "row", gap: 12, marginBottom: 12 }}>
           <Pressable
-            testID="age-score-rack"
+            testID="save-to-buck"
             accessibilityRole="button"
-            accessibilityLabel="Score this rack"
-            onPress={() => { void runRack(); }}
-            style={{ minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center", marginBottom: 12 }}
+            accessibilityLabel="Save to a buck"
+            onPress={() => setShowSave(true)}
+            style={{ flex: 1, minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>Score this rack</Text>
+            <Text style={{ color: BLIND.button, fontSize: 17, fontWeight: "800" }}>Save to a buck</Text>
           </Pressable>
-        ) : null}
-        {rackAction === "show-score" && scoreSummary ? (
-          <Pressable
-            testID="age-view-score"
-            accessibilityRole="button"
-            accessibilityLabel={scoreSummary}
-            onPress={openScore}
-            style={{ minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center", marginBottom: 12 }}
-          >
-            <Text style={{ color: BLIND.ink, fontSize: 17, fontWeight: "700" }}>{scoreSummary}</Text>
-          </Pressable>
-        ) : null}
-        <Pressable
-          testID="save-to-buck"
-          accessibilityRole="button"
-          accessibilityLabel="Save to a buck"
-          onPress={() => setShowSave(true)}
-          style={{ minHeight: 44, alignItems: "center", justifyContent: "center", marginBottom: 8 }}
-        >
-          <Text style={{ color: BLIND.button, fontSize: 17, fontWeight: "800" }}>Save to a buck</Text>
-        </Pressable>
+          <ChallengeShare
+            compact
+            photoUri={imageUri}
+            answer={readNote}
+            onShared={(kind) => followUp.noteSavedOrShared(kind)}
+          />
+        </View>
         <View style={{ flexDirection: "row", gap: 12 }}>
-        <Pressable
-          testID="age-scan-again"
-          onPress={() => leave("scan")}
-          style={{ flex: 1, minHeight: 60, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={{ color: BLIND.ink, fontSize: 18, fontWeight: "700" }}>Scan again</Text>
-        </Pressable>
-        <Pressable
-          testID="age-done"
-          onPress={() => leave("home")}
-          style={{ flex: 1, minHeight: 60, borderRadius: 14, backgroundColor: BLIND.button, alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={{ color: BLIND.buttonInk, fontSize: 18, fontWeight: "700" }}>Done</Text>
-        </Pressable>
+          <Pressable
+            testID="age-scan-again"
+            onPress={() => leave("scan")}
+            style={{ flex: 1, minHeight: 60, borderRadius: 14, borderWidth: 1.5, borderColor: "#3A3832", backgroundColor: "#1C1B17", alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ color: BLIND.ink, fontSize: 18, fontWeight: "700" }}>Scan again</Text>
+          </Pressable>
+          <Pressable
+            testID="age-done"
+            onPress={() => leave("home")}
+            style={{ flex: 1, minHeight: 60, borderRadius: 14, backgroundColor: BLIND.button, alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ color: BLIND.buttonInk, fontSize: 18, fontWeight: "700" }}>Done</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -777,14 +777,6 @@ function readOf(explainable: ExplainableAgeEstimation): StoredRead {
     hunterCue: explainable.hunterCue,
     reason: explainable.reasons?.[0],
   };
-}
-
-function MoreRow({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={{ minHeight: 52, justifyContent: "center" }}>
-      <Text style={{ color: BLIND.ink, fontSize: 17 }}>{label}</Text>
-    </Pressable>
-  );
 }
 
 function ModelBlock({ title, body }: { title: string; body: string }) {
