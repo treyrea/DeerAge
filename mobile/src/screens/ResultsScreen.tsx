@@ -37,6 +37,7 @@ import { ManualPointCounter } from "../components/ManualPointCounter";
 import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ageCta, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { softPulse } from "../lib/haptics";
+import { POOR_ANGLE_RETAKE_LINE } from "../lib/angle-quality";
 import { SHARE_ESTIMATE_LINE, bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline } from "../lib/score-estimate";
 import { pointHeadline, pointNote, showsPointRange } from "../lib/tine-count";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
@@ -413,7 +414,12 @@ export const ResultsScreen = () => {
               )}
             </View>
           )}
-          {/* A poor angle asks for a retake instead of a confident score. */}
+          {/* A poor angle shows no inches and no range. It asks for a retake. */}
+          {poorPhoto ? (
+            <Text testID="rack-poor-retake-line" style={{ color: "#F5F5DC", fontSize: 17, lineHeight: 23, fontWeight: "600", marginTop: 4, marginBottom: 10 }}>
+              {POOR_ANGLE_RETAKE_LINE}
+            </Text>
+          ) : (
             <View testID="rack-score-hero" style={{ backgroundColor: "#16a34a", borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 10 }}>
               {showCategoryNumber ? (
                 <>
@@ -437,6 +443,7 @@ export const ResultsScreen = () => {
                 </>
               )}
             </View>
+          )}
           {rackScored ? (
             <Text testID="v2-trap" style={{ color: "#E5D4B8", fontSize: 14, lineHeight: 20, marginBottom: 10 }}>
               <Text style={{ fontWeight: "800" }}>Rack trap: </Text>judge shooters on body age, not antlers.
@@ -474,7 +481,7 @@ export const ResultsScreen = () => {
           </Pressable>
           {showWhy ? (
             <View testID="score-why-body" style={{ paddingTop: 12 }}>
-          {rackScored ? (
+          {rackScored && !poorPhoto ? (
           <>
           {/* Manual Point Override Section - Only show when manual override is active or user might need it */}
           {(manualOverride || score.measurements.totalAbnormalPoints > 0) && (
