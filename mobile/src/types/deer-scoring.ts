@@ -498,6 +498,32 @@ export interface DeerScoringResult {
   // Scoring. Age scans leave this off. An all-zero score is not a score.
   score?: BooneAndCrockettScore;
 
+  /**
+   * Photo band from the scoring API (low/high inches).
+   * Absent on scans saved before the range was kept, and when the API sent none.
+   */
+  scoreRange?: { low: number; high: number };
+
+  /** Missing on older saves. Those stay a normal range. */
+  angleQuality?: "good" | "poor";
+  /** Why a poor angle cannot support a confident score. */
+  angleReason?: string;
+
+  /**
+   * What the photo could show of the rack. Absent on scans saved before this,
+   * which keep the single tine count.
+   */
+  pointCount?: {
+    angle?: string;
+    left?: string;
+    right?: string;
+    seen?: number;
+    leftSeen?: number;
+    rightSeen?: number;
+    range?: { min?: number; max?: number } | null;
+    note?: string;
+  };
+
   // Scale estimation
   scale: ScaleEstimation;
 

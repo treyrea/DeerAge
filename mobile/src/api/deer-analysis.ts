@@ -13,7 +13,8 @@ import {
 import { AnalysisError } from "./errors";
 import { analyzeImages } from "./proxy";
 import { serverGrossForMissingTines } from "./score-gross";
-import { withoutScoreRange } from "../lib/score-estimate";
+import { readScoreRange, type RackScoreRange } from "../lib/score-estimate";
+import type { StoredPointCount } from "../lib/tine-count";
 import { useHunterProfile } from "../state/hunterProfile";
 
 export { generateExplainableRackScoring } from "./explainable-rack";
@@ -22,6 +23,13 @@ export let lastProxyScale: ScaleEstimation | null = null;
 export let lastProxyAgeYears: number | null = null;
 /** Gross from the server when it scored the rack but did not return tine lengths. */
 export let lastProxyGrossScore: number | null = null;
+/** Photo band from the server. Null when the payload has no usable range. */
+export let lastProxyScoreRange: RackScoreRange | null = null;
+/** Poor when the angle gate says the photo cannot support a confident score. */
+export let lastProxyAngleQuality: "good" | "poor" | null = null;
+export let lastProxyAngleReason: string | null = null;
+/** Point read from the server. Null when the payload has no angle. */
+export let lastProxyPointCount: StoredPointCount | null = null;
 export let lastScoreJobId: string | null = null;
 export { lastShotReceipt } from "./proxy";
 
@@ -75,8 +83,19 @@ function toScale(raw: unknown): ScaleEstimation {
   };
 }
 
+function storedPointCount(raw: unknown): StoredPointCount | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw as StoredPointCount;
+  if (!row.angle && !row.note && !row.range) return null;
+  return row;
+}
+
 function toMeasurements(result: Record<string, unknown>): AntlerMeasurements {
-  const source = withoutScoreRange(result);
+  lastProxyScoreRange = readScoreRange(result.scoreRange);
+  lastProxyPointCount = storedPointCount(result.pointCount);
+  lastProxyAngleQuality = result.angleQuality === "poor" ? "poor" : result.angleQuality === "good" ? "good" : null;
+  lastProxyAngleReason = typeof result.angleReason === "string" && result.angleReason.trim() ? result.angleReason.trim() : null;
+  const source = result;
   const beams = (source.beams ?? {}) as Record<string, unknown>;
   const tines = (source.tines ?? {}) as Record<string, unknown>;
   const massRaw = (source.mass ?? {}) as Record<string, unknown>;
@@ -134,6 +153,10 @@ export async function fuseMultiFrameMeasurements(
   angles?: { labels?: string[]; rescoreOf?: string | null },
 ): Promise<AntlerMeasurements> {
   lastProxyGrossScore = null;
+  lastProxyScoreRange = null;
+  lastProxyPointCount = null;
+  lastProxyAngleQuality = null;
+  lastProxyAngleReason = null;
   lastScoreJobId = null;
   if (frames.length === 0) {
     throw new AnalysisError("zero_frames");

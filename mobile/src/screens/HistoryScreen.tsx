@@ -18,6 +18,8 @@ import { DeerScoringResult } from "../types/deer-scoring";
 import { format } from "date-fns";
 import { formatAgeClass, shownAge } from "../utils/age-class";
 import { hasRealScore } from "../utils/boone-crockett-calculator";
+import { rackHistoryLine } from "../lib/score-estimate";
+import { pointHistoryLabel } from "../lib/tine-count";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { reportedAgeConfidence } from "../lib/low-confidence-retake";
 import { ErrorModal } from "../components/ErrorModal";
@@ -233,10 +235,12 @@ function rowHeadline(row: HistoryRow): string {
     const points = (result.manualOverride && result.manualPointCount)
       ? result.manualPointCount
       : (result.score?.measurements?.totalPoints ?? 0) + (result.score?.measurements?.totalAbnormalPoints ?? 0);
-    if (typeof scoreValue === "number" && scoreValue > 0) {
-      return points > 0 ? `${scoreValue.toFixed(1)} in · ${points} pt` : `${scoreValue.toFixed(1)} in`;
-    }
-    return "Rack score";
+    return rackHistoryLine({
+      scoreRange: result.scoreRange,
+      fallbackInches: typeof scoreValue === "number" ? scoreValue : null,
+      points,
+      pointsLabel: pointHistoryLabel(result.pointCount, points),
+    });
   }
   const age = shownAge(result.explainableAge?.ageLabel, result.explainableAge?.estimatedAge || result.age?.estimatedAge);
   const minimum = result.explainableAge?.minimumAgeThreshold;

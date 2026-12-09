@@ -1,32 +1,19 @@
 import {
   LAUNCH_UPDATE_WAIT_MS,
   applyLaunchUpdate,
-  launchUpdateAttemptKey,
   runLaunchUpdate,
   shouldHoldLaunchForUpdate,
   type LaunchUpdateClient,
-  type LaunchUpdateStorage,
   type LaunchUpdateTimeout,
 } from "./launch-update";
 
-function memoryStorage(initial: Record<string, string> = {}): LaunchUpdateStorage & { values: Record<string, string> } {
-  const values = { ...initial };
-  return {
-    values,
-    async getItem(key) {
-      return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null;
-    },
-    async setItem(key, value) {
-      values[key] = value;
-    },
-  };
-}
+const available = async () => ({ isAvailable: true, isRollBackToEmbedded: false });
+const fetchedNew = async () => ({ isNew: true, isRollBackToEmbedded: false });
 
 function client(overrides: Partial<LaunchUpdateClient> = {}): LaunchUpdateClient {
   return {
     isEnabled: true,
-    isEmbeddedLaunch: true,
-    runtimeVersion: "1.0.12",
+    runtimeVersion: "1.0.13",
     checkForUpdateAsync: async () => ({ isAvailable: false, isRollBackToEmbedded: false }),
     fetchUpdateAsync: async () => ({ isNew: false, isRollBackToEmbedded: false }),
     reloadAsync: async () => undefined,
@@ -38,68 +25,56 @@ function hangingTimeout(): LaunchUpdateTimeout {
   return { promise: new Promise(() => undefined), cancel() {} };
 }
 
-describe("first-launch production update", () => {
+describe("production update on every launch", () => {
   it("does not check for an update while developing", async () => {
     await expect(runLaunchUpdate()).resolves.toBe("skipped_dev");
   });
 
-  it("holds the splash only for an embedded production launch", () => {
-    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: false, enabled: true, embeddedLaunch: true })).toBe(true);
-    expect(shouldHoldLaunchForUpdate({ dev: true, e2e: false, enabled: true, embeddedLaunch: true })).toBe(false);
-    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: true, enabled: true, embeddedLaunch: true })).toBe(false);
-    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: false, enabled: false, embeddedLaunch: true })).toBe(false);
-    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: false, enabled: true, embeddedLaunch: false })).toBe(false);
+  it("holds the splash on any enabled production launch, embedded or not", () => {
+    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: false, enabled: true })).toBe(true);
+    expect(shouldHoldLaunchForUpdate({ dev: true, e2e: false, enabled: true })).toBe(false);
+    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: true, enabled: true })).toBe(false);
+    expect(shouldHoldLaunchForUpdate({ dev: false, e2e: false, enabled: false })).toBe(false);
   });
 
-  it("reloads once when the update is ready inside the wait", async () => {
-    const storage = memoryStorage();
+  it("reloads when the update is ready inside the wait", async () => {
     const reloadAsync = jest.fn(async () => undefined);
     const startTimeout = jest.fn(hangingTimeout);
     const result = await applyLaunchUpdate({
-      client: client({
-        checkForUpdateAsync: async () => ({ isAvailable: true, isRollBackToEmbedded: false }),
-        fetchUpdateAsync: async () => ({ isNew: true, isRollBackToEmbedded: false }),
-        reloadAsync,
-      }),
-      storage,
+      client: client({ checkForUpdateAsync: available, fetchUpdateAsync: fetchedNew, reloadAsync }),
       startTimeout,
     });
     expect(result).toBe("reloaded");
     expect(reloadAsync).toHaveBeenCalledTimes(1);
     expect(startTimeout).toHaveBeenCalledWith(LAUNCH_UPDATE_WAIT_MS);
-    expect(storage.values[launchUpdateAttemptKey("1.0.12")]).toBe("1");
-
-    const second = await applyLaunchUpdate({
-      client: client({
-        checkForUpdateAsync: async () => ({ isAvailable: true, isRollBackToEmbedded: false }),
-        fetchUpdateAsync: async () => ({ isNew: true, isRollBackToEmbedded: false }),
-        reloadAsync,
-      }),
-      storage,
-      startTimeout,
-    });
-    expect(second).toBe("skipped_already_attempted");
-    expect(reloadAsync).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the next runtime its own first launch", async () => {
-    const storage = memoryStorage({ [launchUpdateAttemptKey("1.0.11")]: "1" });
+  it("checks again on every later launch, not just the first", async () => {
+    const reloadAsync = jest.fn(async () => undefined);
+    const checkForUpdateAsync = jest.fn(available);
+    for (let launch = 0; launch < 3; launch += 1) {
+      await expect(
+        applyLaunchUpdate({
+          client: client({ checkForUpdateAsync, fetchUpdateAsync: fetchedNew, reloadAsync }),
+          startTimeout: hangingTimeout,
+        }),
+      ).resolves.toBe("reloaded");
+    }
+    expect(checkForUpdateAsync).toHaveBeenCalledTimes(3);
+    expect(reloadAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not loop: after the reload the next check finds nothing", async () => {
     const reloadAsync = jest.fn(async () => undefined);
     const result = await applyLaunchUpdate({
-      client: client({
-        runtimeVersion: "1.0.12",
-        checkForUpdateAsync: async () => ({ isAvailable: true, isRollBackToEmbedded: false }),
-        fetchUpdateAsync: async () => ({ isNew: true, isRollBackToEmbedded: false }),
-        reloadAsync,
-      }),
-      storage,
+      client: client({ reloadAsync }),
       startTimeout: hangingTimeout,
     });
-    expect(result).toBe("reloaded");
-    expect(reloadAsync).toHaveBeenCalledTimes(1);
+    expect(result).toBe("no_update");
+    expect(reloadAsync).not.toHaveBeenCalled();
   });
 
-  it("starts the embedded bundle when the wait ends first", async () => {
+  it("opens the app when the wait ends first, and the download keeps going", async () => {
     let release: (value: "timeout") => void = () => undefined;
     const timer: LaunchUpdateTimeout = {
       promise: new Promise((resolve) => {
@@ -107,22 +82,30 @@ describe("first-launch production update", () => {
       }),
       cancel() {},
     };
+    let finishFetch: () => void = () => undefined;
+    const fetchUpdateAsync = jest.fn(
+      () =>
+        new Promise<{ isNew: boolean; isRollBackToEmbedded: boolean }>((resolve) => {
+          finishFetch = () => resolve({ isNew: true, isRollBackToEmbedded: false });
+        }),
+    );
     const reloadAsync = jest.fn(async () => undefined);
     const pending = applyLaunchUpdate({
-      client: client({
-        checkForUpdateAsync: () => new Promise(() => undefined),
-        reloadAsync,
-      }),
-      storage: memoryStorage(),
+      client: client({ checkForUpdateAsync: available, fetchUpdateAsync, reloadAsync }),
       startTimeout: () => timer,
     });
+    await Promise.resolve();
+    await Promise.resolve();
     release("timeout");
     await expect(pending).resolves.toBe("timeout");
+    expect(fetchUpdateAsync).toHaveBeenCalledTimes(1);
+    finishFetch();
+    await Promise.resolve();
+    // A download that finishes after the wait applies on the next start, not mid-session.
     expect(reloadAsync).not.toHaveBeenCalled();
   });
 
-  it("starts normally when the check fails and does not reload again", async () => {
-    const storage = memoryStorage();
+  it("starts normally when the check fails", async () => {
     const reloadAsync = jest.fn(async () => undefined);
     const result = await applyLaunchUpdate({
       client: client({
@@ -131,31 +114,17 @@ describe("first-launch production update", () => {
         },
         reloadAsync,
       }),
-      storage,
       startTimeout: hangingTimeout,
     });
     expect(result).toBe("error");
     expect(reloadAsync).not.toHaveBeenCalled();
-    expect(storage.values[launchUpdateAttemptKey("1.0.12")]).toBe("1");
-
-    const second = await applyLaunchUpdate({
-      client: client({
-        checkForUpdateAsync: () => new Promise(() => undefined),
-        reloadAsync,
-      }),
-      storage,
-      startTimeout: hangingTimeout,
-    });
-    expect(second).toBe("skipped_already_attempted");
-    expect(reloadAsync).not.toHaveBeenCalled();
   });
 
   it("does not reload when no update is published", async () => {
-    const fetchUpdateAsync = jest.fn(async () => ({ isNew: true, isRollBackToEmbedded: false }));
+    const fetchUpdateAsync = jest.fn(fetchedNew);
     const reloadAsync = jest.fn(async () => undefined);
     const result = await applyLaunchUpdate({
       client: client({ fetchUpdateAsync, reloadAsync }),
-      storage: memoryStorage(),
       startTimeout: hangingTimeout,
     });
     expect(result).toBe("no_update");
@@ -170,7 +139,6 @@ describe("first-launch production update", () => {
         checkForUpdateAsync: async () => ({ isAvailable: false, isRollBackToEmbedded: true }),
         reloadAsync,
       }),
-      storage: memoryStorage(),
       startTimeout: hangingTimeout,
     });
     expect(result).toBe("no_update");
@@ -181,59 +149,20 @@ describe("first-launch production update", () => {
     const reloadAsync = jest.fn(async () => undefined);
     const result = await applyLaunchUpdate({
       client: client({
-        checkForUpdateAsync: async () => ({ isAvailable: true, isRollBackToEmbedded: false }),
+        checkForUpdateAsync: available,
         fetchUpdateAsync: async () => ({ isNew: false, isRollBackToEmbedded: false }),
         reloadAsync,
       }),
-      storage: memoryStorage(),
       startTimeout: hangingTimeout,
     });
     expect(result).toBe("no_update");
     expect(reloadAsync).not.toHaveBeenCalled();
   });
 
-  it("does not reload when the attempt cannot be recorded", async () => {
-    const reloadAsync = jest.fn(async () => undefined);
-    const result = await applyLaunchUpdate({
-      client: client({
-        checkForUpdateAsync: async () => ({ isAvailable: true, isRollBackToEmbedded: false }),
-        fetchUpdateAsync: async () => ({ isNew: true, isRollBackToEmbedded: false }),
-        reloadAsync,
-      }),
-      storage: {
-        async getItem() {
-          return null;
-        },
-        async setItem() {
-          throw new Error("storage full");
-        },
-      },
-      startTimeout: hangingTimeout,
-    });
-    expect(result).toBe("error");
-    expect(reloadAsync).not.toHaveBeenCalled();
-  });
-
-  it("does not wait on a launch that is already running an update", async () => {
-    const reloadAsync = jest.fn(async () => undefined);
-    const result = await applyLaunchUpdate({
-      client: client({
-        isEmbeddedLaunch: false,
-        checkForUpdateAsync: () => new Promise(() => undefined),
-        reloadAsync,
-      }),
-      storage: memoryStorage(),
-      startTimeout: hangingTimeout,
-    });
-    expect(result).toBe("skipped_not_embedded");
-    expect(reloadAsync).not.toHaveBeenCalled();
-  });
-
   it("does nothing when updates are disabled", async () => {
-    const checkForUpdateAsync = jest.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false }));
+    const checkForUpdateAsync = jest.fn(available);
     const result = await applyLaunchUpdate({
       client: client({ isEnabled: false, checkForUpdateAsync }),
-      storage: memoryStorage(),
       startTimeout: hangingTimeout,
     });
     expect(result).toBe("skipped_disabled");

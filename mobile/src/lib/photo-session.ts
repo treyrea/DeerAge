@@ -5,6 +5,7 @@
  */
 
 import type { BooneAndCrockettScore, DeerScoringResult, ExplainableAgeEstimation } from "../types/deer-scoring";
+import { rackScoreHeadline } from "./score-estimate";
 import { formatScore, hasRealScore, NOT_SCORED } from "../utils/boone-crockett-calculator";
 import { offerRackScore } from "./score-angles";
 
@@ -49,8 +50,13 @@ export function bodyAgeSummary(age: { ageLabel?: string | null; estimatedAge?: s
   return `Body age ${label}`;
 }
 
-export function rackScoreSummary(score: BooneAndCrockettScore | null | undefined): string | null {
+export function rackScoreSummary(
+  score: BooneAndCrockettScore | null | undefined,
+  scoreRange?: unknown,
+): string | null {
   if (!hasRealScore(score) || !score) return null;
+  const range = rackScoreHeadline({ scoreRange, fallbackInches: null });
+  if (range.ranged) return `Rack score ${range.text}"`;
   const net = score.recommendedCategory === "Non-Typical" ? score.netNonTypical : score.netTypical;
   const primary = formatScore(net);
   const text = primary === NOT_SCORED ? formatScore(score.grossTypical) : primary;
@@ -71,6 +77,10 @@ export function withSessionCompanion(result: DeerScoringResult, peer: DeerScorin
     return {
       ...result,
       score: peer.score,
+      scoreRange: peer.scoreRange,
+      pointCount: peer.pointCount,
+      angleQuality: peer.angleQuality,
+      angleReason: peer.angleReason,
       explainableRackScore: peer.explainableRackScore,
       scoreJobId: peer.scoreJobId,
       angleCount: peer.angleCount,
@@ -90,6 +100,10 @@ export function withSessionCompanion(result: DeerScoringResult, peer: DeerScorin
 export function companionHistoryPatch(peer: DeerScoringResult): Partial<DeerScoringResult> {
   const patch: Partial<DeerScoringResult> = {};
   if (peer.score && hasRealScore(peer.score)) patch.score = peer.score;
+  if (peer.scoreRange) patch.scoreRange = peer.scoreRange;
+  if (peer.pointCount) patch.pointCount = peer.pointCount;
+  if (peer.angleQuality) patch.angleQuality = peer.angleQuality;
+  if (peer.angleReason) patch.angleReason = peer.angleReason;
   if (peer.explainableAge) patch.explainableAge = peer.explainableAge;
   if (peer.explainableRackScore) patch.explainableRackScore = peer.explainableRackScore;
   if (peer.scoreJobId) patch.scoreJobId = peer.scoreJobId;

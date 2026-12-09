@@ -85,6 +85,17 @@ describe("same-photo score and age", () => {
     expect(peerInSession("age", [PHOTO])?.analysisId).toBe("score-1");
   });
 
+  it("keeps the photo range on the age that follows the score", () => {
+    const scored = result("score", PHOTO, "score-range");
+    scored.scoreRange = { low: 183, high: 207 };
+    attachSessionCompanion(scored);
+    const aged = attachSessionCompanion(result("age", PHOTO, "age-range")).result;
+    expect(aged.scoreRange).toEqual({ low: 183, high: 207 });
+    expect(rackScoreSummary(aged.score, aged.scoreRange)).toBe("Rack score 183–207\"");
+    const older = result("score", OTHER, "score-old");
+    expect(rackScoreSummary(older.score, older.scoreRange)).toMatch(/^Rack score \d/);
+  });
+
   it("keeps the body age on the score that follows Age my deer", () => {
     attachSessionCompanion(result("age", PHOTO, "age-1"));
     const scored = attachSessionCompanion(result("score", PHOTO, "score-1")).result;

@@ -24,4 +24,17 @@ describe("preview fixtures stay out of the app bundle", () => {
     const offenders = files.filter((file) => fs.readFileSync(file, "utf8").includes("preview/fixtures"));
     expect(offenders).toEqual([]);
   });
+
+  it("keeps the hand-on-the-antlers harvest photo out of the rack fixture", () => {
+    const repo = path.resolve(mobileRoot, "..");
+    const fixture = fs.readFileSync(path.join(repo, "preview/fixtures/rack.json"), "utf8");
+    const readme = fs.readFileSync(path.join(repo, "preview/fixtures/README.md"), "utf8");
+    const labels = fs.readFileSync(path.join(repo, "eval/labels.csv"), "utf8");
+    expect(fixture).toMatch(/Brent Cox/);
+    expect(fixture).toMatch(/CC BY/);
+    expect(fixture).toMatch(/inaturalist\.org\/photos\/338063014/);
+    expect(fixture).not.toMatch(/Lefty_16766|forearm|TBGA-37538/);
+    expect(readme).not.toMatch(/Lefty_16766|TBGA-37538/);
+    expect(labels).not.toMatch(/Lefty_16766/);
+  });
 });

@@ -47,12 +47,15 @@ import { AnnotatedImage } from "../components/AnnotatedImage";
 import { ManualPointCounter } from "../components/ManualPointCounter";
 import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ScoreEstimateNote } from "../components/ScoreEstimateNote";
+import { RackTrapWarning } from "../components/RackTrapWarning";
 import { PoseWhy } from "../components/PoseWhy";
 import { ageCta, bodyAgeSummary, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { keptFromResult } from "../lib/own-reads";
 import { canAddMoreAngles } from "../lib/score-angles";
 import { softPulse } from "../lib/haptics";
-import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackSoftRead } from "../lib/score-estimate";
+import { bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline, rackSoftRead } from "../lib/score-estimate";
+import { pointHeadline, pointNote, showsPointRange } from "../lib/tine-count";
+import { BETTER_PHOTO_TITLE, RETAKE_SENTENCE, ROUGH_LABEL, SEE_ROUGH_LABEL } from "../lib/angle-quality";
 import { RackSoftRow } from "../components/RackSoftRow";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
@@ -89,6 +92,7 @@ export const ResultsScreen = () => {
   const [adjustedScore, setAdjustedScore] = useState<number | null>(null);
   const [adjustedScoreExplanation, setAdjustedScoreExplanation] = useState<string | null>(null);
   const [avgMissedTineLength, setAvgMissedTineLength] = useState<number | null>(null);
+  const [showRough, setShowRough] = useState(false);
 
   // Collapsible section states - default collapsed for cleaner UI
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
@@ -157,6 +161,7 @@ export const ResultsScreen = () => {
 
   useEffect(() => {
     if (!currentResult?.analysisId) return;
+    setShowRough(false);
     softPulse();
   }, [currentResult?.analysisId]);
 
@@ -193,6 +198,15 @@ export const ResultsScreen = () => {
     setAnalysisMode("age");
     if (huntConfirmedToday(useHunterProfile.getState())) navigation.navigate("Camera");
     else navigation.navigate("ModeSelect", { mode: "age" });
+    clearCurrentResult();
+  };
+
+  const retakeRack = () => {
+    softPulse();
+    setHasSaved(false);
+    setAnalysisMode("score");
+    if (huntConfirmedToday(useHunterProfile.getState())) navigation.navigate("Camera");
+    else navigation.navigate("ModeSelect", { mode: "score" });
     clearCurrentResult();
   };
 
@@ -282,12 +296,26 @@ export const ResultsScreen = () => {
   const rackScored = hasRealScore(score);
   const pointsKnown = hasCountedPoints(score);
   const itemized = hasAntlerMeasurements(score.measurements);
-  const netInches = getValue(score.netNonTypical);
   const categoryInches = getValue(score.recommendedCategory === "Typical" ? score.netTypical : score.netNonTypical);
-  const showNet = adjustedScore !== null || (rackScored && netInches > 0);
   const showCategoryNet = adjustedScore !== null || (rackScored && categoryInches > 0);
+  const categoryHeadline = rackScoreHeadline({
+    scoreRange: currentResult.scoreRange,
+    fallbackInches: showCategoryNet ? (adjustedScore !== null ? adjustedScore : categoryInches) : null,
+  });
+  const showCategoryNumber = categoryHeadline.ranged || showCategoryNet;
+  const categoryText = categoryHeadline.ranged
+    ? categoryHeadline.text
+    : (adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1));
   const labeledNet = rackScored && typeof score.netTypical === "number" && score.netTypical > 0 ? score.netTypical : null;
   const pointLabel = !rackScored ? NOT_SCORED : pointsKnown ? String(displayedPointCount) : "\u2014";
+  const showHonestPoints = Boolean(currentResult.pointCount) && !manualOverride;
+  const honestPoints = showHonestPoints ? pointHeadline(currentResult.pointCount, displayedPointCount) : null;
+  const honestNote = pointNote(currentResult.pointCount, manualOverride);
+  const pointRangeShown = showsPointRange(currentResult.pointCount);
+  const poorPhoto = currentResult.angleQuality === "poor";
+  const asideScore = labeledNet != null && !currentResult.scoreRange && !pointRangeShown
+    ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call`
+    : undefined;
 
   const handleNewScore = () => {
     softPulse();
@@ -370,7 +398,7 @@ export const ResultsScreen = () => {
 
       <ScrollView ref={scrollViewRef} className="flex-1" contentContainerStyle={{ paddingBottom: 100 }}>
         <View className="px-6 py-6">
-          {rackScored && pointsKnown && currentResult.capturedFrames?.[0]?.imageUri ? (
+          {rackScored && pointsKnown && !showCategoryNumber && currentResult.capturedFrames?.[0]?.imageUri ? (
             <ShareableResultCard
               compact
               data={{
@@ -378,6 +406,7 @@ export const ResultsScreen = () => {
                 imageUri: currentResult.capturedFrames[0].imageUri,
                 grossScore: typeof score.grossTypical === "number" ? score.grossTypical : score.grossTypical.average,
                 netScore: typeof score.netTypical === "number" ? score.netTypical : score.netTypical.average,
+                scoreRange: currentResult.scoreRange,
                 pointCount: score.measurements.totalPoints + score.measurements.totalAbnormalPoints,
                 category: score.category,
                 confidence: reportedAgeConfidence(typeof currentResult.analysisConfidence === "number" ? Math.round(currentResult.analysisConfidence * 100) : null) ?? 0,
@@ -407,7 +436,7 @@ export const ResultsScreen = () => {
           )}
 
           {/* Manual Count Suggestion Banner - Show when AI count is symmetrical (AI tends to impose symmetry) */}
-          {rackScored && pointsKnown && !showManualCounter && !manualOverride && score.measurements.leftSidePoints === score.measurements.rightSidePoints && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
+          {rackScored && pointsKnown && !pointRangeShown && !showManualCounter && !manualOverride && score.measurements.leftSidePoints === score.measurements.rightSidePoints && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
             <Pressable
               onPress={() => {
                 softPulse();
@@ -448,7 +477,7 @@ export const ResultsScreen = () => {
               freeRetake={freeRetake}
               hideCall
               hideAge
-              scoreLabel={labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : undefined}
+              scoreLabel={asideScore}
               ageLabel={currentResult.explainableAge?.ageLabel}
               isRange={currentResult.explainableAge?.isRange}
               reportedCues={cuesForLean(currentResult.explainableAge)}
@@ -462,7 +491,7 @@ export const ResultsScreen = () => {
             snapshot={{
               fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall,
               ageYears: currentResult.explainableAge?.estimatedAgeYears,
-              grossScore: labeledNet ?? undefined,
+              grossScore: asideScore ? labeledNet ?? undefined : undefined,
               leaseMinimum,
             }}
           />
@@ -481,7 +510,7 @@ export const ResultsScreen = () => {
               fieldCall: currentResult.explainableAge?.fieldCall || currentResult.shotReceipt?.summary.fieldCall || "",
               fieldCallNote: currentResult.explainableAge?.fieldCallNote || currentResult.shotReceipt?.summary.fieldCallNote || "",
               cues: currentResult.shotReceipt?.summary.cues ?? [],
-              scoreLabel: labeledNet != null ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call` : null,
+              scoreLabel: asideScore ?? null,
               huntLabel: activeHunt(useHunterProfile.getState()).label,
             }}
             onNeedPlan={() => navigation.navigate("TierPaywall", { reason: "records" })}
@@ -546,40 +575,8 @@ export const ResultsScreen = () => {
               <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
             </View>
 
-            {/* Rack Score */}
-            <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-sm" style={{ color: "#E5D4B8" }}>Rack Score (Boone &amp; Crockett)</Text>
-                {adjustedScore !== null && (
-                  <View className="px-2 py-0.5 rounded" style={{ backgroundColor: "#D4AF37" }}>
-                    <Text className="text-xs font-bold" style={{ color: "#1f2937" }}>Adjusted</Text>
-                  </View>
-                )}
-              </View>
-              <View className="flex-row items-baseline">
-                <Text className="text-3xl font-bold text-white">
-                  {showNet ? (adjustedScore !== null ? adjustedScore.toFixed(1) : netInches.toFixed(1)) : NOT_SCORED}
-                </Text>
-                {showNet ? <Text className="text-lg ml-2" style={{ color: "#E5D4B8" }}>inches</Text> : null}
-              </View>
-              {showNet && !showCategoryNet ? <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#F5F5DC" /> : null}
-              <RackSoftRow
-                read={rackSoftRead({
-                  measurementQuality: currentResult.explainableRackScore?.measurementQuality,
-                  angleQuality: currentResult.explainableRackScore?.angleQuality,
-                  headPosition: currentResult.explainableAge?.headPosition,
-                  net: score.netNonTypical,
-                })}
-              />
-              {adjustedScore !== null && showNet && (
-                <Text className="text-xs mt-1" style={{ color: "#D4AF37" }}>
-                  Original AI: {netInches.toFixed(1)}&quot; • Adjusted for {manualCount} points
-                </Text>
-              )}
-            </View>
-
-            {/* Tine Count */}
-            <View className="mb-4">
+            {/* Tine Count. A new read puts the count on the score card instead. */}
+            {showHonestPoints ? null : <View className="mb-4">
               <View className="flex-row items-center justify-between mb-1">
                 <Text className="text-sm" style={{ color: "#E5D4B8" }}>Tine Count</Text>
                 {manualOverride && pointsKnown && (
@@ -589,7 +586,7 @@ export const ResultsScreen = () => {
                 )}
               </View>
               <Text className="text-3xl font-bold text-white">{pointLabel}</Text>
-            </View>
+            </View>}
 
             {rackScored ? (
             <View className="mb-4">
@@ -611,14 +608,57 @@ export const ResultsScreen = () => {
 
           </View>
 
-          {/* Overall Score Card */}
-          <View className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-6 mb-6">
-            {showCategoryNet ? (
+          {/* A poor angle asks for a retake instead of a confident score. */}
+          {poorPhoto ? (
+            <View testID="better-photo" style={{ backgroundColor: "#3D4A2F", borderRadius: 16, padding: 24, marginBottom: 24 }}>
+              <Text style={{ color: "#F5F5DC", fontSize: 28, lineHeight: 34, fontWeight: "800" }}>{BETTER_PHOTO_TITLE}</Text>
+              <Text style={{ color: "#F5F5DC", fontSize: 17, lineHeight: 24, marginTop: 10 }}>{RETAKE_SENTENCE}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Retake"
+                onPress={retakeRack}
+                style={{ marginTop: 16, minHeight: 52, borderRadius: 14, backgroundColor: "#D4AF37", alignItems: "center", justifyContent: "center" }}
+              >
+                <Text style={{ color: "#1f2937", fontSize: 17, fontWeight: "800" }}>Retake</Text>
+              </Pressable>
+              {showRough ? (
+                <View style={{ marginTop: 18 }}>
+                  <Text style={{ color: "#E5D4B8", fontSize: 14, fontWeight: "700" }}>{ROUGH_LABEL}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 6 }}>
+                    <Text
+                      style={{ color: "#FFFFFF", fontSize: 32, fontWeight: "800", flexShrink: 1 }}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
+                      {categoryText || "\u2014"}
+                    </Text>
+                    <Text style={{ color: "#E5D4B8", fontSize: 18, marginLeft: 8 }}>inches</Text>
+                  </View>
+                  {honestPoints ? (
+                    <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginTop: 6 }}>{honestPoints}</Text>
+                  ) : null}
+                  <RackTrapWarning color="#F5F5DC" />
+                </View>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={SEE_ROUGH_LABEL}
+                  onPress={() => setShowRough(true)}
+                  style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}
+                >
+                  <Text style={{ color: "#E5D4B8", fontSize: 16, fontWeight: "700" }}>{SEE_ROUGH_LABEL}</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+          <View testID="rack-score-hero" className="bg-gradient-to-br from-green-600 to-green-700 rounded-2xl p-6 mb-6">
+            {showCategoryNumber ? (
             <>
             <View className="flex-row items-center justify-between mb-4">
               <Text className="text-white/80 text-sm font-medium">RECOMMENDED CATEGORY</Text>
               <View className="flex-row items-center">
-                {adjustedScore !== null && (
+                {adjustedScore !== null && !categoryHeadline.ranged && (
                   <View className="px-2 py-0.5 rounded mr-2" style={{ backgroundColor: "#D4AF37" }}>
                     <Text className="text-xs font-bold" style={{ color: "#1f2937" }}>Adjusted</Text>
                   </View>
@@ -628,12 +668,43 @@ export const ResultsScreen = () => {
             </View>
             <Text className="text-white text-3xl font-bold mb-2">{score.recommendedCategory}</Text>
             <View className="flex-row items-baseline">
-              <Text className="text-white text-5xl font-bold">
-                {adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1)}
+              <Text
+                className="text-white text-5xl font-bold"
+                style={{ flexShrink: 1 }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.55}
+              >
+                {categoryText}
               </Text>
               <Text className="text-white/80 text-xl ml-2">inches</Text>
             </View>
-            <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
+            {honestPoints ? (
+              <Text
+                style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "700", marginTop: 10 }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {honestPoints}
+              </Text>
+            ) : null}
+            {honestNote ? (
+              <Text style={{ color: "rgba(255,255,255,0.92)", fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 8 }}>
+                {honestNote}
+              </Text>
+            ) : (
+              <ScoreEstimateNote viewpoints={currentResult.angleCount} color="#FFFFFF" />
+            )}
+            <RackTrapWarning />
+            <RackSoftRow
+              read={rackSoftRead({
+                measurementQuality: currentResult.explainableRackScore?.measurementQuality,
+                angleQuality: currentResult.explainableRackScore?.angleQuality,
+                headPosition: currentResult.explainableAge?.headPosition,
+                net: score.netNonTypical,
+              })}
+            />
             {canAddMoreAngles({ angleCount: currentResult.angleCount, imageUri: currentResult.capturedFrames?.[0]?.imageUri }) ? (
               <Pressable
                 testID="add-angles"
@@ -651,7 +722,9 @@ export const ResultsScreen = () => {
               </Pressable>
             ) : null}
             <Text className="text-white/70 text-sm mt-3">
-              {adjustedScore !== null ? "Adjusted " : ""}Net {score.recommendedCategory} Score
+              {categoryHeadline.ranged
+                ? "Rack Score (Boone & Crockett)"
+                : `${adjustedScore !== null ? "Adjusted " : ""}Net ${score.recommendedCategory} Score`}
             </Text>
             </>
             ) : (
@@ -661,6 +734,7 @@ export const ResultsScreen = () => {
               </>
             )}
           </View>
+          )}
 
           {rackScored ? (
           <>
@@ -776,9 +850,11 @@ export const ResultsScreen = () => {
             iconColor="#D4AF37"
             isExpanded={expandedSections.scoreBreakdown}
             onToggle={() => toggleSection("scoreBreakdown")}
-            summary={adjustedScore !== null
-              ? `Adjusted Net: ${adjustedScore.toFixed(1)}″ (AI: ${formatScore(score.netNonTypical)}″)`
-              : `Net: ${formatScore(score.netTypical)}″ typical • ${formatScore(score.netNonTypical)}″ non-typical`}
+            summary={pointRangeShown || currentResult.scoreRange
+              ? "Beams, tines, and spread"
+              : adjustedScore !== null
+                ? `Adjusted Net: ${adjustedScore.toFixed(1)}″ (AI: ${formatScore(score.netNonTypical)}″)`
+                : `Net: ${formatScore(score.netTypical)}″ typical • ${formatScore(score.netNonTypical)}″ non-typical`}
           >
             <View className="-mt-2">
               {adjustedScore !== null && (

@@ -41,7 +41,7 @@ export function ScoreEstimateNote({
         style={{ marginTop: 8, minHeight: 44, justifyContent: "center" }}
       >
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Text style={{ color, fontSize: 15, lineHeight: 21, fontWeight: "600", flexShrink: 1 }}>{line}</Text>
+          <Text numberOfLines={2} style={{ color, fontSize: 15, lineHeight: 21, fontWeight: "600", flexShrink: 1 }}>{line}</Text>
           <Ionicons name="information-circle-outline" size={18} color={color} style={{ marginLeft: 6 }} />
         </View>
       </Pressable>

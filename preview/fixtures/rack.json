@@ -2,46 +2,30 @@
   "case": "rack",
   "photo": "photos/rack.jpg",
   "photoSize": [
-    440,
-    450
+    1080,
+    720
   ],
-  "sourceId": "TBGA-37538",
+  "sourceId": "inat-338063014",
   "knownAge": null,
-  "photoNote": "Cropped from the original 900x675 TBGA entry photo (crop box x30-470, y110-560) so the hunter is not in the frame. The rack, head and a forearm remain. The harvested buck lies on the ground.",
-  "originalSize": [
-    900,
-    675
-  ],
-  "cropBox": [
-    30,
-    110,
-    470,
-    560
-  ],
+  "credit": "Photo by Brent Cox, iNaturalist photo 338063014 (observation 192560080), licensed CC BY. https://www.inaturalist.org/photos/338063014",
+  "photoNote": "Texas buck, deer only, standing broadside. No engine score is stored for this photo.",
   "read": null,
   "rack": {
-    "officialGross": 177.0,
-    "officialNet": 161.0,
-    "officialSource": "TBGA green score by certified TBGA scorer or B&C measurer (trophy-search record 37538, 2018 season, Menard County TX)",
-    "engineRead": {
-      "grossScore": 180.5,
-      "netScore": 173.0,
-      "confidence": "High",
-      "model": "google/gemini-4-carbon (the live SCORE_MODEL), prod pipeline emulation",
-      "storedFrom": "mm/raw/google_gemini-4-carbon__pipeline.jsonl (2026-11-15)",
-      "grossErrorPct": 2.0
-    },
+    "officialGross": null,
+    "officialNet": null,
+    "officialSource": null,
+    "engineRead": {},
     "min": null,
     "max": null,
-    "minMaxNote": "No measured min/max is stored for this photo. The server scoreRange is a fixed +/-6% formula that the app never shows, so min and max are left null rather than invented.",
+    "minMaxNote": "No measured min/max is stored for this photo.",
     "rackAnchors": null
   },
   "pose": {
-    "viewAngle": null,
-    "headPosition": null,
-    "source": "harvested buck lying down, front/three-quarter view with the rack up (bc/testset.csv view: harvest, front/three-quarter)"
+    "viewAngle": "BROADSIDE",
+    "headPosition": "UP",
+    "source": "Live buck, broadside, head up. Photo by Brent Cox, CC BY."
   },
   "cues": [],
   "derived": false,
-  "derivedNote": "Rack numbers are the stored engine output as is. Nothing derived."
+  "derivedNote": "Photo credit only. Nothing was scored on this picture."
 }

@@ -34,7 +34,8 @@ import { VerdictMark } from "../components/VerdictMark";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { rackCta } from "../lib/photo-session";
-import { bcMinimumStatus } from "../lib/score-estimate";
+import { bcMinimumStatus, rackScoreHeadline } from "../lib/score-estimate";
+import { pointHeadline, pointNote } from "../lib/tine-count";
 import { prepareRackScore } from "../lib/score-this-rack";
 import { beginScanFollowUp } from "../lib/scan-follow-up";
 import { keptFromResult } from "../lib/own-reads";
@@ -131,6 +132,13 @@ export const HistoryDetailScreen = () => {
   const netInches = score
     ? getValue(score.recommendedCategory === "Typical" ? score.netTypical : score.netNonTypical)
     : 0;
+  const scoreHeadline = rackScoreHeadline({
+    scoreRange: result.scoreRange,
+    fallbackInches: netInches > 0 ? netInches : null,
+  });
+  const showScoreNumber = scoreHeadline.ranged || netInches > 0;
+  const detailPoints = pointHeadline(manualOverride ? null : result.pointCount, displayedPointCount);
+  const detailNote = pointNote(result.pointCount, Boolean(manualOverride));
   const ageCardMinimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
   const ageCardYears = explainableAge?.estimatedAgeYears ?? 0;
   const ageCardRead = ageCardYears
@@ -350,7 +358,7 @@ export const HistoryDetailScreen = () => {
               {/* Quick Rack Summary */}
               <View className="bg-neutral-800 rounded-xl p-5 mb-6">
                 <Text className="text-white text-lg font-bold mb-4">Quick Rack Summary</Text>
-                {score && rackScored && netInches > 0 ? (
+                {score && rackScored && showScoreNumber ? (
                   <>
                     {pointsKnown ? (
                       <View className="flex-row items-center justify-between">
@@ -360,8 +368,8 @@ export const HistoryDetailScreen = () => {
                     ) : null}
                     <View className="flex-row items-center justify-between mt-3">
                       <Text className="text-gray-400 text-sm">Estimated B&C Score</Text>
-                      <Text className="text-white text-lg font-semibold">
-                        ~{netInches.toFixed(0)}&quot;
+                      <Text className="text-white text-lg font-semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                        {scoreHeadline.ranged ? `${scoreHeadline.text}"` : `~${netInches.toFixed(0)}"`}
                       </Text>
                     </View>
                     <ScoreEstimateNote viewpoints={result.angleCount} color="#F5F5DC" />
@@ -398,17 +406,45 @@ export const HistoryDetailScreen = () => {
                 </View>
                 <Text className="text-white text-3xl font-bold mb-2">{score.recommendedCategory}</Text>
                 <View className="flex-row items-baseline">
-                  {netInches > 0 ? (
+                  {showScoreNumber ? (
                     <>
-                      <Text className="text-white text-5xl font-bold">{netInches.toFixed(1)}</Text>
+                      <Text
+                        className="text-white text-5xl font-bold"
+                        style={{ flexShrink: 1 }}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.55}
+                      >
+                        {scoreHeadline.text}
+                      </Text>
                       <Text className="text-white/80 text-xl ml-2">inches</Text>
                     </>
                   ) : (
                     <Text className="text-white text-5xl font-bold">{NOT_SCORED}</Text>
                   )}
                 </View>
-                {netInches > 0 ? <ScoreEstimateNote viewpoints={result.angleCount} color="#FFFFFF" /> : null}
-                <Text className="text-white/70 text-sm mt-3">Net {score.recommendedCategory} Score</Text>
+                {detailPoints && result.pointCount && !manualOverride ? (
+                  <Text
+                    style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "700", marginTop: 10 }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {detailPoints}
+                  </Text>
+                ) : null}
+                {detailNote ? (
+                  <Text style={{ color: "rgba(255,255,255,0.92)", fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 8 }}>{detailNote}</Text>
+                ) : (
+                  showScoreNumber ? <ScoreEstimateNote viewpoints={result.angleCount} color="#FFFFFF" /> : null
+                )}
+                <Text className="text-white/70 text-sm mt-3">
+                  {result.angleQuality === "poor"
+                    ? "Rough estimate"
+                    : scoreHeadline.ranged
+                      ? "Rack Score (Boone & Crockett)"
+                      : `Net ${score.recommendedCategory} Score`}
+                </Text>
               </View>
 
               {/* Point Count - Prominent Display */}
@@ -430,10 +466,10 @@ export const HistoryDetailScreen = () => {
                         </View>
                       )}
                     </View>
-                    <Text className="text-white text-4xl font-bold">
-                      {pointsKnown ? displayedPointCount : "\u2014"}
+                    <Text className="text-white text-4xl font-bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                      {result.pointCount && !manualOverride && detailPoints ? detailPoints : (pointsKnown ? displayedPointCount : "\u2014")}
                     </Text>
-                    {pointsKnown ? (
+                    {pointsKnown && !(result.pointCount && !manualOverride) ? (
                       <Text className="text-white/60 text-xs mt-1">
                         {manualOverride ? (
                           <>User verified count</>

@@ -180,7 +180,7 @@ export const AgeResultScreen = () => {
     stop: explainableAge.stop,
     score: currentResult.score,
   });
-  const scoreSummary = rackScoreSummary(currentResult.score);
+  const scoreSummary = rackScoreSummary(currentResult.score, currentResult.scoreRange);
   const read = bodyRead({
     lookFor: explainableAge.lookFor,
     hunterCue: explainableAge.hunterCue,

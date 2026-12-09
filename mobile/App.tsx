@@ -49,7 +49,6 @@ function MainApp() {
       dev: __DEV__,
       e2e: e2eEnabled,
       enabled: Updates.isEnabled,
-      embeddedLaunch: Updates.isEmbeddedLaunch,
     }),
   );
   const [routeName, setRouteName] = useState("");
