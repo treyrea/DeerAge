@@ -24,6 +24,7 @@ import * as Haptics from "expo-haptics";
 import { softPulse } from "../lib/haptics";
 import ViewShot from "react-native-view-shot";
 import * as MediaLibrary from "expo-media-library";
+import { SHOW_POINT_COUNT } from "../lib/point-visibility";
 import { rackScoreHeadline, SHARE_ESTIMATE_LINE, shareMinimumLabel } from "../lib/score-estimate";
 import { formatAgeClass } from "../utils/age-class";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
@@ -263,15 +264,17 @@ const ScoreResultCardContent: React.FC<ScoreResultCardContentProps> = ({
             height: 100,
           }}
         />
-        {/* Point count badge */}
-        <View
-          className="absolute bottom-4 left-4 px-4 py-2 rounded-full"
-          style={{ backgroundColor: "#D4AF37" }}
-        >
-          <Text className="font-black text-lg" style={{ color: "#1a1f16" }}>
-            {data.pointCount} POINTS
-          </Text>
-        </View>
+        {/* Point count badge: hidden while SHOW_POINT_COUNT is false. */}
+        {SHOW_POINT_COUNT ? (
+          <View
+            className="absolute bottom-4 left-4 px-4 py-2 rounded-full"
+            style={{ backgroundColor: "#D4AF37" }}
+          >
+            <Text className="font-black text-lg" style={{ color: "#1a1f16" }}>
+              {data.pointCount} POINTS
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {/* Content */}
@@ -286,16 +289,13 @@ const ScoreResultCardContent: React.FC<ScoreResultCardContentProps> = ({
               adjustsFontSizeToFit
               minimumFontScale={0.65}
             >
-              {headline.ranged ? `${headline.text}"` : `${data.netScore.toFixed(1)}"`}
+              {`${headline.text}"`}
             </Text>
             <Text className="text-sm" style={{ color: "#C9B48F" }}>
-              {headline.ranged ? "Rack Score" : `B&C Net ${data.category}`}
+              Rack Score
             </Text>
           </View>
           <View className="items-end">
-            <Text className="text-xl" style={{ color: "#F5F5DC" }}>
-              {data.grossScore.toFixed(1)}&quot; Gross
-            </Text>
             <Text className="text-sm" style={{ color: "#C9B48F" }}>
               {data.confidence}% confidence
             </Text>

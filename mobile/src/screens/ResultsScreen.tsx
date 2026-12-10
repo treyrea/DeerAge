@@ -25,6 +25,7 @@ import { showPreShotRecord } from "../lib/lease-rules";
 import { useRemoteConfig } from "../state/remoteConfig";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
+import { SHOW_POINT_COUNT } from "../lib/point-visibility";
 import { VerdictMark } from "../components/VerdictMark";
 import { formatAgeClass } from "../utils/age-class";
 import { useNavigation } from "@react-navigation/native";
@@ -38,8 +39,8 @@ import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ageCta, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { softPulse } from "../lib/haptics";
 import { POOR_ANGLE_RETAKE_LINE } from "../lib/angle-quality";
-import { SHARE_ESTIMATE_LINE, bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline } from "../lib/score-estimate";
-import { pointHeadline, pointNote, showsPointRange } from "../lib/tine-count";
+import { roughEstimateLine, bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline } from "../lib/score-estimate";
+import { pointHeadline } from "../lib/tine-count";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
 import { MIN_TAP, tapSquare } from "../theme/tap";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
@@ -277,7 +278,8 @@ export const ResultsScreen = () => {
     return measurement.average;
   };
   const rackScored = hasRealScore(score);
-  const pointsKnown = hasCountedPoints(score);
+  // Rack point count is hidden app-wide (see lib/point-visibility). The score still holds it.
+  const pointsKnown = SHOW_POINT_COUNT && hasCountedPoints(score);
   const itemized = hasAntlerMeasurements(score.measurements);
   const categoryInches = getValue(score.recommendedCategory === "Typical" ? score.netTypical : score.netNonTypical);
   const showCategoryNet = adjustedScore !== null || (rackScored && categoryInches > 0);
@@ -289,16 +291,9 @@ export const ResultsScreen = () => {
   const categoryText = categoryHeadline.ranged
     ? categoryHeadline.text
     : (adjustedScore !== null ? adjustedScore.toFixed(1) : categoryInches.toFixed(1));
-  const labeledNet = rackScored && typeof score.netTypical === "number" && score.netTypical > 0 ? score.netTypical : null;
-  const pointLabel = !rackScored ? NOT_SCORED : pointsKnown ? String(displayedPointCount) : "\u2014";
-  const showHonestPoints = Boolean(currentResult.pointCount) && !manualOverride;
+  const showHonestPoints = SHOW_POINT_COUNT && Boolean(currentResult.pointCount) && !manualOverride;
   const honestPoints = showHonestPoints ? pointHeadline(currentResult.pointCount, displayedPointCount) : null;
-  const honestNote = pointNote(currentResult.pointCount, manualOverride);
-  const pointRangeShown = showsPointRange(currentResult.pointCount);
   const poorPhoto = currentResult.angleQuality === "poor";
-  const asideScore = labeledNet != null && !currentResult.scoreRange && !pointRangeShown
-    ? `${labeledNet.toFixed(0)} in B&C, secondary to the age call`
-    : undefined;
 
   const handleNewScore = () => {
     softPulse();
@@ -342,7 +337,7 @@ export const ResultsScreen = () => {
     rule: minimumPoints,
     verdict: shootOrPass ? (storedCall ?? cardRead.fieldCall) : null,
     minimumAge: cardMinimum,
-    countedPoints: knownPointCount(Boolean(manualOverride) || (pointsKnown && displayedPointCount > 0), displayedPointCount),
+    countedPoints: knownPointCount(pointsKnown && displayedPointCount > 0, displayedPointCount),
     verdictNote: shootOrPass ? (storedNote || cardRead.fieldCallNote) : null,
   });
 
@@ -434,7 +429,7 @@ export const ResultsScreen = () => {
                   {pointsKnown ? (
                     <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", marginTop: 2 }}>{honestPoints ?? `${displayedPointCount} points`}</Text>
                   ) : null}
-                  <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, lineHeight: 19, marginTop: 4 }}>{SHARE_ESTIMATE_LINE}</Text>
+                  <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, lineHeight: 19, marginTop: 4 }}>{roughEstimateLine(currentResult.angleCount)}</Text>
                 </>
               ) : (
                 <>
@@ -484,7 +479,7 @@ export const ResultsScreen = () => {
           {rackScored && !poorPhoto ? (
           <>
           {/* Manual Point Override Section - Only show when manual override is active or user might need it */}
-          {(manualOverride || score.measurements.totalAbnormalPoints > 0) && (
+          {SHOW_POINT_COUNT && (manualOverride || score.measurements.totalAbnormalPoints > 0) && (
             <CollapsibleSection
               title="Point Count Adjustment"
               icon="git-branch"
@@ -595,11 +590,7 @@ export const ResultsScreen = () => {
             iconColor="#D4AF37"
             isExpanded={expandedSections.scoreBreakdown}
             onToggle={() => toggleSection("scoreBreakdown")}
-            summary={pointRangeShown || currentResult.scoreRange
-              ? "Beams, tines, and spread"
-              : adjustedScore !== null
-                ? `Adjusted Net: ${adjustedScore.toFixed(1)}″ (AI: ${formatScore(score.netNonTypical)}″)`
-                : `Net: ${formatScore(score.netTypical)}″ typical • ${formatScore(score.netNonTypical)}″ non-typical`}
+            summary="Beams, tines, and spread"
           >
             <View className="-mt-2">
               {adjustedScore !== null && (
@@ -617,12 +608,7 @@ export const ResultsScreen = () => {
                   </Text>
                 </View>
               )}
-              <ScoreRow label="Gross Typical" value={formatScore(score.grossTypical)} />
-              <ScoreRow label="Gross Non-Typical" value={formatScore(score.grossNonTypical)} />
-              <View className="h-px bg-neutral-700 my-3" />
-              <ScoreRow label="Net Typical (AI)" value={formatScore(score.netTypical)} highlight={adjustedScore === null} />
-              <ScoreRow label="Net Non-Typical (AI)" value={formatScore(score.netNonTypical)} highlight={adjustedScore === null} />
-              <View className="h-px bg-neutral-700 my-3" />
+              {/* Gross and net show as one range in the headline, never as single numbers. */}
               <ScoreRow label="Symmetry Deductions" value={formatScore(score.symmetryDeductions)} deduction />
               <ScoreRow label="Abnormal Points Total" value={formatScore(score.abnormalPointsTotal)} />
             </View>
@@ -938,7 +924,7 @@ export const ResultsScreen = () => {
                 )}
 
                 {/* Point Enumeration (if available) */}
-                {currentResult.explainableRackScore.pointEnumeration && (
+                {SHOW_POINT_COUNT && currentResult.explainableRackScore.pointEnumeration && (
                   <View className="mt-4 rounded-lg p-3" style={{ backgroundColor: "#1f2937" }}>
                     <Text className="text-white font-semibold mb-2">AI Point Counting Process</Text>
                     <Text className="text-xs leading-5" style={{ color: "#9ca3af" }}>
@@ -999,11 +985,6 @@ export const ResultsScreen = () => {
               {score.measurements.rightG4 && <DetailRow label="G4" value={formatScore(score.measurements.rightG4.length)} />}
               {score.measurements.rightG5 && <DetailRow label="G5" value={formatScore(score.measurements.rightG5.length)} />}
               {score.measurements.rightG6 && <DetailRow label="G6" value={formatScore(score.measurements.rightG6.length)} />}
-              <View className="mt-2 bg-blue-500/10 rounded px-3 py-2">
-                <Text className="text-blue-400 text-sm font-semibold">
-                  Right Side Total: {score.measurements.rightSidePoints} points
-                </Text>
-              </View>
 
               <MeasurementSection title="Left Antler Tines" />
               {score.measurements.leftG1 && (
@@ -1014,11 +995,6 @@ export const ResultsScreen = () => {
               {score.measurements.leftG4 && <DetailRow label="G4" value={formatScore(score.measurements.leftG4.length)} />}
               {score.measurements.leftG5 && <DetailRow label="G5" value={formatScore(score.measurements.leftG5.length)} />}
               {score.measurements.leftG6 && <DetailRow label="G6" value={formatScore(score.measurements.leftG6.length)} />}
-              <View className="mt-2 bg-blue-500/10 rounded px-3 py-2">
-                <Text className="text-blue-400 text-sm font-semibold">
-                  Left Side Total: {score.measurements.leftSidePoints} points
-                </Text>
-              </View>
 
               <MeasurementSection title="Circumferences (Mass)" />
               <DetailRow
@@ -1066,9 +1042,6 @@ export const ResultsScreen = () => {
                 />
               )}
 
-              <MeasurementSection title="Point Count" />
-              <DetailRow label="Total Countable Points" value={score.measurements.totalPoints.toString()} noUnit />
-              <DetailRow label="Abnormal Points" value={score.measurements.totalAbnormalPoints.toString()} noUnit />
             </View>
           </CollapsibleSection>
           </>
@@ -1261,7 +1234,7 @@ export const ResultsScreen = () => {
         }}
       >
         <View className="flex-row gap-3">
-          {!showManualCounter && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
+          {SHOW_POINT_COUNT && !showManualCounter && currentResult.capturedFrames && currentResult.capturedFrames.length > 0 && (
             <Pressable
               onPress={() => {
                 softPulse();

@@ -5,8 +5,10 @@
  * 6% under the gross and 14% over it. A poor angle uses the rough width and is labelled rough.
  * It is not a measured error bar, and extra photos do not narrow it.
  * The headline shows that band because one photo cannot support a single net.
- * A missing or unusable band falls back to the single number older scans show.
+ * A scan saved with no band gets the same percent band around its saved inches. No single number shows.
  */
+
+import { SHOW_POINT_COUNT } from "./point-visibility";
 
 export const ONE_ANGLE_LINE = "One photo gives a range. A tape gives the exact score.";
 export const MULTI_PHOTO_LINE = "These photos give a range. A tape gives the exact score.";
@@ -41,7 +43,15 @@ export function readScoreRange(raw: unknown): RackScoreRange | null {
   return { low, high };
 }
 
-/** Headline inches. A real range replaces the single net. */
+/** Same -6% / +14% band the server applies to a good photo's gross (server/src/score-range.ts). */
+export const SAVED_SCAN_LOW_PCT = 0.06;
+export const SAVED_SCAN_HIGH_PCT = 0.14;
+
+/**
+ * Headline inches. A rack score is always a range, never a single number.
+ * A scan saved before the server sent a range has only its single saved inches.
+ * Those get the same -6% / +14% band around that number, so no single number shows.
+ */
 export function rackScoreHeadline(input: {
   scoreRange?: unknown;
   fallbackInches?: number | null;
@@ -52,7 +62,9 @@ export function rackScoreHeadline(input: {
   }
   const fallback = input.fallbackInches;
   if (typeof fallback === "number" && Number.isFinite(fallback) && fallback > 0) {
-    return { text: fallback.toFixed(1), ranged: false };
+    const low = Math.round(fallback * (1 - SAVED_SCAN_LOW_PCT));
+    const high = Math.round(fallback * (1 + SAVED_SCAN_HIGH_PCT));
+    return { text: `${low}–${high}`, ranged: true };
   }
   return { text: "", ranged: false };
 }
@@ -67,12 +79,15 @@ export function rackHistoryLine(input: {
 }): string {
   const headline = rackScoreHeadline(input);
   if (!headline.text) return "Rack score";
-  const label = input.pointsLabel?.trim();
-  if (label) return `${headline.text} in · ${label}`;
-  const points = typeof input.points === "number" && Number.isFinite(input.points) && input.points > 0
-    ? Math.round(input.points)
-    : 0;
-  return points > 0 ? `${headline.text} in · ${points} pt` : `${headline.text} in`;
+  if (SHOW_POINT_COUNT) {
+    const label = input.pointsLabel?.trim();
+    if (label) return `${headline.text} in · ${label}`;
+    const points = typeof input.points === "number" && Number.isFinite(input.points) && input.points > 0
+      ? Math.round(input.points)
+      : 0;
+    if (points > 0) return `${headline.text} in · ${points} pt`;
+  }
+  return `${headline.text} in`;
 }
 
 export const SCORE_ESTIMATE_SHEET_TITLE = "How this works";
@@ -92,7 +107,13 @@ export const SCORE_ESTIMATE_BLOCKS = [
   },
 ] as const;
 
-export const SHARE_ESTIMATE_LINE = "Estimate from a photo, not an official B&C score.";
+/** One line under the rack score range. Short enough for a 390 pt wide screen. */
+export const SHARE_ESTIMATE_LINE = "Rough estimate from one photo";
+export const MULTI_PHOTO_ESTIMATE_LINE = "Rough estimate from these photos";
+
+export function roughEstimateLine(viewpoints?: number | null): string {
+  return viewpointCount(viewpoints) > 1 ? MULTI_PHOTO_ESTIMATE_LINE : SHARE_ESTIMATE_LINE;
+}
 
 export const SCORE_PRO_TIP_STEADY = "Hold steady for the 2-second burst so the frames stay sharp.";
 export const SCORE_PRO_TIP_WHY_TITLE = "WHY HOLD STEADY:";
@@ -150,8 +171,7 @@ export function qualificationNote(input: {
   if (input.qualifies) {
     return `This estimate is above the Boone & Crockett minimum of ${input.minimumThreshold}" for ${input.category} scoring. Have it taped by a certified measurer to know for sure.`;
   }
-  const net = Number.isFinite(input.netScore) ? input.netScore.toFixed(1) : "0.0";
-  return `This estimate is ${net}", which is below the B&C minimum of ${input.minimumThreshold}" for ${input.category} bucks.`;
+  return `This estimate is below the B&C minimum of ${input.minimumThreshold}" for ${input.category} bucks.`;
 }
 
 function headIsDown(value: string | null | undefined): boolean {

@@ -230,7 +230,7 @@ export const generateExplainableRackScoring = (
       name: "abnormal_points",
       displayName: "Abnormal Points",
       category: "abnormal",
-      detectedMeasurement: `${measurements.abnormalPoints.length} point(s), ${abnormalTotal.toFixed(1)}" total`,
+      detectedMeasurement: `${abnormalTotal.toFixed(1)}" total`,
       contribution: abnormalTotal,
       confidence: 75,
       explanation: generateContextualExplanation("abnormal_points", abnormalTotal, "Med"),
