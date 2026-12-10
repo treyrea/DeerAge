@@ -20,6 +20,7 @@ import { formatAgeClass, shownAge } from "../utils/age-class";
 import { hasRealScore } from "../utils/boone-crockett-calculator";
 import { rackHistoryLine } from "../lib/score-estimate";
 import { pointHistoryLabel } from "../lib/tine-count";
+import { SHOW_POINT_COUNT } from "../lib/point-visibility";
 import { hidesRackInches } from "../lib/angle-quality";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { reportedAgeConfidence } from "../lib/low-confidence-retake";
@@ -237,6 +238,7 @@ function rowHeadline(row: HistoryRow): string {
       ? result.manualPointCount
       : (result.score?.measurements?.totalPoints ?? 0) + (result.score?.measurements?.totalAbnormalPoints ?? 0);
     if (hidesRackInches(result.angleQuality)) {
+      if (!SHOW_POINT_COUNT) return "Rack";
       const label = pointHistoryLabel(result.pointCount, points);
       if (label) return `Rack · ${label}`;
       return points > 0 ? `Rack · ${Math.round(points)} pt` : "Rack";
@@ -245,7 +247,7 @@ function rowHeadline(row: HistoryRow): string {
       scoreRange: result.scoreRange,
       fallbackInches: typeof scoreValue === "number" ? scoreValue : null,
       points,
-      pointsLabel: pointHistoryLabel(result.pointCount, points),
+      pointsLabel: SHOW_POINT_COUNT ? pointHistoryLabel(result.pointCount, points) : null,
     });
   }
   const age = shownAge(result.explainableAge?.ageLabel, result.explainableAge?.estimatedAge || result.age?.estimatedAge);

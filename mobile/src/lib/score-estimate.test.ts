@@ -7,6 +7,7 @@ import {
   SCORE_PRO_TIP_STEADY,
   SCORE_PRO_TIP_WHY,
   SHARE_ESTIMATE_LINE,
+  roughEstimateLine,
   bcMinimumStatus,
   bcMinimumSummary,
   qualificationHeading,
@@ -63,7 +64,10 @@ describe("score claim copy", () => {
   it("marks a shared minimum as an estimate", () => {
     expect(shareMinimumLabel("Typical")).toBe('Est. above B&C minimum (160")');
     expect(shareMinimumLabel("Non-Typical")).toBe('Est. above B&C minimum (185")');
-    expect(SHARE_ESTIMATE_LINE).toBe("Estimate from a photo, not an official B&C score.");
+    expect(SHARE_ESTIMATE_LINE).toBe("Rough estimate from one photo");
+    expect(SHARE_ESTIMATE_LINE.length).toBeLessThanOrEqual(32);
+    expect(roughEstimateLine(2)).toBe("Rough estimate from these photos");
+    expect(roughEstimateLine(undefined)).toBe("Rough estimate from one photo");
     expect(shareMinimumLabel("Typical")).not.toMatch(/meets b&c minimum/i);
   });
 
@@ -88,7 +92,7 @@ describe("score claim copy", () => {
       netScore: 142.2,
       minimumThreshold: 160,
       category: "Typical",
-    })).toBe('This estimate is 142.2", which is below the B&C minimum of 160" for Typical bucks.');
+    })).toBe('This estimate is below the B&C minimum of 160" for Typical bucks.');
     expect(qualificationHeading(false, "Typical")).toBe("Typical (Below B&C Minimum)");
     expect(qualificationSummary(false, "Typical")).toBe("Typical • Below B&C minimum");
   });
@@ -155,13 +159,14 @@ describe("server score range", () => {
     }
   });
 
-  it("falls back to the single number when the band is missing", () => {
-    expect(rackScoreHeadline({ fallbackInches: 193 })).toEqual({ text: "193.0", ranged: false });
-    expect(rackScoreHeadline({ scoreRange: undefined, fallbackInches: 193.04 })).toEqual({ text: "193.0", ranged: false });
-    expect(rackScoreHeadline({ scoreRange: null, fallbackInches: 142.2 })).toEqual({ text: "142.2", ranged: false });
+  it("never falls back to a single number when the band is missing", () => {
+    // Same -6% / +14% band around the saved inches: 193 -> 181 to 220.
+    expect(rackScoreHeadline({ fallbackInches: 193 })).toEqual({ text: "181–220", ranged: true });
+    expect(rackScoreHeadline({ scoreRange: undefined, fallbackInches: 193.04 })).toEqual({ text: "181–220", ranged: true });
+    expect(rackScoreHeadline({ scoreRange: null, fallbackInches: 142.2 })).toEqual({ text: "134–162", ranged: true });
     expect(rackScoreHeadline({})).toEqual({ text: "", ranged: false });
-    expect(rackHistoryLine({ fallbackInches: 193.04, points: 8 })).toBe("193.0 in · 8 pt");
-    expect(rackHistoryLine({ fallbackInches: 193 })).toBe("193.0 in");
+    expect(rackHistoryLine({ fallbackInches: 193.04, points: 8 })).toBe("181–220 in");
+    expect(rackHistoryLine({ fallbackInches: 193 })).toBe("181–220 in");
     expect(rackHistoryLine({})).toBe("Rack score");
   });
 
@@ -176,12 +181,12 @@ describe("server score range", () => {
     // More than half the midpoint wide is not the ±6% formula.
     expect(readScoreRange({ low: 10, high: 80 })).toBeNull();
     expect(rackScoreHeadline({ scoreRange: { low: 10, high: 80 }, fallbackInches: 40 })).toEqual({
-      text: "40.0",
-      ranged: false,
+      text: "38–46",
+      ranged: true,
     });
-    expect(rackScoreHeadline({ scoreRange: { low: 1, high: 1 }, fallbackInches: 1.2 })).toEqual({
-      text: "1.2",
-      ranged: false,
+    expect(rackScoreHeadline({ scoreRange: { low: 1, high: 1 }, fallbackInches: 100 })).toEqual({
+      text: "94–114",
+      ranged: true,
     });
   });
 
@@ -191,7 +196,8 @@ describe("server score range", () => {
       scoreRange: formulaRange(195),
       fallbackInches: 193,
       points: 8,
-    })).toBe("183–222 in · 8 pt");
+    })).toBe("183–222 in");
+    expect(rackHistoryLine({ scoreRange: formulaRange(195), points: 8, pointsLabel: "10–12 pt" })).not.toMatch(/pt/);
     expect(rackHistoryLine({ scoreRange: { low: 183.4, high: 206.6 }, points: 0 })).toBe("183–207 in");
   });
 });

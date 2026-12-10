@@ -27,6 +27,7 @@ import { useRemoteConfig } from "../state/remoteConfig";
 import { showPreShotRecord } from "../lib/lease-rules";
 import { fieldRead, normalizeFieldCall } from "../utils/field-call";
 import { knownPointCount, pointsAdvisory } from "../lib/points-rule";
+import { SHOW_POINT_COUNT } from "../lib/point-visibility";
 import { PointsRuleNote } from "../components/PointsRuleNote";
 import { PoseWhy } from "../components/PoseWhy";
 import { BodyCueMethod } from "../components/BodyCueMethod";
@@ -34,7 +35,7 @@ import { VerdictMark } from "../components/VerdictMark";
 import { methodChipFindings, regionRows } from "../utils/body-cues";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { rackCta } from "../lib/photo-session";
-import { bcMinimumStatus, rackScoreHeadline } from "../lib/score-estimate";
+import { bcMinimumStatus, rackScoreHeadline, roughEstimateLine } from "../lib/score-estimate";
 import { pointHeadline, pointNote } from "../lib/tine-count";
 import { hidesRackInches, POOR_ANGLE_RETAKE_LINE } from "../lib/angle-quality";
 import { prepareRackScore } from "../lib/score-this-rack";
@@ -80,7 +81,8 @@ export const HistoryDetailScreen = () => {
 
   const { score, age, scale, fusedFrameCount, processingTime, cloudRefinementUsed, timestamp, capturedFrames, manualPointCount, manualOverride, analysisMode, explainableAge, explainableRackScore } = result;
   const rackScored = hasRealScore(score);
-  const pointsKnown = hasCountedPoints(score);
+  // Rack point count is hidden app-wide (see lib/point-visibility).
+  const pointsKnown = SHOW_POINT_COUNT && hasCountedPoints(score);
   const itemized = hasAntlerMeasurements(score?.measurements);
   const bcMinimum = score?.measurements
     ? meetsBooneAndCrockettMinimum(score)
@@ -139,8 +141,8 @@ export const HistoryDetailScreen = () => {
   });
   const poorAngle = hidesRackInches(result.angleQuality);
   const showScoreNumber = !poorAngle && (scoreHeadline.ranged || netInches > 0);
-  const detailPoints = pointHeadline(manualOverride ? null : result.pointCount, displayedPointCount);
-  const detailNote = pointNote(result.pointCount, Boolean(manualOverride));
+  const detailPoints = SHOW_POINT_COUNT ? pointHeadline(manualOverride ? null : result.pointCount, displayedPointCount) : null;
+  const detailNote = SHOW_POINT_COUNT ? pointNote(result.pointCount, Boolean(manualOverride)) : null;
   const ageCardMinimum = explainableAge?.minimumAgeThreshold ?? savedMinimum;
   const ageCardYears = explainableAge?.estimatedAgeYears ?? 0;
   const ageCardRead = ageCardYears
@@ -440,7 +442,11 @@ export const HistoryDetailScreen = () => {
                 {detailNote ? (
                   <Text style={{ color: "rgba(255,255,255,0.92)", fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 8 }}>{detailNote}</Text>
                 ) : (
-                  showScoreNumber ? <ScoreEstimateNote viewpoints={result.angleCount} color="#FFFFFF" /> : null
+                  showScoreNumber ? (
+                    <Text testID="rack-rough-estimate-line" style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, lineHeight: 19, marginTop: 8 }}>
+                      {roughEstimateLine(result.angleCount)}
+                    </Text>
+                  ) : null
                 )}
                 <Text className="text-white/70 text-sm mt-3">
                   {poorAngle
@@ -451,7 +457,8 @@ export const HistoryDetailScreen = () => {
                 </Text>
               </View>
 
-              {/* Point Count - Prominent Display */}
+              {/* Point Count - Prominent Display. Hidden while SHOW_POINT_COUNT is false. */}
+              {SHOW_POINT_COUNT ? (
               <View className="bg-blue-600 rounded-xl p-5 mb-6">
                 <View className="flex-row items-center justify-between mb-3">
                   <View className="flex-row items-center">
@@ -495,6 +502,9 @@ export const HistoryDetailScreen = () => {
                 </View>
                 <PointsRuleNote line={pointsLine} color="#FFFFFF" />
               </View>
+              ) : (
+                <PointsRuleNote line={pointsLine} color="#FFFFFF" />
+              )}
 
               {/* Explainable Rack Scoring */}
               {!poorAngle && explainableRackScore && explainableRackScore.detectedCues && explainableRackScore.detectedCues.length > 0 && (
@@ -524,12 +534,7 @@ export const HistoryDetailScreen = () => {
               {poorAngle ? null : (
               <View className="bg-neutral-800 rounded-xl p-5 mb-6">
                 <Text className="text-white text-lg font-bold mb-4">Score Breakdown</Text>
-                <ScoreRow label="Gross Typical" value={formatScore(score.grossTypical)} />
-                <ScoreRow label="Gross Non-Typical" value={formatScore(score.grossNonTypical)} />
-                <View className="h-px bg-neutral-700 my-3" />
-                <ScoreRow label="Net Typical" value={formatScore(score.netTypical)} highlight />
-                <ScoreRow label="Net Non-Typical" value={formatScore(score.netNonTypical)} highlight />
-                <View className="h-px bg-neutral-700 my-3" />
+                {/* Gross and net show as one range in the headline, never as single numbers. */}
                 <ScoreRow label="Symmetry Deductions" value={formatScore(score.symmetryDeductions)} deduction />
                 <ScoreRow label="Abnormal Points Total" value={formatScore(score.abnormalPointsTotal)} />
               </View>

@@ -5,6 +5,8 @@
 
 import type { PropertyRules } from "../types/deer-scoring";
 
+import { SHOW_POINT_COUNT } from "./point-visibility";
+
 export const MINIMUM_POINT_PRESETS = [
   { label: "Off", points: null },
   { label: "6 pt", points: 6 },
@@ -84,7 +86,8 @@ export function pointsAdvisory(input: PointsAdvisoryInput): string | null {
   const rule = normalizeMinimumPoints(input.rule);
   if (!rule) return null;
   if (input.verdict !== "SHOOTER") return null;
-  const count = knownPointCount(input.countedPoints != null, input.countedPoints);
+  // A counted number from the photo is not shown while the point count is hidden.
+  const count = SHOW_POINT_COUNT ? knownPointCount(input.countedPoints != null, input.countedPoints) : null;
   const points = pointsSentence(rule, count);
   const ageSaid = input.ageAlreadyShown === true || verdictAlreadySaysAgeMeets(input.verdictNote);
   if (ageSaid) return points;

@@ -68,19 +68,26 @@ describe("points advisory", () => {
     })).toBeNull();
   });
 
+  it("never shows a point count from the photo while the point count is hidden", () => {
+    for (const countedPoints of [4, 8, 10, 14]) {
+      const line = pointsAdvisory({ rule: 8, verdict: "SHOOTER", minimumAge: 4.5, countedPoints });
+      expect(line).not.toMatch(/we counted/i);
+    }
+  });
+
   it("keeps the age sentence when the screen has not already said it", () => {
     expect(pointsAdvisory({
       rule: 8,
       verdict: "SHOOTER",
       minimumAge: 4.5,
       countedPoints: 10,
-    })).toBe("Meets your 4.5+ age rule. We counted 10 points from this angle, so confirm the count before you shoot.");
+    })).toBe("Meets your 4.5+ age rule. Your lease also asks for 8 points. Score the rack or count the tines before you shoot.");
     expect(pointsAdvisory({
       rule: 8,
       verdict: "SHOOTER",
       minimumAge: 3.5,
       countedPoints: 6,
-    })).toBe("Meets your 3.5+ age rule. We counted 6 points from this angle, under your 8-point rule — confirm the count before you shoot.");
+    })).toBe("Meets your 3.5+ age rule. Your lease also asks for 8 points. Score the rack or count the tines before you shoot.");
     expect(pointsAdvisory({
       rule: 10,
       verdict: "SHOOTER",
@@ -97,7 +104,7 @@ describe("points advisory", () => {
       minimumAge: 4.5,
       countedPoints: 8,
       verdictNote: note,
-    })).toBe("We counted 8 points from this angle, so confirm the count before you shoot.");
+    })).toBe("Your lease also asks for 8 points. Score the rack or count the tines before you shoot.");
     expect(pointsAdvisory({
       rule: 6,
       verdict: "SHOOTER",
