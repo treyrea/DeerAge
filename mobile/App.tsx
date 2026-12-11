@@ -24,6 +24,7 @@ import { Appearance, AppState } from "react-native";
 import { OfflineChip } from "./src/components/OfflineChip";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
 import { runLaunchUpdate, shouldHoldLaunchForUpdate } from "./src/lib/launch-update";
+import { presentReturnVisitPaywall, resetReturnVisitPresentation } from "./src/lib/present-return-visit";
 
 // React Native 0.81 sets overrideUserInterfaceStyle on the current windows.
 // That darkens alerts, the keyboard, and share sheets without an app.json change.
@@ -31,6 +32,18 @@ const navigationRef = createNavigationContainerRef();
 
 function applyDarkSystemUi() {
   Appearance.setColorScheme("dark");
+}
+
+function tryReturnVisit() {
+  if (!navigationRef.isReady()) return;
+  const nav = navigationRef as unknown as {
+    getRootState: () => Parameters<typeof leafRouteName>[0];
+    navigate: (name: string, params?: object) => void;
+  };
+  presentReturnVisitPaywall({
+    routeName: leafRouteName(nav.getRootState()),
+    navigate: (name, params) => nav.navigate(name, params),
+  });
 }
 
 function openOfflineGuide() {
@@ -73,7 +86,12 @@ function MainApp() {
   useEffect(() => {
     applyDarkSystemUi();
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") applyDarkSystemUi();
+      if (state === "active") {
+        applyDarkSystemUi();
+        tryReturnVisit();
+        return;
+      }
+      resetReturnVisitPresentation();
     });
     return () => sub.remove();
   }, []);
@@ -159,7 +177,11 @@ function MainApp() {
       <AppErrorBoundary>
         <SafeAreaProvider>
           {showOfflineBanner ? <OfflineChip onPress={openOfflineGuide} /> : null}
-          <NavigationContainer ref={navigationRef} onStateChange={(state) => setRouteName(leafRouteName(state))}>
+          <NavigationContainer
+            ref={navigationRef}
+            onReady={() => tryReturnVisit()}
+            onStateChange={(state) => setRouteName(leafRouteName(state))}
+          >
             <RootNavigator />
             <CommunityPrompts routeName={routeName} />
             <UpdateGate />

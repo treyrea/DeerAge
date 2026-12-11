@@ -13,6 +13,7 @@ import { getCustomerInfo, restorePurchases } from "../lib/revenuecatClient";
 import { canStartScan } from "../lib/access";
 import { resolveCustomerAccess } from "../lib/season-access";
 import { FREE_LIFETIME_ANALYSES, planLabelFor, type PaywallResultSummary, type PlanLabel } from "../lib/products";
+import { nextScanLimitTimes, stampMissingLimit } from "../lib/return-visit-paywall";
 
 interface SubscriptionState {
   entitled: boolean;
@@ -32,6 +33,11 @@ interface SubscriptionState {
   lapsed: boolean;
   winBackSeen: boolean;
   lastMoment: PaywallResultSummary | null;
+  /** When the 3 free scans ran out, or the last free scan. */
+  freeLimitAt: number | null;
+  lastFreeScanAt: number | null;
+  returnVisitShownCount: number;
+  returnVisitShownAt: number | null;
   applyCustomerInfo: (info: CustomerInfo) => boolean;
   refreshEntitlement: () => Promise<boolean>;
   restore: () => Promise<{ ok: boolean; entitled: boolean }>;
@@ -46,6 +52,9 @@ interface SubscriptionState {
   markWinBackSeen: () => void;
   rememberMoment: (summary: PaywallResultSummary) => void;
   ensureLocalUserId: () => string;
+  /** Writes a clock the first time this phone is already out of free scans. */
+  stampFreeLimit: (now: number) => number | null;
+  recordReturnVisit: (now: number) => void;
 }
 
 function lapsedFrom(info: CustomerInfo): boolean {
@@ -76,6 +85,10 @@ export const useSubscriptionStore = create<SubscriptionState>()(
       lapsed: false,
       winBackSeen: false,
       lastMoment: null,
+      freeLimitAt: null,
+      lastFreeScanAt: null,
+      returnVisitShownCount: 0,
+      returnVisitShownAt: null,
 
       applyCustomerInfo: (info) => {
         const resolved = resolveCustomerAccess(info, Date.now());
@@ -127,11 +140,22 @@ export const useSubscriptionStore = create<SubscriptionState>()(
           return;
         }
         const used = Math.max(0, Math.min(FREE_LIFETIME_ANALYSES, FREE_LIFETIME_ANALYSES - remaining));
+        const times = nextScanLimitTimes({
+          entitled: get().entitled,
+          previousUsed: get().lifetimeAnalysesUsed,
+          remaining,
+          scanCredits: credits,
+          freeLimitAt: get().freeLimitAt,
+          lastFreeScanAt: get().lastFreeScanAt,
+          now: Date.now(),
+        });
         set({
           lifetimeAnalysesUsed: used,
           scanCredits: credits,
           packBuyer,
           pendingPaywall: !get().entitled && remaining <= 0 && credits <= 0,
+          freeLimitAt: times.freeLimitAt,
+          lastFreeScanAt: times.lastFreeScanAt,
         });
       },
 
@@ -160,6 +184,29 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         set({ localUserId: created });
         return created;
       },
+
+      stampFreeLimit: (now) => {
+        const state = get();
+        const stamped = stampMissingLimit({
+          entitled: state.entitled,
+          remainingFree: Math.max(0, FREE_LIFETIME_ANALYSES - state.lifetimeAnalysesUsed),
+          scanCredits: state.scanCredits,
+          freeLimitAt: state.freeLimitAt,
+          lastFreeScanAt: state.lastFreeScanAt,
+          now,
+        });
+        if (stamped !== state.freeLimitAt) set({ freeLimitAt: stamped });
+        return stamped;
+      },
+
+      recordReturnVisit: (now) => {
+        const count = get().returnVisitShownCount;
+        const safe = Number.isFinite(count) ? count : 0;
+        set({
+          returnVisitShownCount: safe + 1,
+          returnVisitShownAt: now,
+        });
+      },
     }),
     {
       name: "deerage-access-v3",
@@ -179,6 +226,10 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         lapsed: state.lapsed,
         winBackSeen: state.winBackSeen,
         lastMoment: state.lastMoment,
+        freeLimitAt: state.freeLimitAt,
+        lastFreeScanAt: state.lastFreeScanAt,
+        returnVisitShownCount: state.returnVisitShownCount,
+        returnVisitShownAt: state.returnVisitShownAt,
       }),
     },
   ),

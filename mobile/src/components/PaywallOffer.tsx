@@ -36,6 +36,7 @@ export function PaywallOffer({
   restoring,
   onClose,
   onRestore,
+  dismissLabel,
   summary,
   headline,
   firstResult,
@@ -63,6 +64,8 @@ export function PaywallOffer({
   restoring: boolean;
   onClose: () => void;
   onRestore: () => void;
+  /** One-tap dismiss beside the close icon. Omitted on the other paywalls. */
+  dismissLabel?: string | null;
   summary?: PaywallResultSummary | null;
   headline: string;
   firstResult: boolean;
@@ -117,9 +120,23 @@ export function PaywallOffer({
     <View style={{ flex: 1, backgroundColor: "#1a1f16" }}>
       <LinearGradient colors={["#2B3420", "#1a1f16"]} style={{ flex: 1, paddingTop: topInset }}>
         <View style={{ paddingHorizontal: compact ? 16 : 20, height: headerHeight, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Pressable testID="paywall-close" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="close" size={quietDismiss ? 20 : 28} color="#F5F5DC" />
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
+            <Pressable testID="paywall-close" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={quietDismiss ? 20 : 28} color="#F5F5DC" />
+            </Pressable>
+            {dismissLabel ? (
+              <Pressable
+                testID="paywall-not-now"
+                accessibilityRole="button"
+                accessibilityLabel={dismissLabel}
+                onPress={onClose}
+                hitSlop={8}
+                style={{ minHeight: 44, justifyContent: "center", paddingRight: 8, flexShrink: 1 }}
+              >
+                <Text numberOfLines={1} style={{ color: "#F5F5DC", fontSize: 16, fontWeight: "700" }}>{dismissLabel}</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Pressable onPress={onRestore} disabled={restoring} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}>
             {restoring ? <ActivityIndicator color="#D4AF37" /> : <Text style={{ color: "#D4AF37", fontWeight: "700" }}>Restore</Text>}
           </Pressable>
