@@ -39,7 +39,7 @@ import { ScoreAdjustmentModal } from "../components/ScoreAdjustmentModal";
 import { ageCta, peerInSession, suppressNextHistorySave, takeHistorySaveSuppression } from "../lib/photo-session";
 import { softPulse } from "../lib/haptics";
 import { POOR_ANGLE_RETAKE_LINE } from "../lib/angle-quality";
-import { roughEstimateLine, bcMinimumStatus, bcMinimumSummary, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline } from "../lib/score-estimate";
+import { roughEstimateLine, bcMinimumStatus, bcMinimumSummary, GROSS_SCORE_RANGE_LABEL, qualificationHeading, qualificationNote, qualificationSummary, rackScoreHeadline } from "../lib/score-estimate";
 import { pointHeadline } from "../lib/tine-count";
 import { BUTTON_BROWN, BUTTON_GREEN, CREAM } from "../theme/contrast";
 import { MIN_TAP, tapSquare } from "../theme/tap";
@@ -419,7 +419,7 @@ export const ResultsScreen = () => {
               {showCategoryNumber ? (
                 <>
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "600", letterSpacing: 0.4 }}>{`B&C NET ${String(score.recommendedCategory ?? "").toUpperCase()}`.trim()}</Text>
+                    <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "600", letterSpacing: 0.4, flexShrink: 1, marginRight: 8 }}>{categoryHeadline.ranged ? GROSS_SCORE_RANGE_LABEL : `B&C NET ${String(score.recommendedCategory ?? "").toUpperCase()}`.trim()}</Text>
                     <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "700" }}>{score.overallConfidence} confidence</Text>
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 2 }}>

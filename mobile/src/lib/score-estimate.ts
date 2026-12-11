@@ -107,6 +107,9 @@ export const SCORE_ESTIMATE_BLOCKS = [
   },
 ] as const;
 
+/** Label above the gross range on the rack score card. */
+export const GROSS_SCORE_RANGE_LABEL = "Gross score range";
+
 /** One line under the rack score range. Short enough for a 390 pt wide screen. */
 export const SHARE_ESTIMATE_LINE = "Rough estimate from one photo";
 export const MULTI_PHOTO_ESTIMATE_LINE = "Rough estimate from these photos";

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import {
+  GROSS_SCORE_RANGE_LABEL,
   MULTI_PHOTO_LINE,
   ONE_ANGLE_LINE,
   SCORE_ESTIMATE_BLOCKS,
@@ -212,6 +213,8 @@ describe("score screens keep the range", () => {
     expect(results).toContain("rackScoreHeadline");
     expect(results).toContain("currentResult.scoreRange");
     expect(results).toContain("categoryHeadline.ranged");
+    expect(results).toContain("GROSS_SCORE_RANGE_LABEL");
+    expect(GROSS_SCORE_RANGE_LABEL).toBe("Gross score range");
     expect(results).not.toContain("rackHeadline");
     expect(history).toContain("rackHistoryLine");
     expect(history).toContain("result.scoreRange");

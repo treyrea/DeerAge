@@ -39,6 +39,7 @@ import {
 } from "../lib/first-result-paywall";
 import { perScanLine, quotaHeadline } from "../lib/pack-deal";
 import { paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
+import { RETURN_VISIT_DISMISS, RETURN_VISIT_REASON } from "../lib/return-visit-paywall";
 import { reportKeepFree, reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
 import { useSubscriptionStore } from "../state/subscriptionStore";
@@ -259,10 +260,11 @@ export const TierPaywallScreen = () => {
   const season = plans.find((plan) => plan.id === "season") ?? null;
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
   const firstResult = placement === "first_result";
+  const returnVisit = route.params?.reason === RETURN_VISIT_REASON;
   const quietDismiss = firstResult;
   const headline = firstResult
     ? firstResultHeadline(summary?.headline)
-    : placement === "quota"
+    : placement === "quota" || returnVisit
       ? quotaHeadline(Boolean(summary), paywallHeadline)
       : (paywallHeadline || "Keep aging deer");
   const timeline = placement === "first_result" || placement === "quota"
@@ -364,6 +366,7 @@ export const TierPaywallScreen = () => {
       restoring={restoring}
       onClose={close}
       onRestore={() => void onRestore()}
+      dismissLabel={returnVisit ? RETURN_VISIT_DISMISS : null}
       summary={summary}
       headline={headline}
       firstResult={firstResult}
