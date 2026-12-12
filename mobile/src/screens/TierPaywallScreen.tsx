@@ -26,6 +26,7 @@ import {
 import { FREE_LIFETIME_ANALYSES, SCAN_PACK_10_ID, type PaywallResultSummary } from "../lib/products";
 import { claimScanPack, restoreScanPacks } from "../api/scan-credits";
 import { purchaseNotice, purchaseWasCancelled } from "../lib/access";
+import { flushOfflineTelemetry, noteRequestFailure } from "../lib/offline-telemetry-client";
 import { APPROVED_PRICES } from "../lib/approved-prices";
 import { PaywallOffer } from "../components/PaywallOffer";
 import {
@@ -285,10 +286,12 @@ export const TierPaywallScreen = () => {
     const result = await purchasePackage(pkg);
     setPurchasing(false);
     if (!result.ok) {
+      noteRequestFailure("purchase", result.error);
       const notice = purchaseNotice(String(result.error ?? ""));
       if (notice) setError(notice);
       return;
     }
+    flushOfflineTelemetry();
     const entitled = applyCustomerInfo(result.data);
     if (!entitled) {
       setError("The App Store finished, but no active plan came back. Use Restore if you were charged.");
@@ -308,9 +311,11 @@ export const TierPaywallScreen = () => {
     const result = await purchaseStoreProduct(plan.storeProduct);
     if (!result.ok) {
       setPurchasing(false);
+      noteRequestFailure("purchase", result.error);
       if (!purchaseWasCancelled(result.error)) setError("No scans were added.");
       return;
     }
+    flushOfflineTelemetry();
     const transactionId = result.data.transaction?.transactionIdentifier ?? "";
     const claimed = await claimScanPack(result.data.productIdentifier || plan.productId, transactionId);
     setPurchasing(false);

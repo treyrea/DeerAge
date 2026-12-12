@@ -29,7 +29,9 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `GET` `PATCH` | `/api/admin/config` | Admin. Versions, feature flags, and remote copy. |
 | `POST` | `/api/paywall-load` | App. Records whether the paywall loaded store prices. Does not change entitlement or free uses. |
 | `POST` | `/api/onboarding` | App. Records an onboarding step. Does not change entitlement. A missed call does not block the camera. |
-| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts, plus paywall counts and the onboarding funnel. No per-user rows. `days` is 1 to 30, default 14. |
+| `POST` | `/api/offline-log` | App. Records connectivity misses and Offline Aging Guide use from a phone queue. Does not change entitlement. A missed call does not block a scan. |
+| `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts, plus paywall, onboarding, and offline counts. No per-user rows. `days` is 1 to 30, default 14. |
+| `GET` | `/api/admin/metrics?offlineUsers=1&day=` | Admin. That day's offline rows. Optional `kind` is `scan`, `score`, `paywall`, `purchase`, or `guide`. |
 | `GET` | `/api/admin/metrics?paywallUsers=1&day=` | Admin. That day's paywall rows: app user id, offerings outcome, and `deerage_free_uses`. |
 
 `POST /api/analyze` body:
@@ -222,6 +224,20 @@ Daily counts are on `GET /api/admin/metrics` under `onboarding`. Each step has `
 Apps that never call this route keep working, including builds already on a phone. The onboarding screen does not wait on the log. Until this route is deployed, the phone still finishes onboarding and the funnel stays empty. The route is limited by `ONBOARDING_LOG_RATE_LIMIT_PER_MINUTE` (default 40) per app user id.
 
 The token list lives in `server/src/onboarding-log-shared.ts`, a copy of `shared/onboarding-log.ts`. Vercel's file trace does not ship anything outside `server/`, so the API must not import `../../shared`.
+
+## Offline log
+
+`POST /api/offline-log` stores connectivity misses and Offline Aging Guide use. The phone keeps a bounded queue and posts it when it can reach the server. The body is `appUserId` plus `events`. Each event has an id, a client timestamp, and a kind: `scan`, `score`, `paywall`, `purchase`, `guide_open`, or `guide_session`. Scan and score are age reads, quick checks, multi-photo reads, and rack scores whose request failed before a result. Paywall is an offerings load that failed or was still running after the client timeout. Purchase is a store purchase that failed the same way. A cancelled purchase is not sent. Guide open is one event per visit. Guide session is one marker per visit for traits scored and an age class, not one event per tap.
+
+`access` on a miss is `entitled`, `free`, `exhausted`, or `unknown`. Email, photos, error text, and anything that looks like a key are dropped. A bad event is returned in `dropped` so the phone can discard it. A stored or duplicate id is returned in `accepted`. The phone deletes only those ids. A timeout, a 429, or a missed Redis write leaves the queue in place. The route is limited by `OFFLINE_LOG_RATE_LIMIT_PER_MINUTE` (default 30) per app user id. Rows are kept 100 days.
+
+Daily counts are on `GET /api/admin/metrics` under `offline`. `scan`, `score`, `paywall`, and `purchase` are event counts. The matching `Users` fields are unique hunters that day. `guideOpens` and `guideSessions` are events. `guideUsers`, `guideTraitUsers`, and `guideAgeUsers` are unique hunters. The response has no app user id.
+
+```bash
+npm run admin -- metrics --offline-users --day 2026-12-12 --kind scan
+```
+
+`offlineUsers=1` returns that day's rows. `kind` limits them. A row includes the counts, the last age class, the access band, the app version, and the update id.
 
 Rate limit: `RATE_LIMIT_PER_MINUTE` (default 8) per app user id, stored in Redis so every instance shares it. Eval tokens use `EVAL_RATE_LIMIT_PER_MINUTE` (default 120).
 

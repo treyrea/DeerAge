@@ -124,6 +124,7 @@ Commands
   config:get
   metrics [--days 14]
   metrics --paywall-users [--day YYYY-MM-DD] [--offerings failed] [--seen failed] [--free-uses-min 3]
+  metrics --offline-users [--day YYYY-MM-DD] [--kind scan|score|paywall|purchase|guide]
   config:set [--min-supported 1.0.8] [--recommended 1.0.9] [--banner "The rut is on"]
              [--paywall-headline "..."] [--paywall-subhead "..."] [--home-tip "..."]
              [--region-note "Hunting {hunt}. Home is {home}. {sourced}"]
@@ -141,7 +142,9 @@ Omitted announcement status is published. Omitted poll status is open.
 poll:results splits votes into subscriber and free.
 push --dry-run counts tokens and does not send.
 emails prints CSV.
-metrics prints daily totals. Those totals include paywall counts and no user ids.
+metrics prints daily totals. Those totals include paywall, onboarding, and offline counts and no user ids.
+metrics --offline-users prints that day's connectivity misses and Offline Aging Guide rows.
+--kind limits those rows to scan, score, paywall, purchase, or guide.
 metrics --paywall-users prints that day's rows: app user id, offerings outcome,
 and deerage_free_uses. --day is YYYY-MM-DD in FAIR_USE_TIMEZONE (default America/Chicago).
 --offerings is the latest outcome (loaded, empty, failed, not_configured, pending, unreported).
@@ -216,8 +219,12 @@ async function main() {
   if (command === "config:get") return call("GET", "/api/admin/config");
   if (command === "metrics") {
     const params = new URLSearchParams();
-    const users = bools.has("paywall-users");
+    const offlineUsers = bools.has("offline-users");
+    const users = bools.has("paywall-users") && !offlineUsers;
+    if (offlineUsers) params.set("offlineUsers", "1");
     if (users) params.set("paywallUsers", "1");
+    const kind = one(flags, "kind");
+    if (kind) params.set("kind", kind);
     const day = one(flags, "day");
     if (day) params.set("day", day);
     const offerings = one(flags, "offerings");
@@ -228,7 +235,7 @@ async function main() {
     if (freeUsesMin) params.set("freeUsesMin", freeUsesMin);
     const placement = one(flags, "placement");
     if (placement) params.set("placement", placement);
-    if (!users) {
+    if (!users && !offlineUsers) {
       const days = one(flags, "days");
       if (days) params.set("days", days);
     }

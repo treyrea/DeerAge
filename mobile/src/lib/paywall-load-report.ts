@@ -8,6 +8,8 @@ import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { apiBaseUrl } from "../api/proxy";
 import { useSubscriptionStore } from "../state/subscriptionStore";
+import { flushOfflineTelemetry, noteConnectivityMiss } from "./offline-telemetry-client";
+import { paywallMissReason } from "./offline-telemetry";
 import {
   PAYWALL_OFFERINGS_TIMEOUT_MS,
   classifyAppUserId,
@@ -260,16 +262,40 @@ async function run(input: PaywallLoadWatch): Promise<void> {
   const remaining = PAYWALL_OFFERINGS_TIMEOUT_MS - (Date.now() - started);
   if (!settled) await delay(remaining);
   if (!settled) {
+    notePaywallMiss({ hung: true });
     await post({ ...common, phase: "offerings", hung: true, ...classifyOfferings({ sdkKeyPresent: true, raw: null }) });
     try {
       const finalResult = await input.offerings;
-      await postOfferings(classifiedFrom(input, finalResult, null), false);
+      const classified = classifiedFrom(input, finalResult, null);
+      if (classified.offerings === "loaded") flushPaywallLog();
+      await postOfferings(classified, false);
     } catch (error) {
       await postOfferings(classifiedFrom(input, null, error), false);
     }
     return;
   }
-  await postOfferings(classifiedFrom(input, rejected ? null : result, rejected), false);
+  const classified = classifiedFrom(input, rejected ? null : result, rejected);
+  if (classified.offerings === "loaded") flushPaywallLog();
+  else notePaywallMiss({ error: rejected, errorCode: classified.errorCode });
+  await postOfferings(classified, false);
+}
+
+function notePaywallMiss(input: { hung?: boolean; error?: unknown; errorCode?: string }): void {
+  try {
+    const reason = paywallMissReason(input);
+    if (!reason) return;
+    noteConnectivityMiss("paywall", reason);
+  } catch {
+    // A missed log must not change the paywall.
+  }
+}
+
+function flushPaywallLog(): void {
+  try {
+    flushOfflineTelemetry();
+  } catch {
+    // A missed flush must not change the paywall.
+  }
 }
 
 /** The hunter left the first-result paywall to use a remaining free scan. */
