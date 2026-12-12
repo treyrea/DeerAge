@@ -13,6 +13,8 @@ import { ciApiBaseUrl } from "../e2e/ci-endpoint";
 import { useHunterProfile } from "../state/hunterProfile";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { scanAnalysisContext } from "../lib/hunt-region";
+import { flushOfflineTelemetry, noteConnectivityMiss } from "../lib/offline-telemetry-client";
+import { transportFailureReason } from "../lib/offline-telemetry";
 import { getRevenueCatAppUserId } from "../lib/revenuecatClient";
 import type { ShotReceipt } from "../types/shot-record";
 
@@ -157,6 +159,22 @@ async function jpegBase64(uri: string): Promise<string> {
   return FileSystem.readAsStringAsync(compressed.uri, { encoding: FileSystem.EncodingType.Base64 });
 }
 
+function noteScanMiss(mode: string, reason: "network" | "timeout"): void {
+  try {
+    noteConnectivityMiss(mode === "score" ? "score" : "scan", reason);
+  } catch {
+    // A missed log must not change the scan error.
+  }
+}
+
+function flushScanLog(): void {
+  try {
+    flushOfflineTelemetry();
+  } catch {
+    // A missed flush must not change the scan result.
+  }
+}
+
 async function pollJob(jobId: string, mode: string): Promise<{
   result: Record<string, unknown>;
   record?: unknown;
@@ -169,7 +187,15 @@ async function pollJob(jobId: string, mode: string): Promise<{
   for (let attempt = 0; statusPollContinues(attempt, Date.now() - started); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, statusPollDelayMs(attempt)));
     if (Date.now() - started >= POLL_DEADLINE_MS) break;
-    const response = await fetch(`${base}/api/${path}?id=${encodeURIComponent(jobId)}`);
+    let response: Response;
+    try {
+      response = await fetch(`${base}/api/${path}?id=${encodeURIComponent(jobId)}`);
+    } catch (error) {
+      // fetch threw. A slow job that already started is a different timeout and is not recorded.
+      const reason = transportFailureReason(error);
+      noteScanMiss(mode, reason);
+      throw new AnalysisError(reason === "timeout" ? "timeout" : "network");
+    }
     const job = (await response.json().catch(() => null)) as {
       status?: string;
       provisional?: { fieldCall?: string; note?: string; ageClass?: string };
@@ -274,10 +300,10 @@ export async function analyzeImages(input: {
       }),
     });
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new AnalysisError("timeout");
-    }
-    throw new AnalysisError("network");
+    // The request itself failed. A later AnalysisError("timeout") from a slow job is not this path.
+    const reason = transportFailureReason(error);
+    noteScanMiss(input.mode, reason);
+    throw new AnalysisError(reason === "timeout" ? "timeout" : "network");
   } finally {
     clearTimeout(timer);
   }
@@ -339,6 +365,7 @@ export async function analyzeImages(input: {
   const remaining = payload.entitled || payload.freeUsesRemaining == null ? null : payload.freeUsesRemaining;
   useSubscriptionStore.getState().noteServerUsage(remaining);
   lastShotReceipt = asReceipt(payload.record);
+  flushScanLog();
   return {
     mode: payload.mode ?? input.mode,
     model: payload.model ?? "",

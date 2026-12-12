@@ -14,6 +14,7 @@ import { handleAdminConfigRequest, publicConfigPayload } from "./remote-config.j
 import { handleVerifyRecord } from "./record.js";
 import { handleAdminEmailsRequest, handleAdminPushRequest, handleEmailOptInRequest, handleEmailUnsubscribeRequest, handlePushTokenRequest } from "./outreach.js";
 import { handleAdminMetrics } from "./metrics.js";
+import { handleOfflineLog } from "./offline-log.js";
 import { handleOnboardingLog } from "./onboarding-log.js";
 import { handlePaywallLoad } from "./paywall-log.js";
 import { header, queryParam, type Incoming, type Outgoing } from "./wire.js";
@@ -95,6 +96,7 @@ export async function route(req: Incoming): Promise<Outgoing> {
   if (path === "/api/admin/metrics") return handleAdminMetrics(req);
   if (path === "/api/paywall-load") return handlePaywallLoad(req);
   if (path === "/api/onboarding") return handleOnboardingLog(req);
+  if (path === "/api/offline-log") return handleOfflineLog(req);
   if (path === "/api/verify-record") return handleVerifyRecord(req);
   return { status: 404, body: { ok: false, code: "invalid_request", message: "Not found." } };
 }

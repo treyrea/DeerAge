@@ -4,7 +4,7 @@
  * Scoring follows the same body-cue rules as the aging engine.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,6 +20,7 @@ import { softPulse } from "../lib/haptics";
 import { TRAITS, scoreGuide, type ScoreValue, type TraitDef, type TraitId } from "../lib/offline-age-guide";
 import { pictureCaption, type IllustratedTraitId } from "../lib/offline-age-guide-art";
 import { stickyHeaderIndices } from "../lib/offline-guide-scroll";
+import { noteGuideOpen, noteGuideSession } from "../lib/offline-telemetry-client";
 
 const GUIDE = {
   screen: "#2B3420",
@@ -43,6 +44,10 @@ export const OfflineAgeGuideScreen = () => {
 
   const [scores, setScores] = useState<Partial<Record<TraitId, ScoreValue>>>({});
 
+  useEffect(() => {
+    noteGuideOpen();
+  }, []);
+
   const handleScore = (traitId: TraitId, value: ScoreValue) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setScores((prev) => ({ ...prev, [traitId]: value }));
@@ -64,6 +69,12 @@ export const OfflineAgeGuideScreen = () => {
 
   const result = scoreGuide(scores, leaseMinimum);
   const showBar = result.scoredCount > 0;
+  const guideAge = result.ready && result.ageLabel ? result.ageLabel : "";
+
+  useEffect(() => {
+    if (result.scoredCount <= 0 && !guideAge) return;
+    noteGuideSession(result.scoredCount, guideAge);
+  }, [result.scoredCount, guideAge]);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#2B3420", paddingTop: insets.top }}>

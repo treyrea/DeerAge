@@ -25,6 +25,7 @@ import { OfflineChip } from "./src/components/OfflineChip";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
 import { runLaunchUpdate, shouldHoldLaunchForUpdate } from "./src/lib/launch-update";
 import { presentReturnVisitPaywall, resetReturnVisitPresentation } from "./src/lib/present-return-visit";
+import { flushOfflineTelemetry } from "./src/lib/offline-telemetry-client";
 
 // React Native 0.81 sets overrideUserInterfaceStyle on the current windows.
 // That darkens alerts, the keyboard, and share sheets without an app.json change.
@@ -85,10 +86,12 @@ function MainApp() {
 
   useEffect(() => {
     applyDarkSystemUi();
+    flushOfflineTelemetry();
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         applyDarkSystemUi();
         tryReturnVisit();
+        flushOfflineTelemetry();
         return;
       }
       resetReturnVisitPresentation();

@@ -5,6 +5,7 @@
 
 import { allowBucket, ensureRedis, kv } from "./kv.js";
 import { dayStamp } from "./limits.js";
+import { emptyOfflineCounts, offlineUserKind, readOfflineCountsByDay, readOfflineUsers, type OfflineDayCounts } from "./offline-log.js";
 import { emptyOnboardingCounts, readOnboardingCountsByDay, type OnboardingFunnel } from "./onboarding-log.js";
 import { emptyPaywallCounts, paywallUserFilter, readPaywallCountsByDay, readPaywallUsers, type PaywallDayCounts } from "./paywall-log.js";
 import { callerKey, catchApi, fail, limitFromEnv, ok, queryParam, requireAdmin, type Incoming, type Outgoing } from "./wire.js";
@@ -67,6 +68,7 @@ export interface DayMetrics {
   rejected: Record<string, number>;
   paywall: PaywallDayCounts;
   onboarding: OnboardingFunnel;
+  offline: OfflineDayCounts;
 }
 
 function asCount(value: unknown): number {
@@ -98,9 +100,10 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
   const values = await kv().pipeline(keys.map((key) => ["GET", key]));
   const reasons = [...REJECT_REASONS, "other"];
   const perDay = 4 + reasons.length;
-  const [paywall, onboarding] = await Promise.all([
+  const [paywall, onboarding, offline] = await Promise.all([
     readPaywallCountsByDay(dates),
     readOnboardingCountsByDay(dates),
+    readOfflineCountsByDay(dates),
   ]);
   return dates.map((date, index) => {
     const slice = values.slice(index * perDay, (index + 1) * perDay);
@@ -118,6 +121,7 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
       rejected,
       paywall: paywall[index] ?? emptyPaywallCounts(),
       onboarding: onboarding[index] ?? emptyOnboardingCounts(),
+      offline: offline[index] ?? emptyOfflineCounts(),
     };
   });
 }
@@ -148,6 +152,23 @@ export async function handleAdminMetrics(req: Incoming): Promise<Outgoing> {
         date: day,
         paywall: paywall[0] ?? emptyPaywallCounts(),
         paywallUsers: users.users,
+        truncated: users.truncated,
+      });
+    }
+    const offlineFlag = queryParam(req, "offlineUsers");
+    if (offlineFlag === "1" || offlineFlag === "true") {
+      const day = queryParam(req, "day").trim() || dayStamp();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail(400, "invalid_request", "Day must be YYYY-MM-DD.");
+      const kind = offlineUserKind(queryParam(req, "kind"));
+      const [offline, users] = await Promise.all([
+        readOfflineCountsByDay([day]),
+        readOfflineUsers(day, kind),
+      ]);
+      return ok({
+        timezone,
+        date: day,
+        offline: offline[0] ?? emptyOfflineCounts(),
+        offlineUsers: users.users,
         truncated: users.truncated,
       });
     }
