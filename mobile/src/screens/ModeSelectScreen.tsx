@@ -16,6 +16,8 @@ import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useDeerScoringStore } from "../state/deerScoringStore";
 import { BUDDY_PHOTO_LINE } from "../lib/first-result-paywall";
 import { allowanceLine } from "../lib/products";
+import { modeSelectPassLine } from "../lib/paywall-offer";
+import { useRemoteConfig } from "../state/remoteConfig";
 import { refreshScanCredits } from "../api/scan-credits";
 import { useFairUseAllowance } from "../hooks/useFairUseAllowance";
 import { DeerMark } from "../components/DeerMark";
@@ -46,6 +48,7 @@ export const ModeSelectScreen = () => {
   const remaining = useSubscriptionStore((s) => s.remainingFree());
   const scanCredits = useSubscriptionStore((s) => s.scanCredits);
   const fairUsePerDay = useFairUseAllowance();
+  const annualPassOn = useRemoteConfig((s) => s.flags.annualPass) === true;
 
   useFocusEffect(useCallback(() => {
     void refreshScanCredits();
@@ -73,7 +76,7 @@ export const ModeSelectScreen = () => {
         subtext: "Quick Check and Age share this count",
       };
     }
-    return { text: "Free analyses used", subtext: "A Season Pass keeps them coming" };
+    return { text: "Free analyses used", subtext: modeSelectPassLine(annualPassOn) };
   };
 
   const statusDisplay = getStatusDisplay();

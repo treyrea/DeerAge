@@ -6,6 +6,7 @@
 import { getOfferings, getStoreProducts, isRevenueCatEnabled } from "./revenuecatClient";
 import { lowestStorePrice, type StorePrice } from "./first-result-paywall";
 import { SCAN_PACK_10_ID } from "./products";
+import { ANNUAL_PASS_PRODUCT_ID } from "./paywall-offer";
 import { DEFAULT_PRODUCTS, useRemoteConfig } from "../state/remoteConfig";
 
 function priced(price: unknown, priceString: unknown): StorePrice | null {
@@ -17,6 +18,8 @@ function priced(price: unknown, priceString: unknown): StorePrice | null {
 export async function loadLowestPlanPrice(): Promise<string | null> {
   if (!isRevenueCatEnabled()) return null;
   const products = useRemoteConfig.getState().products ?? DEFAULT_PRODUCTS;
+  const annualPassOn = useRemoteConfig.getState().flags.annualPass === true;
+  const annualPassId = products.annualPassId?.trim() || ANNUAL_PASS_PRODUCT_ID;
   try {
     const [offerings, pack] = await Promise.all([
       getOfferings(),
@@ -26,9 +29,14 @@ export async function loadLowestPlanPrice(): Promise<string | null> {
     if (offerings.ok && offerings.data.current) {
       const current = offerings.data.current;
       const offering = offerings.data.all?.[products.offeringId] ?? current;
-      for (const pkg of offering?.availablePackages ?? []) {
+      const packages = offering?.availablePackages ?? [];
+      const annualPriced = annualPassOn && packages.some((pkg) => (
+        pkg.product?.identifier === annualPassId && priced(pkg.product?.price, pkg.product?.priceString)
+      ));
+      const primaryId = annualPriced ? annualPassId : products.seasonPassId;
+      for (const pkg of packages) {
         const id = pkg.product?.identifier;
-        if (id !== products.seasonPassId && id !== products.monthlyId) continue;
+        if (id !== primaryId && id !== products.monthlyId) continue;
         const row = priced(pkg.product?.price, pkg.product?.priceString);
         if (row) prices.push(row);
       }

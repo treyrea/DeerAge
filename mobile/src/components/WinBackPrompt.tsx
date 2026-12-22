@@ -6,6 +6,7 @@ import { postCallReport } from "../api/call-report";
 import { presentPromotionalOffer } from "../lib/revenuecatClient";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { DEFAULT_PRODUCTS, useRemoteConfig } from "../state/remoteConfig";
+import { ANNUAL_PASS_PRODUCT_ID, winBackCta } from "../lib/paywall-offer";
 
 const REASONS = [
   "Too expensive in the off-season",
@@ -22,6 +23,8 @@ export const WinBackPrompt = () => {
   const markSeen = useSubscriptionStore((s) => s.markWinBackSeen);
   const refreshEntitlement = useSubscriptionStore((s) => s.refreshEntitlement);
   const products = useRemoteConfig((s) => s.products) ?? DEFAULT_PRODUCTS;
+  const annualPassOn = useRemoteConfig((s) => s.flags.annualPass) === true;
+  const annualPassId = products.annualPassId?.trim() || ANNUAL_PASS_PRODUCT_ID;
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
@@ -43,7 +46,7 @@ export const WinBackPrompt = () => {
     const result = await presentPromotionalOffer({
       offerId: products.winBackOfferId,
       offeringId: products.offeringId,
-      productIds: [products.seasonPassId].filter(Boolean),
+      productIds: (annualPassOn ? [annualPassId, products.seasonPassId] : [products.seasonPassId]).filter(Boolean),
     });
     if (result === "purchased") {
       await refreshEntitlement();
@@ -76,7 +79,7 @@ export const WinBackPrompt = () => {
           />
           {message ? <Text style={{ color: "#D4AF37", marginTop: 10 }}>{message}</Text> : null}
           <Pressable onPress={() => { void seeOffer(); }} style={{ marginTop: 14, backgroundColor: "#D4AF37", borderRadius: 12, paddingVertical: 14, alignItems: "center" }}>
-            <Text style={{ color: "#1a1f16", fontWeight: "800" }}>{products.winBackOfferId ? "See the return offer" : "See Season Pass"}</Text>
+            <Text style={{ color: "#1a1f16", fontWeight: "800" }}>{winBackCta(products.winBackOfferId, annualPassOn)}</Text>
           </Pressable>
           <Pressable onPress={close} style={{ marginTop: 8, paddingVertical: 10, alignItems: "center" }}>
             <Text style={{ color: "#E5D4B8" }}>Not now</Text>

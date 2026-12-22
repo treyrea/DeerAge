@@ -187,7 +187,7 @@ Access is granted when the RevenueCat subscriber has an unexpired entitlement na
 
 `deerage_pro`, `scout`, `hunter`, `trophy`, `outfitter`, `pro`.
 
-`deerage_season_2026` (Season Pass, non-renewing) grants `deerage_pro` until `2027-01-31T23:59:59-06:00`. RevenueCat may leave that entitlement expiry null. The server uses the non-subscription purchase date and that hard end, and the same daily and monthly fair-use caps as Monthly. A hunt region is optional and is not required by the age or score prompts.
+`deerage_season_2026` (Season Pass, non-renewing) grants `deerage_pro` until `2027-01-31T23:59:59-06:00`. RevenueCat may leave that entitlement expiry null. The server uses the non-subscription purchase date and that hard end, and the same daily and monthly fair-use caps as Monthly. That cutoff still applies after the paywall switches to Annual Pass. `deerage_annual` (Annual Pass, auto-renewing yearly) grants `deerage_pro` for as long as RevenueCat reports that entitlement unexpired. A hunt region is optional and is not required by the age or score prompts.
 
 Anyone else gets 3 lifetime analyses, shared across Quick Check, Age, and Score. The count is the subscriber attribute `deerage_free_uses`, keyed by the RevenueCat app user id. Missing keys fail closed: the route returns `not_configured` and does not call OpenAI.
 

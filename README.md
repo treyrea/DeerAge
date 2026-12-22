@@ -65,11 +65,14 @@ The paywall reads prices from the RevenueCat offering named in config (`default`
 
 Approved App Store prices to create and attach in RevenueCat. The app does not create these products:
 
-- `deerage_season_2026` — Season Pass, non-renewing subscription, $19.99, no trial, entitlement `deerage_pro`, access through Jan 31, 2027 end of day Central (`2027-01-31T23:59:59-06:00`). RevenueCat may not set an expiry; the app and server enforce that end.
+- `deerage_season_2026` — Season Pass, non-renewing subscription, $19.99, no trial, entitlement `deerage_pro`, access through Jan 31, 2027 end of day Central (`2027-01-31T23:59:59-06:00`). RevenueCat may not set an expiry; the app and server enforce that end. This stays the paywall's primary plan until remote config turns Annual Pass on.
+- `deerage_annual` — Annual Pass, auto-renewing yearly subscription, $39.99, entitlement `deerage_pro`. Shown in place of Season Pass only when `flags.annualPass` is true. The live price is the store string. If that product is missing from the offering, the paywall falls back to Season Pass.
 - `deerage_monthly` — Monthly, $12.99, entitlement `deerage_pro`.
 - `deerage_scans_10` — Weekend Pack, 10 scans, $2.99, consumable. Sold on the paywall. One-time purchase, not a subscription. Credits never expire. The price on screen is the store price string.
 - `deerage_scans_30` — 30 scans, $7.99. Not offered for purchase. A balance already on the account is still spent.
-- A win-back or promotional offer on the Season Pass, identifier set later in `WIN_BACK_OFFER_ID`. The app will not show a discount until that offer exists on the product.
+- A win-back or promotional offer on the Season Pass or Annual Pass, identifier set later in `WIN_BACK_OFFER_ID`. The app will not show a discount until that offer exists on the product.
+
+Existing Season Pass buyers keep `deerage_pro` through Jan 31, 2027 23:59:59 CT after the paywall switches to Annual Pass.
 
 Existing subscribers keep access through `scout`, `hunter`, `trophy`, `outfitter`, or `pro`. Those products (`scout_monthly`, `hunter_monthly`, `trophy_monthly`, `outfitter_monthly` in the `tiers` offering) show under More plans only when the offering still contains them.
 

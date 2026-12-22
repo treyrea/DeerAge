@@ -1,7 +1,9 @@
 /**
- * Season Pass, Monthly, and Weekend Pack.
+ * Season Pass or Annual Pass, Monthly, and Weekend Pack.
  * Subscription prices come from the RevenueCat "default" offering,
  * or the current offering when "default" is missing.
+ * Annual Pass stays off until remote config turns it on. A missing annual
+ * product falls back to Season Pass and does not hide the paywall.
  * Weekend Pack is the consumable deerage_scans_10, loaded by product id.
  * A subscription is granted only when CustomerInfo has an active entitlement.
  * A pack is granted only after the server claims that transaction.
@@ -39,7 +41,7 @@ import {
   type StorePrice,
 } from "../lib/first-result-paywall";
 import { perScanLine, quotaHeadline } from "../lib/pack-deal";
-import { paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
+import { ANNUAL_PASS_PRODUCT_ID, paywallDisclosure, paywallOffer, type PaywallPlanId } from "../lib/paywall-offer";
 import { RETURN_VISIT_DISMISS, RETURN_VISIT_REASON } from "../lib/return-visit-paywall";
 import { reportKeepFree, reportPaywallLoad } from "../lib/paywall-load-report";
 import { e2eEnabled } from "../e2e/flags";
@@ -110,6 +112,8 @@ export const TierPaywallScreen = () => {
   const showExactAgeCompare = exactAgeCompareOn(useRemoteConfig((s) => s.flags.showExactAgeCompare));
   const recordsOn = useRemoteConfig((s) => s.flags.preShotRecord);
   const products = useRemoteConfig((s) => s.products) ?? DEFAULT_PRODUCTS;
+  const annualPassOn = useRemoteConfig((s) => s.flags.annualPass) === true;
+  const annualPassId = products.annualPassId?.trim() || ANNUAL_PASS_PRODUCT_ID;
 
   const [plans, setPlans] = useState<PlanCard[]>([]);
   const [selected, setSelected] = useState<PaywallPlanId>("season");
@@ -118,6 +122,7 @@ export const TierPaywallScreen = () => {
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lowestPrice, setLowestPrice] = useState<string | null>(null);
+  const [annualPassShown, setAnnualPassShown] = useState(false);
 
   const close = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -130,122 +135,135 @@ export const TierPaywallScreen = () => {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      if (e2eEnabled) {
-        const offer = paywallOffer({
-          packages: [
-            { productId: products.seasonPassId, priceString: APPROVED_PRICES.season },
-            { productId: products.monthlyId, priceString: APPROVED_PRICES.monthly },
-            { productId: SCAN_PACK_10_ID, priceString: APPROVED_PRICES.scans10 },
-          ],
-          seasonProductId: products.seasonPassId,
-          monthlyProductId: products.monthlyId,
-          packProductId: SCAN_PACK_10_ID,
-        });
-        if (!active) return;
-        setPlans(offer.plans.map((plan) => ({ ...plan, trialLabel: null, package: null, storeProduct: null })));
-        setSelected(offer.selected);
-        setLoading(false);
-        return;
-      }
-      if (!isRevenueCatEnabled()) {
+      try {
+        if (e2eEnabled) {
+          const offer = paywallOffer({
+            packages: [
+              { productId: products.seasonPassId, priceString: APPROVED_PRICES.season },
+              { productId: annualPassId, priceString: APPROVED_PRICES.annual },
+              { productId: products.monthlyId, priceString: APPROVED_PRICES.monthly },
+              { productId: SCAN_PACK_10_ID, priceString: APPROVED_PRICES.scans10 },
+            ],
+            seasonProductId: products.seasonPassId,
+            monthlyProductId: products.monthlyId,
+            packProductId: SCAN_PACK_10_ID,
+            annualPass: annualPassOn,
+            annualProductId: annualPassId,
+          });
+          if (!active) return;
+          setPlans(offer.plans.map((plan) => ({ ...plan, trialLabel: null, package: null, storeProduct: null })));
+          setSelected(offer.selected);
+          setAnnualPassShown(offer.annualPass);
+          setLoading(false);
+          return;
+        }
+        if (!isRevenueCatEnabled()) {
+          reportPaywallLoad({
+            sdkKeyPresent: false,
+            preferredOfferingId: products.offeringId,
+            seasonProductId: annualPassOn ? annualPassId : products.seasonPassId,
+            monthlyProductId: products.monthlyId,
+            packProductId: SCAN_PACK_10_ID,
+            offerings: null,
+            placement,
+          });
+          if (active) {
+            setError("Subscriptions aren't available in this build.");
+            setLoading(false);
+          }
+          return;
+        }
+        const offeringsPromise = getOfferings();
+        const packPromise = getStoreProducts([SCAN_PACK_10_ID]).then(
+          (result) => result,
+          () => ({ ok: false as const, reason: "sdk_error" as const }),
+        );
         reportPaywallLoad({
-          sdkKeyPresent: false,
+          sdkKeyPresent: true,
           preferredOfferingId: products.offeringId,
-          seasonProductId: products.seasonPassId,
+          seasonProductId: annualPassOn ? annualPassId : products.seasonPassId,
           monthlyProductId: products.monthlyId,
           packProductId: SCAN_PACK_10_ID,
-          offerings: null,
+          offerings: offeringsPromise,
+          storeProducts: packPromise,
           placement,
         });
-        if (active) {
-          setError("Subscriptions aren't available in this build.");
+        const offerings = await offeringsPromise;
+        if (!active) return;
+        if (!offerings.ok || !offerings.data.current) {
+          setError("Plans couldn't be loaded. Check your connection and try again.");
           setLoading(false);
+          return;
         }
-        return;
-      }
-      const offeringsPromise = getOfferings();
-      const packPromise = getStoreProducts([SCAN_PACK_10_ID]).then(
-        (result) => result,
-        () => ({ ok: false as const, reason: "sdk_error" as const }),
-      );
-      reportPaywallLoad({
-        sdkKeyPresent: true,
-        preferredOfferingId: products.offeringId,
-        seasonProductId: products.seasonPassId,
-        monthlyProductId: products.monthlyId,
-        packProductId: SCAN_PACK_10_ID,
-        offerings: offeringsPromise,
-        storeProducts: packPromise,
-        placement,
-      });
-      const offerings = await offeringsPromise;
-      if (!active) return;
-      if (!offerings.ok || !offerings.data.current) {
+        const current = offerings.data.current;
+        const planOffering = offerings.data.all[products.offeringId] ?? current;
+        await trackPaywallImpression(planOffering);
+        if (!active) return;
+        const packages = planOffering.availablePackages;
+        const subscriptionPriced = packages.map((pkg) => ({
+          productId: pkg.product.identifier,
+          priceString: pkg.product.priceString ?? "",
+        }));
+
+        const show = (packProduct: StoreProduct | null, choose: boolean) => {
+          const priced = [...subscriptionPriced];
+          if (packProduct) {
+            priced.push({ productId: packProduct.identifier, priceString: packProduct.priceString ?? "" });
+          }
+          const offer = paywallOffer({
+            packages: priced,
+            seasonProductId: products.seasonPassId,
+            monthlyProductId: products.monthlyId,
+            packProductId: SCAN_PACK_10_ID,
+            annualPass: annualPassOn,
+            annualProductId: annualPassId,
+          });
+          const eachScan = packProduct ? perScanLine(packProduct.price, packProduct.priceString ?? "") : null;
+          const next = offer.plans.map((plan) => {
+            const pkg = plan.id === "pack"
+              ? null
+              : packages.find((item) => item.product.identifier === plan.productId) ?? null;
+            return {
+              ...plan,
+              eachScan: plan.id === "pack" ? eachScan : null,
+              trialLabel: pkg ? trialCopy(pkg, plan.priceLabel) : null,
+              package: pkg,
+              storeProduct: plan.id === "pack" ? packProduct : null,
+            };
+          });
+          const prices: StorePrice[] = [];
+          const keep = (id: string, price: unknown, priceString: unknown) => {
+            if (id !== offer.primaryProductId && id !== products.monthlyId && id !== SCAN_PACK_10_ID) return;
+            if (typeof price !== "number" || typeof priceString !== "string") return;
+            prices.push({ price, priceString });
+          };
+          for (const pkg of packages) keep(pkg.product.identifier, pkg.product.price, pkg.product.priceString ?? "");
+          if (packProduct) keep(packProduct.identifier, packProduct.price, packProduct.priceString ?? "");
+          if (!active) return;
+          setPlans(next);
+          setLowestPrice(lowestStorePrice(prices));
+          setAnnualPassShown(offer.annualPass);
+          if (choose) setSelected(offer.selected);
+          setLoading(false);
+        };
+
+        const raced = await Promise.race([
+          packPromise.then((result) => ({ ready: true as const, result })),
+          delay(PACK_GRACE_MS).then(() => ({ ready: false as const, result: null })),
+        ]);
+        if (!active) return;
+        if (raced.ready) {
+          show(pricedPack(raced.result), true);
+          return;
+        }
+        show(null, true);
+        const late = pricedPack(await packPromise);
+        if (late) show(late, false);
+      } catch {
+        if (!active) return;
         setError("Plans couldn't be loaded. Check your connection and try again.");
         setLoading(false);
-        return;
       }
-      const current = offerings.data.current;
-      const planOffering = offerings.data.all[products.offeringId] ?? current;
-      await trackPaywallImpression(planOffering);
-      if (!active) return;
-      const packages = planOffering.availablePackages;
-      const seasonPackage = packages.find((pkg) => pkg.product.identifier === products.seasonPassId) ?? null;
-      const monthlyPackage = packages.find((pkg) => pkg.product.identifier === products.monthlyId) ?? null;
-      const subscriptionPriced = packages.map((pkg) => ({
-        productId: pkg.product.identifier,
-        priceString: pkg.product.priceString ?? "",
-      }));
-
-      const show = (packProduct: StoreProduct | null, choose: boolean) => {
-        const priced = [...subscriptionPriced];
-        if (packProduct) {
-          priced.push({ productId: packProduct.identifier, priceString: packProduct.priceString ?? "" });
-        }
-        const offer = paywallOffer({
-          packages: priced,
-          seasonProductId: products.seasonPassId,
-          monthlyProductId: products.monthlyId,
-          packProductId: SCAN_PACK_10_ID,
-        });
-        const eachScan = packProduct ? perScanLine(packProduct.price, packProduct.priceString ?? "") : null;
-        const next = offer.plans.map((plan) => {
-          const pkg = plan.id === "season" ? seasonPackage : plan.id === "monthly" ? monthlyPackage : null;
-          return {
-            ...plan,
-            eachScan: plan.id === "pack" ? eachScan : null,
-            trialLabel: pkg ? trialCopy(pkg, plan.priceLabel) : null,
-            package: pkg,
-            storeProduct: plan.id === "pack" ? packProduct : null,
-          };
-        });
-        const prices: StorePrice[] = [];
-        const keep = (id: string, price: unknown, priceString: unknown) => {
-          if (id !== products.seasonPassId && id !== products.monthlyId && id !== SCAN_PACK_10_ID) return;
-          if (typeof price !== "number" || typeof priceString !== "string") return;
-          prices.push({ price, priceString });
-        };
-        for (const pkg of packages) keep(pkg.product.identifier, pkg.product.price, pkg.product.priceString ?? "");
-        if (packProduct) keep(packProduct.identifier, packProduct.price, packProduct.priceString ?? "");
-        if (!active) return;
-        setPlans(next);
-        setLowestPrice(lowestStorePrice(prices));
-        if (choose) setSelected(offer.selected);
-        setLoading(false);
-      };
-
-      const raced = await Promise.race([
-        packPromise.then((result) => ({ ready: true as const, result })),
-        delay(PACK_GRACE_MS).then(() => ({ ready: false as const, result: null })),
-      ]);
-      if (!active) return;
-      if (raced.ready) {
-        show(pricedPack(raced.result), true);
-        return;
-      }
-      show(null, true);
-      const late = pricedPack(await packPromise);
-      if (late) show(late, false);
     };
     void load();
 
@@ -256,7 +274,7 @@ export const TierPaywallScreen = () => {
       active = false;
       unsubscribe();
     };
-  }, [applyCustomerInfo, close, placement, products.offeringId, products.seasonPassId, products.monthlyId]);
+  }, [annualPassId, annualPassOn, applyCustomerInfo, close, placement, products.offeringId, products.seasonPassId, products.monthlyId]);
 
   const season = plans.find((plan) => plan.id === "season") ?? null;
   const selectedPlan = plans.find((plan) => plan.id === selected) ?? null;
@@ -379,6 +397,7 @@ export const TierPaywallScreen = () => {
       showPlanNotes={!summary && !firstResult && placement !== "quota"}
       timeline={timeline}
       seasonAvailable={Boolean(season)}
+      annualPass={annualPassShown}
       subhead={paywallSubhead}
       fairUsePerDay={fairUsePerDay}
       recordsOn={recordsOn}
@@ -394,7 +413,7 @@ export const TierPaywallScreen = () => {
         reportKeepFree();
         close();
       }}
-      disclosure={selectedPlan ? paywallDisclosure(selectedPlan.id) : null}
+      disclosure={selectedPlan ? paywallDisclosure(selectedPlan.id, annualPassShown) : null}
       proofLine={proofLine}
       proofFootnote={proofFootnote}
       showExactAgeCompare={showExactAgeCompare}

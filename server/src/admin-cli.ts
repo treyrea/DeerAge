@@ -133,10 +133,12 @@ Commands
              [--challenge-text "..."] [--share-store-line "..."]
              [--proof-line "..."] [--proof-footnote "..."]
              [--flag shootOrPass=true] [--flag showExactAgeCompare=true]
+             [--flag annualPass=true]
 
-showExactAgeCompare defaults to false. Other flags default to true.
-A config saved before that flag existed leaves it off.
+showExactAgeCompare and annualPass default to false. Other flags default to true.
+A config saved before those flags existed leaves them off.
 Turn the paywall comparison on with --flag showExactAgeCompare=true.
+Turn Annual Pass on with --flag annualPass=true. Season Pass stays the default until then.
 
 Omitted announcement status is published. Omitted poll status is open.
 poll:results splits votes into subscriber and free.

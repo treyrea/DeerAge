@@ -16,6 +16,8 @@ export interface AppFlags {
   preShotRecord: boolean;
   /** Paywall exact-age bars. Off until the owner turns it on. Missing means off. */
   showExactAgeCompare: boolean;
+  /** Annual Pass on the paywall. Off until the owner turns it on. Missing means off. */
+  annualPass: boolean;
 }
 
 export interface AppCopy {
@@ -53,6 +55,7 @@ export interface ProductConfig {
   offeringId: string;
   seasonPassId: string;
   monthlyId: string;
+  annualPassId: string;
   winBackOfferId: string;
 }
 
@@ -67,12 +70,14 @@ const FLAGS: AppFlags = {
   shootOrPass: true,
   preShotRecord: true,
   showExactAgeCompare: false,
+  annualPass: false,
 };
 
 export const DEFAULT_PRODUCTS: ProductConfig = {
   offeringId: "default",
   seasonPassId: SEASON_PASS_PRODUCT_ID,
   monthlyId: "deerage_monthly",
+  annualPassId: "deerage_annual",
   winBackOfferId: "",
 };
 
@@ -173,6 +178,7 @@ export const useRemoteConfig = create<RemoteConfigState>()(
           ...current,
           ...saved,
           flags: { ...FLAGS, ...(saved.flags ?? {}) },
+          products: { ...DEFAULT_PRODUCTS, ...(saved.products ?? {}) },
         };
       },
     },

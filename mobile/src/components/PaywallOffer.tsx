@@ -6,7 +6,7 @@ import type { PaywallResultSummary } from "../lib/products";
 import { paywallHeroHeight } from "../lib/exact-age-compare";
 import { ageCallBadge, type TimelineStep } from "../lib/first-result-paywall";
 import { STORE_REVIEW_QUOTE } from "../lib/pack-deal";
-import { MOMENT_VALUE_PROP, type PaywallPlanId } from "../lib/paywall-offer";
+import { MOMENT_VALUE_PROP, paywallPlanNote, type PaywallPlanId } from "../lib/paywall-offer";
 import { CREAM, GOLD, SECONDARY } from "../theme/contrast";
 import { AgeTargets } from "./AgeTargets";
 import { ScanTimelineView } from "./ScanTimeline";
@@ -44,6 +44,7 @@ export function PaywallOffer({
   showPlanNotes,
   timeline,
   seasonAvailable,
+  annualPass,
   subhead,
   fairUsePerDay,
   recordsOn,
@@ -73,6 +74,8 @@ export function PaywallOffer({
   showPlanNotes: boolean;
   timeline: { steps: TimelineStep[] } | null;
   seasonAvailable: boolean;
+  /** True when the primary card is Annual Pass. Missing keeps Season Pass copy. */
+  annualPass?: boolean;
   subhead: string;
   fairUsePerDay: number;
   recordsOn: boolean;
@@ -176,7 +179,7 @@ export function PaywallOffer({
             <>
               <Text style={{ color: seasonAvailable ? "#D4AF37" : "#E5D4B8", marginTop: 8, lineHeight: 20 }}>
                 {seasonAvailable
-                  ? "One payment covers the rest of the season. Monthly bills every month."
+                  ? paywallPlanNote(Boolean(annualPass))
                   : (subhead || `Three free analyses are included. A plan is everyday use: ${fairUsePerDay} analyses a day, and the fair-use cap resets tomorrow.`)}
               </Text>
               {seasonAvailable ? (

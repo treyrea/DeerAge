@@ -58,8 +58,9 @@ export function shouldShowLowPackPrompt(input: {
   return true;
 }
 
-export function lowPackLine(scanCredits: number): string {
+export function lowPackLine(scanCredits: number, annualPass = false): string {
   const credits = Math.max(0, Math.floor(scanCredits));
   const noun = credits === 1 ? "scan" : "scans";
-  return `${credits} ${noun} left · Season Pass covers the rest`;
+  const pass = annualPass ? "Annual Pass" : "Season Pass";
+  return `${credits} ${noun} left · ${pass} covers the rest`;
 }

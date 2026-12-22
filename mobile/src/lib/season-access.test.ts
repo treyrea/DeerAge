@@ -78,6 +78,60 @@ describe("customer access", () => {
     expect(access.planProductId).toBe("deerage_monthly");
   });
 
+  it("keeps a Season Pass buyer entitled after the paywall would switch to Annual Pass", () => {
+    const access = resolveCustomerAccess({
+      entitlements: {
+        active: {
+          deerage_pro: {
+            productIdentifier: SEASON_PASS_PRODUCT_ID,
+            expirationDate: null,
+            latestPurchaseDate: BOUGHT,
+          },
+        },
+      },
+      nonSubscriptionTransactions: [{ productIdentifier: SEASON_PASS_PRODUCT_ID, purchaseDate: BOUGHT }],
+    }, Date.parse("2027-01-15T12:00:00-06:00"));
+    expect(access.entitled).toBe(true);
+    expect(access.seasonPass).toBe(true);
+    expect(access.planProductId).toBe(SEASON_PASS_PRODUCT_ID);
+    expect(access.entitlementIds).toContain("deerage_pro");
+  });
+
+  it("treats an unexpired Annual Pass as an active deerage_pro subscriber", () => {
+    const access = resolveCustomerAccess({
+      entitlements: {
+        active: {
+          deerage_pro: {
+            productIdentifier: "deerage_annual",
+            expirationDate: "2028-01-01T00:00:00Z",
+            latestPurchaseDate: "2027-01-01T00:00:00Z",
+          },
+        },
+      },
+      activeSubscriptions: ["deerage_annual"],
+    }, Date.parse("2027-06-01T00:00:00Z"));
+    expect(access.entitled).toBe(true);
+    expect(access.seasonPass).toBe(false);
+    expect(access.planProductId).toBe("deerage_annual");
+    expect(access.entitlementIds).toContain("deerage_pro");
+    expect(access.productIds).toContain("deerage_annual");
+  });
+
+  it("does not treat an expired Annual Pass as entitled", () => {
+    const access = resolveCustomerAccess({
+      entitlements: {
+        active: {
+          deerage_pro: {
+            productIdentifier: "deerage_annual",
+            expirationDate: "2027-01-01T00:00:00Z",
+          },
+        },
+      },
+      activeSubscriptions: ["deerage_annual"],
+    }, Date.parse("2027-01-02T00:00:00Z"));
+    expect(access.entitled).toBe(false);
+  });
+
   it("does not let a lifetime season entitlement outlive the cutoff beside an expired monthly", () => {
     const access = resolveCustomerAccess({
       entitlements: {

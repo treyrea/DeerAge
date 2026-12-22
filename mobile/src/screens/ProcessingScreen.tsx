@@ -24,6 +24,7 @@ import { ScanProgressView } from "../components/ScanProgressView";
 import { useScanProgress } from "../state/scanProgress";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { shouldShowTrackingPrompt, useTrackingPrompt } from "../hooks/useTrackingPrompt";
+import { quotaPassLine } from "../lib/paywall-offer";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -31,7 +32,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 type ErrorCategory = AnalysisErrorCode;
 
-const getErrorDisplayInfo = (category: ErrorCategory, analysisMode: "age" | "score") => {
+const getErrorDisplayInfo = (category: ErrorCategory, analysisMode: "age" | "score", annualPass = false) => {
   const base = (title: string, subtitle: string, tips: string[], icon: string, iconColor: string, bgColors: [string, string, string]) => ({
     icon, iconColor, bgColors, title, subtitle, tips,
   });
@@ -69,7 +70,7 @@ const getErrorDisplayInfo = (category: ErrorCategory, analysisMode: "age" | "sco
     return base("DEERAGE IS BUSY", messageForCode("busy"), ["Wait a little while and try the same photo again"], "hourglass", "#f59e0b", ["#78350f", "#451a03", "#1a1a1a"]);
   }
   if (category === "quota") {
-    return base("FREE ANALYSES USED", messageForCode("quota"), ["A Season Pass keeps Quick Check, Age, and Score available"], "lock-closed", "#D4AF37", ["#3D4A2F", "#1a1f16", "#1a1a1a"]);
+    return base("FREE ANALYSES USED", messageForCode("quota"), [quotaPassLine(annualPass)], "lock-closed", "#D4AF37", ["#3D4A2F", "#1a1f16", "#1a1a1a"]);
   }
   if (category === "zero_frames") {
     return base("NO FRAMES CAPTURED", messageForCode("zero_frames"), ["Hold the phone steady through the burst"], "camera", "#f59e0b", ["#78350f", "#451a03", "#1a1a1a"]);
@@ -96,6 +97,7 @@ export const ProcessingScreen = () => {
   const noDeerTitle = useRemoteConfig((s) => s.copy.noDeerTitle);
   const noDeerTip = useRemoteConfig((s) => s.copy.noDeerTip);
   const pendingPaywall = useSubscriptionStore((s) => s.pendingPaywall);
+  const annualPassOn = useRemoteConfig((s) => s.flags.annualPass) === true;
   // A finished error (no deer, a TV, a rejection) is a result screen. Do not
   // wait for a successful age or a paywall summary, and do not ask while still processing.
   useTrackingPrompt(shouldShowTrackingPrompt(Boolean(error), pendingPaywall));
@@ -107,7 +109,7 @@ export const ProcessingScreen = () => {
   const errorInfo = useMemo(() => {
     if (!error && !errorCode) return null;
     const category: ErrorCategory = errorCode ?? "unknown";
-    const display = getErrorDisplayInfo(category, analysisMode);
+    const display = getErrorDisplayInfo(category, analysisMode, annualPassOn);
     const notLive = isNotLiveRejection(category, error);
     const jawbone = notLive ? notLiveTips(error) : null;
     const guided = jawbone ?? rejectionTips(category, error);
@@ -123,7 +125,7 @@ export const ProcessingScreen = () => {
       iconColor: notLive ? "#f59e0b" : display.iconColor,
       bgColors: notLive ? notLiveColors : display.bgColors,
     };
-  }, [error, errorCode, analysisMode]);
+  }, [annualPassOn, error, errorCode, analysisMode]);
 
   // Haptic feedback on error
   useEffect(() => {
