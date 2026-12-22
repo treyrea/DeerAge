@@ -1,4 +1,4 @@
-import { MONTHLY_PRODUCT_ID, SCAN_PACK_10_ID, SEASON_PASS_PRODUCT_ID } from "./products";
+import { ANNUAL_PASS_PRODUCT_ID, MONTHLY_PRODUCT_ID, SCAN_PACK_10_ID, SEASON_PASS_PRODUCT_ID } from "./products";
 import {
   classifyAppUserId,
   classifyOfferings,
@@ -148,6 +148,29 @@ describe("paywall price-load outcomes", () => {
     ]);
     const failed = classifyOfferings({ sdkKeyPresent: true, raw: { ok: false, reason: "sdk_error" } });
     expect(withPackProduct(failed, SCAN_PACK_10_ID, { ok: false })).toEqual(failed);
+  });
+
+  it("labels Annual Pass as the primary season plan and leaves the price out of the log", () => {
+    const outcome = classifyOfferings({
+      sdkKeyPresent: true,
+      seasonProductId: ANNUAL_PASS_PRODUCT_ID,
+      monthlyProductId: MONTHLY_PRODUCT_ID,
+      raw: {
+        ok: true,
+        currentOfferingId: "default",
+        presentedOfferingId: "default",
+        packages: [
+          { packageId: "$rc_annual", productId: ANNUAL_PASS_PRODUCT_ID, priceString: "$39.99", price: 39.99 },
+          { packageId: "$rc_monthly", productId: MONTHLY_PRODUCT_ID, priceString: "$12.99", price: 12.99 },
+        ],
+      },
+    });
+    expect(outcome.packages).toEqual([
+      { id: "$rc_annual", plan: "season", storeProduct: true, priced: true },
+      { id: "$rc_monthly", plan: "monthly", storeProduct: true, priced: true },
+    ]);
+    expect(JSON.stringify(outcome)).not.toContain("39.99");
+    expect(JSON.stringify(outcome)).not.toContain(ANNUAL_PASS_PRODUCT_ID);
   });
 
   it("treats a positive price or a price string as priced", () => {

@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { PaywallOffer, PRE_SHOT_RECORDS_ACCESSIBILITY, PRE_SHOT_RECORDS_LABEL } from "./PaywallOffer";
 import { PAYWALL_HERO_HEIGHT, paywallHeroHeight } from "../lib/exact-age-compare";
-import { SEASON_PASS_DETAIL } from "../lib/paywall-offer";
+import { ANNUAL_PASS_DETAIL, ANNUAL_PASS_DISCLOSURE, ANNUAL_PASS_NOTE, SEASON_PASS_DETAIL } from "../lib/paywall-offer";
 
 type Node = {
   props: { style?: unknown; accessibilityLabel?: string };
@@ -126,5 +126,56 @@ describe("PaywallOffer exact age comparison", () => {
     expect(json).toContain(PRE_SHOT_RECORDS_LABEL);
     expect(json).not.toContain("Right on 8 in 10");
     expect(json).not.toContain("55%");
+  });
+
+  it("shows Annual Pass copy and auto-renewal disclosure when that plan is on screen", () => {
+    let tree!: ReturnType<typeof TestRenderer.create>;
+    TestRenderer.act(() => {
+      tree = TestRenderer.create(
+        <PaywallOffer
+          topInset={47}
+          bottomInset={34}
+          quietDismiss={false}
+          restoring={false}
+          onClose={() => undefined}
+          onRestore={() => undefined}
+          summary={null}
+          headline="Keep aging deer"
+          firstResult={false}
+          showMomentLine={false}
+          showPlanNotes
+          timeline={null}
+          seasonAvailable
+          annualPass
+          subhead=""
+          fairUsePerDay={40}
+          recordsOn={false}
+          plans={[{
+            id: "season",
+            title: "Annual Pass",
+            detail: ANNUAL_PASS_DETAIL,
+            priceLabel: "$39.99",
+            trialLabel: null,
+          }]}
+          selected="season"
+          onSelect={() => undefined}
+          loading={false}
+          error={null}
+          purchasing={false}
+          onBuy={() => undefined}
+          disclosure={ANNUAL_PASS_DISCLOSURE}
+        />,
+      );
+    });
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain("Annual Pass");
+    expect(json).toContain(ANNUAL_PASS_DETAIL);
+    expect(json).toContain(ANNUAL_PASS_NOTE);
+    expect(json).toContain("$39.99");
+    expect(json).toContain("auto-renews annually unless canceled");
+    expect(json).not.toContain("Through Jan 31");
+    expect(json).not.toContain("One payment");
+    expect(json).not.toContain("does not renew");
+    expect(json).not.toContain("Season Pass");
   });
 });

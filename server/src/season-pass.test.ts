@@ -110,6 +110,41 @@ describe("subscriber snapshot", () => {
     assert.equal(access.freeUsesRemaining, null);
   });
 
+  test("a Season Pass buyer stays entitled on Jan 15, 2027, after Annual Pass can go live", () => {
+    const access = accessFromSubscriber(subscriber({ expires: null, nonSubscription: true }), Date.parse("2027-01-15T12:00:00-06:00"));
+    assert.equal(access.entitled, true);
+    assert.deepEqual(access.entitlementIds, ["deerage_pro"]);
+    assert.equal(access.freeUsesRemaining, null);
+  });
+
+  test("an unexpired Annual Pass is an active deerage_pro subscriber", () => {
+    const access = accessFromSubscriber({
+      entitlements: {
+        deerage_pro: {
+          expires_date: "2028-01-01T00:00:00Z",
+          product_identifier: "deerage_annual",
+          purchase_date: "2027-01-01T00:00:00Z",
+        },
+      },
+    }, Date.parse("2027-06-01T00:00:00Z"));
+    assert.equal(access.entitled, true);
+    assert.equal(access.freeUsesRemaining, null);
+    assert.deepEqual(access.entitlementIds, ["deerage_pro"]);
+  });
+
+  test("an expired Annual Pass is not entitled", () => {
+    const access = accessFromSubscriber({
+      entitlements: {
+        deerage_pro: {
+          expires_date: "2027-01-01T00:00:00Z",
+          product_identifier: "deerage_annual",
+          purchase_date: "2026-01-01T00:00:00Z",
+        },
+      },
+    }, Date.parse("2027-01-02T00:00:00Z"));
+    assert.equal(access.entitled, false);
+  });
+
   test("Monthly keeps its own expiry after the season cutoff", () => {
     const access = accessFromSubscriber({
       entitlements: {

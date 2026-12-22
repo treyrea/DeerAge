@@ -14,6 +14,9 @@ export { PREVIOUS_SEASON_PRODUCT_ID, SEASON_PASS_PRODUCT_ID };
 
 export const MONTHLY_PRODUCT_ID = "deerage_monthly";
 
+/** Auto-renewing yearly plan. Sold only when remote config turns Annual Pass on. */
+export const ANNUAL_PASS_PRODUCT_ID = "deerage_annual";
+
 export const LEGACY_PRODUCT_IDS = [
   "scout_monthly",
   "hunter_monthly",
@@ -59,7 +62,7 @@ export function allowanceLine(remainingFree: number, scanCredits: number): strin
   return `${free} · ${scanCredits} ${noun} left`;
 }
 
-export type PlanLabel = "Free" | "Season Pass" | "Monthly" | "Scout" | "Hunter" | "Trophy" | "Outfitter" | "Member";
+export type PlanLabel = "Free" | "Season Pass" | "Annual Pass" | "Monthly" | "Scout" | "Hunter" | "Trophy" | "Outfitter" | "Member";
 
 export interface PaywallResultSummary {
   imageUri?: string;
@@ -75,6 +78,7 @@ export function planLabelFor(entitlementIds: string[], productId?: string | null
   if (entitlementIds.includes("scout")) return "Scout";
   if (entitlementIds.includes(SEASON_ENTITLEMENT_ID)) {
     if (productId === MONTHLY_PRODUCT_ID) return "Monthly";
+    if (productId === ANNUAL_PASS_PRODUCT_ID) return "Annual Pass";
     // season_annual is no longer sold. A purchase that already used it still reads as Season Pass.
     if (
       productId === SEASON_PASS_PRODUCT_ID

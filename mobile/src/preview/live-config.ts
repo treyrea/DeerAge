@@ -19,7 +19,8 @@ export const liveConfig = {
     "ratingPrompt": true,
     "shootOrPass": true,
     "preShotRecord": true,
-    "showExactAgeCompare": true
+    "showExactAgeCompare": true,
+    "annualPass": false
   },
   "copy": {
     "paywallHeadline": "",
@@ -49,6 +50,7 @@ export const liveConfig = {
     "offeringId": "default",
     "seasonPassId": "deerage_season_2026",
     "monthlyId": "deerage_monthly",
+    "annualPassId": "deerage_annual",
     "winBackOfferId": ""
   },
   "contribute": {

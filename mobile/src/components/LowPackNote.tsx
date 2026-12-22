@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { lowPackLine } from "../lib/pack-deal";
+import { useRemoteConfig } from "../state/remoteConfig";
 
 /** Presentational nudge. Does not cover the result or start a scan. */
 export function LowPackNote({
@@ -13,6 +14,7 @@ export function LowPackNote({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
+  const annualPassOn = useRemoteConfig((s) => s.flags.annualPass) === true;
   return (
     <View
       testID="low-pack-prompt"
@@ -20,7 +22,7 @@ export function LowPackNote({
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Ionicons name="layers-outline" size={22} color="#D4AF37" style={{ marginRight: 10 }} />
-        <Text style={{ color: "#F5F5DC", fontSize: 16, fontWeight: "700", flex: 1 }}>{lowPackLine(credits)}</Text>
+        <Text style={{ color: "#F5F5DC", fontSize: 16, fontWeight: "700", flex: 1 }}>{lowPackLine(credits, annualPassOn)}</Text>
       </View>
       <View style={{ flexDirection: "row", marginTop: 8 }}>
         <Pressable

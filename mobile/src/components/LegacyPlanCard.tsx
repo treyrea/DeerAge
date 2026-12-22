@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { getOfferings } from "../lib/revenuecatClient";
-import { DEFAULT_OFFERING_ID, isLegacyProduct, SEASON_PASS_PRODUCT_ID } from "../lib/products";
+import { ANNUAL_PASS_PRODUCT_ID, DEFAULT_OFFERING_ID, isLegacyProduct, SEASON_PASS_PRODUCT_ID } from "../lib/products";
+import { primaryPassName } from "../lib/paywall-offer";
 import { useCommunityStore } from "../state/communityStore";
 import { useSubscriptionStore } from "../state/subscriptionStore";
 import { useRemoteConfig } from "../state/remoteConfig";
@@ -20,8 +21,11 @@ export const LegacyPlanCard = () => {
   const dismissed = useCommunityStore((s) => s.legacyCardDismissed);
   const dismiss = useCommunityStore((s) => s.dismissLegacyCard);
   const legacyOn = useRemoteConfig((s) => s.flags.legacyCard);
+  const annualPassOn = useRemoteConfig((s) => s.flags.annualPass) === true;
+  const annualPassId = useRemoteConfig((s) => s.products.annualPassId) || ANNUAL_PASS_PRODUCT_ID;
   const onLegacyPlan = activeProductIds.some((id) => isLegacyProduct(id));
   const [seasonPrice, setSeasonPrice] = useState<string | null>(null);
+  const [annualShown, setAnnualShown] = useState(false);
 
   useEffect(() => {
     if (!legacyOn || !onLegacyPlan || dismissed) return;
@@ -29,14 +33,23 @@ export const LegacyPlanCard = () => {
     void getOfferings().then((result) => {
       if (!active || !result.ok) return;
       const offering = result.data.all[DEFAULT_OFFERING_ID] ?? result.data.current;
-      const season = offering?.availablePackages.find((pkg) => pkg.product.identifier === SEASON_PASS_PRODUCT_ID);
-      const label = season?.product.priceString?.trim();
-      if (label) setSeasonPrice(label);
+      const packages = offering?.availablePackages ?? [];
+      const annual = annualPassOn
+        ? packages.find((pkg) => pkg.product.identifier === annualPassId)
+        : undefined;
+      const season = packages.find((pkg) => pkg.product.identifier === SEASON_PASS_PRODUCT_ID);
+      const annualLabel = annual?.product.priceString?.trim() ?? "";
+      const seasonLabel = season?.product.priceString?.trim() ?? "";
+      const label = annualLabel || seasonLabel;
+      if (label) {
+        setSeasonPrice(label);
+        setAnnualShown(Boolean(annualLabel));
+      }
     });
     return () => {
       active = false;
     };
-  }, [dismissed, legacyOn, onLegacyPlan]);
+  }, [annualPassId, annualPassOn, dismissed, legacyOn, onLegacyPlan]);
 
   const wants = Boolean(legacyOn && onLegacyPlan && !dismissed);
   useHomeBanner("legacy", HOME_BANNER_PRIORITY.legacy, wants);
@@ -58,7 +71,9 @@ export const LegacyPlanCard = () => {
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={{ color: "#F5F5DC", fontWeight: "700", fontSize: 16 }}>Your plan still works.</Text>
           <Text style={{ color: "#E5D4B8", fontSize: 14, marginTop: 6, lineHeight: 20 }}>
-            You keep full access on the plan you already have. Season Pass is available too{seasonPrice ? ` at ${seasonPrice}` : ""}. It does not renew and has no trial.
+            {annualShown
+              ? `You keep full access on the plan you already have. Annual Pass is available too${seasonPrice ? ` at ${seasonPrice}` : ""}. It bills every year and auto-renews unless you cancel.`
+              : `You keep full access on the plan you already have. Season Pass is available too${seasonPrice ? ` at ${seasonPrice}` : ""}. It does not renew and has no trial.`}
           </Text>
         </View>
         <Pressable
@@ -85,7 +100,7 @@ export const LegacyPlanCard = () => {
           alignItems: "center",
         }}
       >
-        <Text style={{ color: "#D4AF37", fontWeight: "700" }}>See Season Pass</Text>
+        <Text style={{ color: "#D4AF37", fontWeight: "700" }}>{`See ${primaryPassName(annualShown)}`}</Text>
       </Pressable>
     </View>
   );

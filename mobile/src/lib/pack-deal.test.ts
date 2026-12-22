@@ -68,6 +68,7 @@ describe("low-pack prompt", () => {
     expect(shouldShowLowPackPrompt({ ...open, scanCredits: 10 })).toBe(false);
     expect(lowPackLine(2)).toBe("2 scans left · Season Pass covers the rest");
     expect(lowPackLine(1)).toBe("1 scan left · Season Pass covers the rest");
+    expect(lowPackLine(1, true)).toBe("1 scan left · Annual Pass covers the rest");
   });
 });
 

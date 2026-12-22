@@ -308,6 +308,9 @@ describe("community endpoints", { concurrency: 1 }, () => {
     assert.equal(payload(config).flags.shootOrPass, false);
     assert.equal(payload(config).flags.feed, true);
     assert.equal(payload(config).flags.showExactAgeCompare, false);
+    assert.equal(payload(config).flags.annualPass, false);
+    assert.equal(payload(config).products.seasonPassId, "deerage_season_2026");
+    assert.equal(payload(config).products.annualPassId, "deerage_annual");
   });
 
   test("an older remote config stays valid and leaves showExactAgeCompare off", async () => {
@@ -320,6 +323,7 @@ describe("community endpoints", { concurrency: 1 }, () => {
     const config = await route(request("GET", "/api/config"));
     assert.equal(config.status, 200);
     assert.equal(payload(config).flags.showExactAgeCompare, false);
+    assert.equal(payload(config).flags.annualPass, false);
     assert.equal(payload(config).flags.feed, false);
     assert.equal(payload(config).flags.polls, true);
     assert.equal(payload(config).copy.proofLine, "Right on 8 in 10 bucks");
@@ -331,6 +335,17 @@ describe("community endpoints", { concurrency: 1 }, () => {
     assert.equal(payload(turnedOn).config.flags.showExactAgeCompare, true);
     assert.equal(payload(turnedOn).config.flags.feed, false);
     assert.equal(payload(turnedOn).config.flags.polls, true);
+
+    const annualOn = await route(request("PATCH", "/api/admin/config", {
+      flags: { annualPass: true },
+    }, ADMIN));
+    assert.equal(annualOn.status, 200);
+    assert.equal(payload(annualOn).config.flags.annualPass, true);
+    assert.equal(payload(annualOn).config.flags.showExactAgeCompare, true);
+    assert.equal(payload(annualOn).config.products.seasonPassId, "deerage_season_2026");
+    const live = await route(request("GET", "/api/config"));
+    assert.equal(payload(live).flags.annualPass, true);
+    assert.equal(payload(live).products.annualPassId, "deerage_annual");
   });
 
   test("challenge, store line, and proof copy validate and stay empty when unset", async () => {

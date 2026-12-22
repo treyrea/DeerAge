@@ -56,10 +56,11 @@ export const FLAG_NAMES = [
   "shootOrPass",
   "preShotRecord",
   "showExactAgeCompare",
+  "annualPass",
 ] as const;
 
 /** Stay off when an older stored config omits them, and until the owner turns them on. */
-const FLAG_OFF_BY_DEFAULT = new Set<FlagName>(["showExactAgeCompare"]);
+const FLAG_OFF_BY_DEFAULT = new Set<FlagName>(["showExactAgeCompare", "annualPass"]);
 
 export type FlagName = (typeof FLAG_NAMES)[number];
 
@@ -108,6 +109,7 @@ export interface RemoteConfig {
     offeringId: string;
     seasonPassId: string;
     monthlyId: string;
+    annualPassId: string;
     winBackOfferId: string;
   };
   aging: AgingConfig;
@@ -127,6 +129,7 @@ export function defaultProducts(): RemoteConfig["products"] {
     offeringId: productId("PAYWALL_OFFERING_ID", "default"),
     seasonPassId: canonicalSeasonProductId(productId("SEASON_PASS_PRODUCT_ID", SEASON_PASS_PRODUCT_ID)),
     monthlyId: productId("MONTHLY_PRODUCT_ID", "deerage_monthly"),
+    annualPassId: productId("ANNUAL_PASS_PRODUCT_ID", "deerage_annual"),
     winBackOfferId: productId("WIN_BACK_OFFER_ID", ""),
   };
 }
@@ -217,7 +220,7 @@ function mergeConfig(stored: unknown): RemoteConfig {
   }
   const products = { ...base.products };
   const incomingProducts = row.products && typeof row.products === "object" ? row.products as Record<string, unknown> : {};
-  for (const name of ["offeringId", "seasonPassId", "monthlyId", "winBackOfferId"] as const) {
+  for (const name of ["offeringId", "seasonPassId", "monthlyId", "annualPassId", "winBackOfferId"] as const) {
     const value = incomingProducts[name];
     if (typeof value === "string" && (value === "" || /^[A-Za-z0-9._-]{1,80}$/.test(value))) {
       products[name] = name === "seasonPassId" ? canonicalSeasonProductId(value) : value;
@@ -376,7 +379,7 @@ export async function handleAdminConfigRequest(req: Incoming): Promise<Outgoing>
     if (body.contribute != null) current.contribute = patchContribute(current.contribute, body.contribute);
     if (body.products && typeof body.products === "object") {
       const incoming = body.products as Record<string, unknown>;
-      for (const name of ["offeringId", "seasonPassId", "monthlyId", "winBackOfferId"] as const) {
+      for (const name of ["offeringId", "seasonPassId", "monthlyId", "annualPassId", "winBackOfferId"] as const) {
         if (typeof incoming[name] !== "string") continue;
         const value = incoming[name] as string;
         if (value === "" || /^[A-Za-z0-9._-]{1,80}$/.test(value)) {

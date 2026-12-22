@@ -9,6 +9,8 @@ export const PAYWALL_OFFERINGS_TIMEOUT_MS = 12_000;
 
 export const MONTHLY_PRODUCT_ID = "deerage_monthly";
 
+export const ANNUAL_PASS_PRODUCT_ID = "deerage_annual";
+
 /** Weekend Pack consumable. Logged as plan `pack`, never as a price or product id. */
 export const PACK_PRODUCT_ID = "deerage_scans_10";
 
@@ -113,8 +115,10 @@ export function planForPackage(
     productId === season
     || productId === SEASON_PASS_PRODUCT_ID
     || productId === PREVIOUS_SEASON_PRODUCT_ID
+    || productId === ANNUAL_PASS_PRODUCT_ID
     || packageId === "season"
     || packageId === "$rc_season"
+    || packageId === "$rc_annual"
   ) {
     return "season";
   }
