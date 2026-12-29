@@ -33,6 +33,7 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `GET` | `/api/admin/metrics?days=` | Admin. Daily aggregate scan counts, plus paywall, onboarding, and offline counts. No per-user rows. `days` is 1 to 30, default 14. |
 | `GET` | `/api/admin/metrics?offlineUsers=1&day=` | Admin. That day's offline rows. Optional `kind` is `scan`, `score`, `paywall`, `purchase`, or `guide`. |
 | `GET` | `/api/admin/metrics?paywallUsers=1&day=` | Admin. That day's paywall rows: app user id, offerings outcome, and `deerage_free_uses`. |
+| `GET` | `/api/admin/fair-use?month=` | Admin. Paid scans per paying user for one month, plus remaining scan-pack credits. `month` is `YYYY-MM` in `FAIR_USE_TIMEZONE` (default America/Chicago), or a comma list such as `2026-11,2026-12`. `months` is the same list. Omitted `month` is the current month. Read-only. |
 
 `POST /api/analyze` body:
 

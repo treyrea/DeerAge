@@ -125,6 +125,7 @@ Commands
   metrics [--days 14]
   metrics --paywall-users [--day YYYY-MM-DD] [--offerings failed] [--seen failed] [--free-uses-min 3]
   metrics --offline-users [--day YYYY-MM-DD] [--kind scan|score|paywall|purchase|guide]
+  fair-use [--month YYYY-MM[,YYYY-MM...]] [--months YYYY-MM[,YYYY-MM...]]
   config:set [--min-supported 1.0.8] [--recommended 1.0.9] [--banner "The rut is on"]
              [--paywall-headline "..."] [--paywall-subhead "..."] [--home-tip "..."]
              [--region-note "Hunting {hunt}. Home is {home}. {sourced}"]
@@ -149,6 +150,9 @@ metrics --offline-users prints that day's connectivity misses and Offline Aging 
 --kind limits those rows to scan, score, paywall, purchase, or guide.
 metrics --paywall-users prints that day's rows: app user id, offerings outcome,
 and deerage_free_uses. --day is YYYY-MM-DD in FAIR_USE_TIMEZONE (default America/Chicago).
+fair-use prints paid scans per paying user and remaining scan-pack credits.
+--month is YYYY-MM, or a comma list such as 2026-11,2026-12. --months is the same list.
+Omitted --month is the current month in FAIR_USE_TIMEZONE.
 --offerings is the latest outcome (loaded, empty, failed, not_configured, pending, unreported).
 pending means getOfferings was still running after 12 seconds. unreported means the
 screen opened and no offerings result arrived. --seen failed matches a failure even
@@ -243,6 +247,15 @@ async function main() {
     }
     const query = params.toString();
     return call("GET", `/api/admin/metrics${query ? `?${query}` : ""}`);
+  }
+  if (command === "fair-use") {
+    const params = new URLSearchParams();
+    const month = one(flags, "month");
+    const months = one(flags, "months");
+    if (month) params.set("month", month);
+    if (months) params.set("months", months);
+    const query = params.toString();
+    return call("GET", `/api/admin/fair-use${query ? `?${query}` : ""}`);
   }
   if (command === "config:set") {
     const body: Record<string, unknown> = {};

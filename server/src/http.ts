@@ -13,6 +13,7 @@ import { handleAdminHarvestsRequest, handleHarvestRequest } from "./harvest.js";
 import { handleAdminConfigRequest, publicConfigPayload } from "./remote-config.js";
 import { handleVerifyRecord } from "./record.js";
 import { handleAdminEmailsRequest, handleAdminPushRequest, handleEmailOptInRequest, handleEmailUnsubscribeRequest, handlePushTokenRequest } from "./outreach.js";
+import { handleAdminFairUse } from "./fair-use-admin.js";
 import { handleAdminMetrics } from "./metrics.js";
 import { handleOfflineLog } from "./offline-log.js";
 import { handleOnboardingLog } from "./onboarding-log.js";
@@ -94,6 +95,7 @@ export async function route(req: Incoming): Promise<Outgoing> {
   if (path === "/api/scan-credits-restore") return handleRestoreScanCredits(req);
   if (path === "/api/admin/config") return handleAdminConfigRequest(req);
   if (path === "/api/admin/metrics") return handleAdminMetrics(req);
+  if (path === "/api/admin/fair-use") return handleAdminFairUse(req);
   if (path === "/api/paywall-load") return handlePaywallLoad(req);
   if (path === "/api/onboarding") return handleOnboardingLog(req);
   if (path === "/api/offline-log") return handleOfflineLog(req);
