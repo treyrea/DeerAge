@@ -64,6 +64,8 @@ import {
 import { RecoveryScreen } from "../components/RecoveryScreen";
 import { PointsRuleNote } from "../components/PointsRuleNote";
 import { pointsAdvisory } from "../lib/points-rule";
+import { EmailBuckReport } from "../components/EmailBuckReport";
+import { rackScoreHeadline } from "../lib/score-estimate";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -474,6 +476,27 @@ export const AgeResultScreen = () => {
         ) : null}
         <FreeScansLeft />
         <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+        <EmailBuckReport
+          resultId={currentResult.analysisId}
+          ageRange={ageClassLabel}
+          scoreRange={
+            hidesRackInches(currentResult.angleQuality)
+              ? undefined
+              : rackScoreHeadline({ scoreRange: currentResult.scoreRange, fallbackInches: null }).text || undefined
+          }
+          traits={[
+            surface,
+            ...moreRows.map((row) => `${row.name}${row.cue && row.cue.toLowerCase() !== row.name.toLowerCase() ? ` · ${row.cue}` : ""}`),
+            ...bodyNotes,
+          ].filter((line) => line.trim()).slice(0, 8)}
+          dateLabel={new Date(currentResult.timestamp).toLocaleDateString()}
+          region={hunt.label === "home" ? "" : hunt.label}
+          photoUri={imageUri}
+          ink={BLIND.ink}
+          muted={BLIND.muted}
+          card="#2A2822"
+          field="#3A3832"
+        />
 
         <Pressable
           testID="age-why"
