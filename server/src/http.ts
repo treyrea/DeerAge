@@ -13,6 +13,7 @@ import { handleAdminHarvestsRequest, handleHarvestRequest } from "./harvest.js";
 import { handleAdminConfigRequest, publicConfigPayload } from "./remote-config.js";
 import { handleVerifyRecord } from "./record.js";
 import { handleAdminEmailsRequest, handleAdminPushRequest, handleEmailOptInRequest, handleEmailUnsubscribeRequest, handlePushTokenRequest } from "./outreach.js";
+import { handleEmailReportRequest } from "./email-report.js";
 import { handleAdminFairUse } from "./fair-use-admin.js";
 import { handleAdminMetrics } from "./metrics.js";
 import { handleOfflineLog } from "./offline-log.js";
@@ -67,6 +68,7 @@ export async function route(req: Incoming): Promise<Outgoing> {
   if (path === "/api/push-token") return handlePushTokenRequest(req);
   if (path === "/api/email-optin") return handleEmailOptInRequest(req);
   if (path === "/api/email-unsubscribe") return handleEmailUnsubscribeRequest(req);
+  if (path === "/api/email-report") return handleEmailReportRequest(req);
   if (path === "/api/admin/announcements") return handleAdminAnnouncementsRequest(req);
   if (path === "/api/admin/polls") return handleAdminPollsRequest(req);
   if (path === "/api/admin/poll-results") return handleAdminPollResultsRequest(req);

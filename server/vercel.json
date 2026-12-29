@@ -11,6 +11,7 @@
     "api/push-token.ts": { "maxDuration": 10 },
     "api/email-optin.ts": { "maxDuration": 10 },
     "api/email-unsubscribe.ts": { "maxDuration": 10 },
+    "api/email-report.ts": { "maxDuration": 15 },
     "api/admin/announcements.ts": { "maxDuration": 10 },
     "api/admin/polls.ts": { "maxDuration": 10 },
     "api/admin/poll-results.ts": { "maxDuration": 10 },

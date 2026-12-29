@@ -39,6 +39,21 @@ function counterKey(day: string, name: Counter): string {
   return `deerage:metrics:${day}:${name}`;
 }
 
+const REPORT_COUNTERS = ["offer_shown", "sent", "failed"] as const;
+type ReportCounter = (typeof REPORT_COUNTERS)[number];
+
+function reportKey(day: string, name: ReportCounter): string {
+  return `deerage:metrics:${day}:report_${name}`;
+}
+
+export async function recordReportMetric(kind: ReportCounter): Promise<void> {
+  try {
+    await bump(reportKey(dayStamp(), kind));
+  } catch {
+    // A missed count must not fail the report.
+  }
+}
+
 function rejectedKey(day: string, reason?: string): string {
   return `deerage:metrics:${day}:rejected:${reasonKey(reason)}`;
 }
@@ -69,6 +84,9 @@ export interface DayMetrics {
   paywall: PaywallDayCounts;
   onboarding: OnboardingFunnel;
   offline: OfflineDayCounts;
+  reportOfferShown: number;
+  reportSent: number;
+  reportFailed: number;
 }
 
 function asCount(value: unknown): number {
@@ -96,10 +114,11 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
     keys.push(counterKey(date, "started"), counterKey(date, "completed"), counterKey(date, "quota"), counterKey(date, "rescore"));
     for (const reason of REJECT_REASONS) keys.push(rejectedKey(date, reason));
     keys.push(rejectedKey(date, "other"));
+    keys.push(reportKey(date, "offer_shown"), reportKey(date, "sent"), reportKey(date, "failed"));
   }
   const values = await kv().pipeline(keys.map((key) => ["GET", key]));
   const reasons = [...REJECT_REASONS, "other"];
-  const perDay = 4 + reasons.length;
+  const perDay = 4 + reasons.length + 3;
   const [paywall, onboarding, offline] = await Promise.all([
     readPaywallCountsByDay(dates),
     readOnboardingCountsByDay(dates),
@@ -122,6 +141,9 @@ export async function readScanMetrics(days: number, today = dayStamp()): Promise
       paywall: paywall[index] ?? emptyPaywallCounts(),
       onboarding: onboarding[index] ?? emptyOnboardingCounts(),
       offline: offline[index] ?? emptyOfflineCounts(),
+      reportOfferShown: asCount(slice[4 + reasons.length]),
+      reportSent: asCount(slice[5 + reasons.length]),
+      reportFailed: asCount(slice[6 + reasons.length]),
     };
   });
 }

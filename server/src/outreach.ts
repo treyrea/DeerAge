@@ -17,6 +17,7 @@ import {
   fail,
   limitFromEnv,
   ok,
+  queryParam,
   requireAdmin,
   requireAppUserId,
   userKey,
@@ -36,13 +37,15 @@ interface PushRecord {
   appUserId: string;
 }
 
-interface EmailRecord {
+export interface EmailRecord {
   appUserId: string;
   email: string;
   consentAt: string;
   unsubscribedAt: string | null;
   unsubscribeToken: string;
   segment: Segment | "unknown";
+  /** Where the address was collected. Omitted on older rows. Not in the admin CSV. */
+  source?: string;
 }
 
 function pushKey(appUserId: string): string {
@@ -245,13 +248,34 @@ export async function handleAdminPushRequest(req: Incoming): Promise<Outgoing> {
   }
 }
 
-function normalizeEmail(value: unknown): string {
+export function normalizeEmail(value: unknown): string {
   if (typeof value !== "string") throw new ApiError(400, "invalid_request", "Enter a valid email.");
   const email = value.trim().toLowerCase();
   if (email.length > 254 || !EMAIL_RE.test(email)) {
     throw new ApiError(400, "invalid_request", "Enter a valid email.");
   }
   return email;
+}
+
+/** Same Redis row, consent timestamp, and unsubscribe token as POST /api/email-optin. */
+export async function saveEmailOptIn(appUserId: string, email: string, source?: string): Promise<EmailRecord> {
+  const key = userKey(appUserId);
+  const existing = await readJson<EmailRecord | null>(emailKey(key), null);
+  const now = new Date().toISOString();
+  const record: EmailRecord = {
+    appUserId,
+    email,
+    consentAt: existing && existing.email === email && !existing.unsubscribedAt ? existing.consentAt : now,
+    unsubscribedAt: null,
+    unsubscribeToken: existing?.unsubscribeToken ?? randomBytes(24).toString("hex"),
+    segment: await segmentOrUnknown(appUserId),
+  };
+  const nextSource = source?.trim() || existing?.source;
+  if (nextSource) record.source = nextSource.slice(0, 32);
+  await redisSet(emailKey(key), JSON.stringify(record));
+  await kv().command(["SADD", EMAIL_INDEX, key]);
+  await redisSet(emailTokenKey(record.unsubscribeToken), key);
+  return record;
 }
 
 export async function handleEmailOptInRequest(req: Incoming): Promise<Outgoing> {
@@ -262,20 +286,7 @@ export async function handleEmailOptInRequest(req: Incoming): Promise<Outgoing> 
     const appUserId = requireAppUserId(body.appUserId);
     await allowBucket("email", appUserId, limitFromEnv("EMAIL_RATE_LIMIT_PER_MINUTE", 6));
     const email = normalizeEmail(body.email);
-    const key = userKey(appUserId);
-    const existing = await readJson<EmailRecord | null>(emailKey(key), null);
-    const now = new Date().toISOString();
-    const record: EmailRecord = {
-      appUserId,
-      email,
-      consentAt: existing && existing.email === email && !existing.unsubscribedAt ? existing.consentAt : now,
-      unsubscribedAt: null,
-      unsubscribeToken: existing?.unsubscribeToken ?? randomBytes(24).toString("hex"),
-      segment: await segmentOrUnknown(appUserId),
-    };
-    await redisSet(emailKey(key), JSON.stringify(record));
-    await kv().command(["SADD", EMAIL_INDEX, key]);
-    await redisSet(emailTokenKey(record.unsubscribeToken), key);
+    const record = await saveEmailOptIn(appUserId, email);
     return ok({ email: record.email, unsubscribeToken: record.unsubscribeToken });
   } catch (error) {
     return catchApi(error, "Couldn't save that email.");
@@ -291,20 +302,41 @@ async function markUnsubscribed(key: string): Promise<void> {
   }
 }
 
+function unsubscribePage(okUnsub: boolean): Outgoing {
+  const title = okUnsub ? "Unsubscribed" : "Unsubscribe";
+  const body = okUnsub
+    ? "That address will not get DeerAge email."
+    : "That unsubscribe link is not valid.";
+  return {
+    status: okUnsub ? 200 : 400,
+    body: null,
+    text: `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body style="font-family:sans-serif;padding:24px;"><p>${body}</p></body></html>`,
+    contentType: "text/html; charset=utf-8",
+    headers: NO_STORE,
+  };
+}
+
 export async function handleEmailUnsubscribeRequest(req: Incoming): Promise<Outgoing> {
-  if (req.method !== "POST") return fail(405, "invalid_request", "Use POST.");
+  if (req.method !== "POST" && req.method !== "GET") return fail(405, "invalid_request", "Use POST.");
   try {
     ensureRedis();
-    const body = asRecord(req.body);
-    const token = typeof body.token === "string" ? body.token.trim() : "";
-    const appUserId = typeof body.appUserId === "string" ? body.appUserId.trim() : "";
+    const fromQuery = req.method === "GET";
+    const body = fromQuery ? {} : asRecord(req.body ?? {});
+    const token = fromQuery
+      ? queryParam(req, "token").trim()
+      : (typeof body.token === "string" ? body.token.trim() : "");
+    const appUserId = fromQuery
+      ? ""
+      : (typeof body.appUserId === "string" ? body.appUserId.trim() : "");
     await allowBucket("email", token || appUserId || callerKey(req), limitFromEnv("EMAIL_RATE_LIMIT_PER_MINUTE", 6));
     if (token) {
       if (!/^[a-f0-9]{32,64}$/i.test(token)) {
+        if (fromQuery) return unsubscribePage(false);
         throw new ApiError(400, "invalid_request", "That unsubscribe link is not valid.");
       }
       const key = await redisGet(emailTokenKey(token));
       if (key) await markUnsubscribed(key);
+      if (fromQuery) return unsubscribePage(true);
       return ok({ unsubscribed: true });
     }
     if (appUserId) {
@@ -312,6 +344,7 @@ export async function handleEmailUnsubscribeRequest(req: Incoming): Promise<Outg
       await markUnsubscribed(userKey(appUserId));
       return ok({ unsubscribed: true });
     }
+    if (fromQuery) return unsubscribePage(false);
     throw new ApiError(400, "invalid_request", "An unsubscribe token or app user id is required.");
   } catch (error) {
     return catchApi(error, "Couldn't unsubscribe.");

@@ -46,6 +46,7 @@ import { MIN_TAP, tapSquare } from "../theme/tap";
 import { usePhotoAspect } from "../hooks/usePhotoAspect";
 import { fittedPhotoHeight } from "../lib/photo-fit";
 import { RecoveryScreen } from "../components/RecoveryScreen";
+import { EmailBuckReport } from "../components/EmailBuckReport";
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -461,6 +462,18 @@ export const ResultsScreen = () => {
           ) : null}
           <FreeScansLeft />
           <LowPackPrompt onOpen={() => navigation.navigate("TierPaywall", { reason: "low_pack", resultSummary: moment ?? undefined })} />
+          <EmailBuckReport
+            resultId={currentResult.analysisId}
+            ageRange={currentResult.explainableAge?.ageLabel?.trim() || displayedAge}
+            scoreRange={!poorPhoto && categoryHeadline.ranged ? categoryHeadline.text : undefined}
+            traits={[
+              currentResult.explainableAge?.fieldCall || "",
+              !poorPhoto && categoryHeadline.ranged ? roughEstimateLine(currentResult.angleCount) : "",
+            ].filter((line) => line.trim())}
+            dateLabel={new Date(currentResult.timestamp).toLocaleDateString()}
+            region={activeHunt(useHunterProfile.getState()).label}
+            photoUri={currentResult.capturedFrames?.[0]?.imageUri}
+          />
           <Pressable
             testID="score-why"
             accessibilityRole="button"

@@ -17,7 +17,8 @@ Set the Vercel project **Root Directory** to `server`. Framework preset: Other. 
 | `POST` | `/api/poll-vote` | One vote per RevenueCat app user id. Body: `appUserId`, `pollId`, `optionId`. |
 | `POST` | `/api/push-token` | Saves or removes an Expo push token for that app user id. |
 | `POST` | `/api/email-optin` | Optional email plus a consent timestamp. |
-| `POST` | `/api/email-unsubscribe` | Body `token` or `appUserId`. |
+| `POST` | `/api/email-unsubscribe` | Body `token` or `appUserId`. `GET ?token=` is the link in a buck report. |
+| `POST` | `/api/email-report` | Optional. Emails the age/score range from a result, and records the same opt-in as `/api/email-optin`. |
 | `GET` `POST` `PATCH` | `/api/admin/announcements` | Admin. List, create, or edit. `status`: `draft`, `published`, `closed`. |
 | `GET` `POST` `PATCH` | `/api/admin/polls` | Admin. List, create, or edit. `status`: `draft`, `open`, `closed`. |
 | `GET` | `/api/admin/poll-results?pollId=` | Admin. Counts split into subscriber and free. |
@@ -102,6 +103,10 @@ Set these in the Vercel project. Copy `server/.env.example` to `server/.env` for
 | `VOTE_RATE_LIMIT_PER_MINUTE` | no | Votes per app user id. Default `12`. |
 | `PUSH_TOKEN_RATE_LIMIT_PER_MINUTE` | no | Token registrations per app user id. Default `10`. |
 | `EMAIL_RATE_LIMIT_PER_MINUTE` | no | Email opt-in and unsubscribe per id. Default `6`. |
+| `EMAIL_REPORT_DAILY_LIMIT` | no | Buck reports per app user id per Chicago day. Default `10`. |
+| `RESEND_API_KEY` | yes, to send a report | Resend API key. Server-side only. |
+| `EMAIL_FROM` | yes, to send a report | Verified From address for Resend, such as `DeerAge <reports@example.com>`. |
+| `EMAIL_REPORT_DRY_RUN` | no | Set to `1` to skip the provider and still record the opt-in. Tests and a local check only. |
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | no | Admin calls per caller. Default `30`. |
 | `PAYWALL_LOG_RATE_LIMIT_PER_MINUTE` | no | Paywall load reports per app user id. Default `30`. |
 | `ONBOARDING_LOG_RATE_LIMIT_PER_MINUTE` | no | Onboarding step reports per app user id. Default `40`. |
